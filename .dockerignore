@@ -1,0 +1,8 @@
+.git
+.github
+backend/target
+backend/data
+backend/.env
+app_data.json
+__pycache__
+*.py

@@ -1,0 +1,13 @@
+server:
+  port: ${DEVELOP_PORT:${PORT:8080}}
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    # Either give a full JDBC URL, or DB_HOST/DB_PORT/DB_NAME (what render.yaml supplies).
+    url: ${DEVELOP_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:favori_foto}}
+    username: ${DEVELOP_DB_USER:}
+    password: ${DEVELOP_DB_PASSWORD:}
+
+app:
+  public-url: ${DEVELOP_URL:${RENDER_EXTERNAL_URL:}}

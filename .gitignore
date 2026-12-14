@@ -1,0 +1,9 @@
+app_data.json
+app_data.tmp
+__pycache__/
+*.py[cod]
+
+# Spring Boot backend
+backend/.env
+backend/data/
+backend/target/

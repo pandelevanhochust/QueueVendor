@@ -1,0 +1,11 @@
+server:
+  port: ${LOCAL_PORT:8000}
+
+spring:
+  datasource:
+    url: ${LOCAL_DB_URL:jdbc:h2:file:./data/favori_foto}
+    username: sa
+    password: ""
+
+app:
+  public-url: ${LOCAL_URL:http://localhost:8000}
