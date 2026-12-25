@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -28,15 +29,18 @@ public class SessionStore {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private final AuthSessionRepository sessions;
+    private final Clock clock;
 
-    public SessionStore(AuthSessionRepository sessions) {
+    public SessionStore(AuthSessionRepository sessions, Clock clock) {
         this.sessions = sessions;
+        this.clock = clock;
     }
 
     /** @return the raw token to put in the cookie */
     @Transactional
     public String create(String role, Long staffId, String name, Duration ttl) {
-        sessions.deleteExpired(Instant.now()); // housekeeping; keeps the table small without a scheduler
+        Instant now = Instant.now(clock);
+        sessions.deleteExpired(now); // housekeeping; keeps the table small without a scheduler
         byte[] raw = new byte[32];
         RANDOM.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
@@ -45,7 +49,7 @@ public class SessionStore {
         s.setRole(role);
         s.setStaffId(staffId);
         s.setStaffName(name);
-        s.setExpiresAt(Instant.now().plus(ttl));
+        s.setExpiresAt(now.plus(ttl));
         sessions.save(s);
         return token;
     }
@@ -57,7 +61,7 @@ public class SessionStore {
         Optional<AuthSession> found = sessions.findById(hash(token));
         if (found.isEmpty() || !found.get().getRole().equals(role)) return Optional.empty();
         AuthSession s = found.get();
-        Instant now = Instant.now();
+        Instant now = Instant.now(clock);
         if (s.getExpiresAt().isBefore(now)) {
             sessions.delete(s);
             return Optional.empty();

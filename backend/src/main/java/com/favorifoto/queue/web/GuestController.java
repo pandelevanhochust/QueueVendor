@@ -36,7 +36,7 @@ public class GuestController {
 
     @Operation(summary = "Create the QR link token for a booked guest (staff only)", security = @SecurityRequirement(name = "staffCookie"))
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkRequest.class)))
-    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkResponse.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
+    @ApiResponses({@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkResponse.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/guest-link")
     public ResponseEntity<Map<String, Object>> createLink(@RequestBody JsonNode body, HttpServletRequest req) {
         auth.requireStaff(req);

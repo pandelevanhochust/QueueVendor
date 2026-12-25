@@ -41,7 +41,7 @@ public class OpenApiConfig {
                                 **Live board:** every change bumps `revision`. Poll `GET /api/state?since=<revision>`; it answers \
                                 `{"unchanged": true}` until something changes.
 
-                                Errors are always `{"error": "<message>"}`."""))
+                                Errors are always `{"code": "<ERROR_CODE>", "params": {}, "message": "<fallback>"}`."""))
                 .tags(List.of(
                         new Tag().name("Staff login").description("Staff sign-in and session"),
                         new Tag().name("Board").description("The shared room board: read, poll, and atomic actions (book, start, finish, move, clock in/out)"),

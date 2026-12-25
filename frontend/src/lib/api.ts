@@ -1,3 +1,8 @@
+import { translateApiError, type StructuredApiError } from './errors';
+
+export type { StructuredApiError };
+export { translateApiError };
+
 export interface ApiResult<T = any> {
   ok: boolean;
   status: number;
@@ -26,4 +31,4 @@ export async function api<T = any>(url: string, opts: { method?: string; body?: 
   return { ok: res.ok, status: res.status, data };
 }
 
-export const errorMessage = (r: ApiResult, fallback: string): string => r.data?.error || fallback;
+export const errorMessage = (r: ApiResult, fallback: string): string => translateApiError(r, fallback);

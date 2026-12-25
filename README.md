@@ -3,9 +3,7 @@
 A queue management app for a photo studio. Staff manage rooms and 10-minute rounds, create guest QR links, and record guest ratings and feedback. Managers edit rooms, manage staff accounts and review stored records.
 
 - `frontend/` – Next.js + Ant Design frontend (staff, manager and guest views); see [frontend/README.md](frontend/README.md)
-- `index.html` – the original single-file frontend, still bundled into the backend image; superseded by `frontend/`
-- `backend/` – Spring Boot 3 / Java 17 API that also serves `index.html` (see [backend/README.md](backend/README.md))
-- `server.py` – the old Python prototype server; no longer used or deployed
+- `backend/` – Spring Boot 3 / Java 17 API (see [backend/README.md](backend/README.md))
 
 ## Run locally
 ```
@@ -28,6 +26,3 @@ cp .env.example .env      # then set POSTGRES_PASSWORD
 docker compose up --build
 ```
 Open http://localhost:3000. This starts PostgreSQL (data in the `pgdata` volume), the Spring Boot API (`develop` profile) and the Next.js frontend, which proxies `/api` to the backend inside the compose network. The API is also published on http://localhost:8000. Stop with `docker compose down` (add `-v` to also delete the database).
-
-## Deploy to Render
-`render.yaml` is a Blueprint: it builds `backend/Dockerfile` and provisions a PostgreSQL database. Create a Blueprint Instance from this repository. Free Render web services sleep when idle, and free Render Postgres databases expire after 30 days, so use a paid plan for real data.

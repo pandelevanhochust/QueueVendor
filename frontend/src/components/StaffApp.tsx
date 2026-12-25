@@ -12,12 +12,16 @@ function Inner() {
   const auth = useAuth();
   const q = useQueue();
   if (!auth.ready) {
-    return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><Spin size="large" /></div>;
+    return (
+      <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <Spin size="large" />
+      </main>
+    );
   }
   return (
     <>
       {q.booted && <AppShell />}
-      {!auth.isAuthed && !q.booted && <div style={{ minHeight: '100vh' }} />}
+      {!auth.isAuthed && !q.booted && <main aria-label="Favori Foto" style={{ minHeight: '100vh' }} />}
       <LoginGate />
       <ModalHost />
       <CleaningReminder />

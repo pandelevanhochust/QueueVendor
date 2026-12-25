@@ -1,0 +1,17 @@
+{
+  "title": "Chào mừng bạn đến với Favori Foto",
+  "subtitle": "Chúng mình đang chuẩn bị phòng thật chu đáo để đón bạn.",
+  "ticketLabel": "Số thứ tự của bạn",
+  "turnsAhead": "Còn {{count}} lượt trước bạn",
+  "yourTurn": "Đến lượt bạn rồi — mời bạn vào phòng nhé!",
+  "wrappingUp": "Buổi chụp của bạn sắp hoàn tất rồi — cảm ơn bạn thật nhiều!",
+  "finished": "Cảm ơn bạn đã ghé Favori Foto hôm nay!",
+  "notFoundTitle": "Chúng mình không tìm thấy lượt chụp này",
+  "notFoundDescription": "Liên kết QR có thể chưa chính xác. Bạn vui lòng nhờ nhân viên tại quầy kiểm tra lại giúp nhé.",
+  "expiredTitle": "Liên kết QR này đã hết hạn",
+  "expiredDescription": "Liên kết sẽ tự động đóng sau 3 giờ kể từ khi buổi chụp kết thúc. Hẹn sớm gặp lại bạn tại Favori Foto!",
+  "connectionLost": "Kết nối mạng đang tạm gián đoạn. Màn hình sẽ tự cập nhật khi có mạng trở lại.",
+  "alertToggle": "Bật chuông / rung khi đến lượt",
+  "ratingPrompt": "Hôm nay trải nghiệm của bạn tại Favori thế nào?",
+  "feedbackPlaceholder": "Chia sẻ thêm với chúng mình nếu bạn muốn nhé…"
+}
