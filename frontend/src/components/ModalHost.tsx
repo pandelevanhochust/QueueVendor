@@ -2,17 +2,17 @@
 
 import { useQueue } from '@/context/QueueContext';
 import { BookingModal } from './modals/BookingModal';
-import { ManagerAccessModal } from './modals/ManagerAccessModal';
+import { ChangePasswordModal } from './modals/ChangePasswordModal';
 import { ManagerRoomsModal } from './modals/ManagerRoomsModal';
-import { ManagerStaffModal } from './modals/ManagerStaffModal';
 import { ManagerStorageModal } from './modals/ManagerStorageModal';
 import { MoveRoundModal } from './modals/MoveRoundModal';
 import { QRModal } from './modals/QRModal';
 import { RoundModal } from './modals/RoundModal';
 import { RoundReminderModal } from './modals/RoundReminderModal';
 import { ShiftModal } from './modals/ShiftModal';
+import { TeamModal } from './modals/TeamModal';
 
-/** Only one popup at a time, exactly like the original page. */
+/** Hosts the active modal dialog cleanly. */
 export function ModalHost() {
   const { modal: m } = useQueue();
   if (!m) return null;
@@ -31,13 +31,13 @@ export function ModalHost() {
       return <RoundReminderModal key={`n${m.number}`} number={m.number} />;
     case 'shift':
       return <ShiftModal />;
-    case 'managerAccess':
-      return <ManagerAccessModal />;
+    case 'changePassword':
+      return <ChangePasswordModal />;
+    case 'team':
+      return <TeamModal />;
     case 'managerRooms':
       return <ManagerRoomsModal />;
     case 'managerStorage':
       return <ManagerStorageModal />;
-    case 'managerStaff':
-      return <ManagerStaffModal />;
   }
 }

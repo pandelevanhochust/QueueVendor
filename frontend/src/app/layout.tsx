@@ -3,6 +3,7 @@ import { Be_Vietnam_Pro } from 'next/font/google';
 import { AntdRegistry } from '@ant-design/nextjs-registry';
 import { AntdProvider } from '@/components/AntdProvider';
 import { I18nProvider } from '@/components/I18nProvider';
+import { AuthProvider } from '@/context/AuthContext';
 import './globals.css';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <AntdRegistry>
           <I18nProvider>
-            <AntdProvider>{children}</AntdProvider>
+            <AntdProvider>
+              <AuthProvider>{children}</AuthProvider>
+            </AntdProvider>
           </I18nProvider>
         </AntdRegistry>
       </body>

@@ -5,8 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Documentation-only request/response shapes for Swagger. The controllers exchange raw JSON, so these records
- * exist purely to describe it; they are not used at runtime.
+ * Documentation-only request/response shapes for Swagger.
  */
 final class ApiModels {
     private ApiModels() {}
@@ -15,10 +14,62 @@ final class ApiModels {
     record Error(
             @Schema(example = "UNAUTHORIZED") String code,
             @Schema(description = "Optional interpolation parameters for localized messages", example = "{}") Map<String, Object> params,
-            @Schema(example = "Cần đăng nhập nhân viên") String message) {}
+            @Schema(example = "Vui lòng đăng nhập để tiếp tục") String message) {}
 
     @Schema(description = "Simple acknowledgement")
     record Ok(@Schema(example = "true") boolean ok) {}
+
+    // ---- multi-studio auth & team ----------------------------------------------------------------------
+
+    record SignUpRequest(
+            @Schema(example = "Favori Studio Q1") String studioName,
+            @Schema(example = "Minh Anh") String ownerName,
+            @Schema(example = "owner@favorifoto.vn") String email,
+            @Schema(description = "At least 8 characters", example = "password123") String password) {}
+
+    record LoginRequest(
+            @Schema(description = "Globally unique email or username (case-insensitive)", example = "owner@favorifoto.vn") String loginId,
+            @Schema(example = "password123") String password) {}
+
+    record ChangePasswordRequest(
+            @Schema(example = "password123") String currentPassword,
+            @Schema(description = "At least 8 characters for Admins, 6 for Staff", example = "newpassword99") String newPassword) {}
+
+    record AccountView(
+            @Schema(example = "1") long id,
+            @Schema(example = "1") long studioId,
+            @Schema(example = "owner@favorifoto.vn") String loginId,
+            @Schema(example = "Minh Anh") String displayName,
+            @Schema(allowableValues = {"OWNER_ADMIN", "CO_ADMIN", "STAFF"}, example = "OWNER_ADMIN") String role,
+            @Schema(example = "true") boolean active,
+            @Schema(nullable = true) Long createdById,
+            @Schema(nullable = true) String createdAt) {}
+
+    record StudioSummary(
+            @Schema(example = "1") long id,
+            @Schema(example = "Favori Studio Q1") String name,
+            @Schema(example = "09:00") String defaultOpenTime,
+            @Schema(example = "21:00") String defaultCloseTime) {}
+
+    record AuthSessionResponse(
+            @Schema(example = "true") boolean authenticated,
+            @Schema(nullable = true) AccountView account,
+            @Schema(nullable = true) StudioSummary studio) {}
+
+    record CreateTeamAccountRequest(
+            @Schema(description = "Globally unique email or username", example = "mia.staff") String loginId,
+            @Schema(example = "Mia Lê") String displayName,
+            @Schema(allowableValues = {"CO_ADMIN", "STAFF"}, example = "STAFF") String role,
+            @Schema(description = "At least 8 chars for CO_ADMIN, 6 chars for STAFF", example = "secret123") String password) {}
+
+    record UpdateTeamAccountRequest(
+            @Schema(nullable = true, example = "Mia Lê") String displayName,
+            @Schema(nullable = true, example = "true") Boolean active) {}
+
+    record ResetPasswordRequest(
+            @Schema(description = "At least 8 chars for CO_ADMIN, 6 chars for STAFF", example = "newsecret123") String password) {}
+
+    record TeamAccountList(List<AccountView> accounts) {}
 
     // ---- board ------------------------------------------------------------------------------------------
 
@@ -42,7 +93,7 @@ final class ApiModels {
             List<BoardOption> options,
             @Schema(description = "Next ticket number to hand out", example = "22") int nextGuest,
             @Schema(description = "Names of staff currently clocked in", example = "[\"Mia Lê\"]") List<String> checkedIn,
-            @Schema(description = "Legacy per-device field kept for the old index.html; may be null") Object activeGuest,
+            @Schema(description = "Legacy field; may be null") Object activeGuest,
             @Schema(description = "Increases on every change; use it with GET /api/state?since=", example = "42") long revision) {}
 
     @Schema(description = "Poll answer when nothing changed")
@@ -74,30 +125,14 @@ final class ApiModels {
 
     record MoveRequest(
             @Schema(example = "11:10") String time,
-            @Schema(description = "Manager only: allow the new time to overlap another option of the same room", example = "false") Boolean override) {}
+            @Schema(description = "Admin only: allow the new time to overlap another option of the same room", example = "false") Boolean override) {}
 
     record AttendanceRequest(
-            @Schema(description = "Ignored for staff (their account name is used); required for managers", example = "Mia Lê") String name,
+            @Schema(description = "Ignored for Staff (their account display name is used); required for Admins", example = "Mia Lê") String name,
             @Schema(allowableValues = {"in", "out"}, example = "in") String action,
             @Schema(description = "Client-formatted local time, stored for display", example = "15/12/2026, 08:30:00") String at) {}
 
     record AttendanceResponse(boolean ok, BoardState state) {}
-
-    // ---- staff / manager auth --------------------------------------------------------------------------
-
-    record StaffStatus(@Schema(example = "true") boolean authenticated, @Schema(example = "Mia Lê", nullable = true) String name) {}
-
-    record StaffLoginRequest(@Schema(description = "Case-insensitive", example = "Mia Lê") String name,
-                             @Schema(example = "secret1") String password) {}
-
-    record StaffLoginResponse(boolean ok, @Schema(example = "Mia Lê") String name) {}
-
-    record ManagerStatus(@Schema(description = "A manager password has been set", example = "true") boolean configured,
-                         @Schema(example = "false") boolean authenticated) {}
-
-    record PasswordRequest(@Schema(description = "At least 8 characters for the manager; at least 6 for staff", example = "password123") String password) {}
-
-    record ManagerSession(boolean ok, @Schema(example = "manager") String role) {}
 
     record RoomItem(@Schema(example = "Phòng vườn") String room,
                     @Schema(example = "A") String label,
@@ -117,13 +152,6 @@ final class ApiModels {
                            @Schema(description = "Oldest first, last 1000") List<AttendanceRow> attendance,
                            List<String> checkedIn) {}
 
-    record StaffAccountRequest(@Schema(example = "Mia Lê") String name,
-                               @Schema(description = "At least 6 characters", example = "secret1") String password) {}
-
-    record StaffAccount(@Schema(example = "1") long id, @Schema(example = "Mia Lê") String name) {}
-
-    record StaffList(List<StaffAccount> staff) {}
-
     // ---- guests ---------------------------------------------------------------------------------------
 
     record GuestLinkRequest(@Schema(example = "21") int number, @Schema(example = "Lan") String name,
@@ -131,7 +159,7 @@ final class ApiModels {
                             @Schema(example = "10:40") String time) {}
 
     record GuestLinkResponse(@Schema(description = "Secret credential of the guest page") String token,
-                             @Schema(description = "Backend-built URL (the Next.js app builds its own from the token)", example = "http://localhost:8000/guest?token=abc") String url) {}
+                             @Schema(description = "Backend-built URL", example = "http://localhost:8000/guest?token=abc") String url) {}
 
     record GuestProfile(String name, Boolean firstVisit,
                         @Schema(example = "Mạng xã hội") String source, @Schema(example = "TikTok") String social) {}

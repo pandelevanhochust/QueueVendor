@@ -48,13 +48,12 @@ class PlatformFoundationTest {
     void structuredErrorEnvelopeReturnedForApiAndBodyErrors() throws Exception {
         mvc.perform(get("/api/state"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").isString())
-                .andExpect(jsonPath("$.code").isNotEmpty())
+                .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"))
                 .andExpect(jsonPath("$.params").isMap())
                 .andExpect(jsonPath("$.message").isString())
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
-        mvc.perform(post("/api/staff/login")
+        mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{not-valid-json"))
                 .andExpect(status().isBadRequest())
@@ -76,8 +75,9 @@ class PlatformFoundationTest {
                 .andExpect(jsonPath("$.components.schemas.Error.properties.code").exists())
                 .andExpect(jsonPath("$.components.schemas.Error.properties.params").exists())
                 .andExpect(jsonPath("$.components.schemas.Error.properties.message").exists())
+                .andExpect(jsonPath("$.paths['/api/auth/signup'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/team/accounts'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/guest-link'].post.responses['201']").exists())
-                .andExpect(jsonPath("$.paths['/api/manager/staff'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/guest']").doesNotExist());
     }

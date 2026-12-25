@@ -1,39 +1,64 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, errorMessage } from '@/lib/api';
+import { api, translateApiError } from '@/lib/api';
+import type { AuthAccount, StudioSummary } from '@/lib/types';
+
+export interface AuthActionResult {
+  ok: boolean;
+  error?: string;
+  account?: AuthAccount;
+  studio?: StudioSummary;
+}
+
+export interface SignUpPayload {
+  studioName: string;
+  ownerName: string;
+  email: string;
+  password: string;
+}
 
 interface AuthValue {
-  /** First status check finished. */
+  /** Initial /api/auth/me check completed. */
   ready: boolean;
-  staff: { authenticated: boolean; name: string };
-  manager: { configured: boolean; authenticated: boolean };
-  /** True when either role is signed in. */
+  account: AuthAccount | null;
+  studio: StudioSummary | null;
   isAuthed: boolean;
-  /** A saved session was rejected by the server (shows the "expired" message on the login screen). */
+  isAdmin: boolean;
+  isOwnerAdmin: boolean;
+  isStaff: boolean;
+  /** True after a previously authenticated session receives a 401 from the server. */
   expired: boolean;
   markExpired: () => void;
-  staffLogin: (name: string, password: string) => Promise<string | null>;
-  staffLogout: () => Promise<void>;
-  /** Returns an error message, or null on success. */
-  managerAccess: (setup: boolean, password: string) => Promise<string | null>;
-  managerLogout: () => Promise<void>;
+  login: (loginId: string, password: string) => Promise<AuthActionResult>;
+  signUp: (payload: SignUpPayload) => Promise<AuthActionResult>;
+  logout: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
   refresh: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [staff, setStaff] = useState({ authenticated: false, name: '' });
-  const [manager, setManager] = useState({ configured: false, authenticated: false });
+  const pathname = usePathname();
+  const isGuestRoute = pathname?.startsWith('/guest') ?? false;
+
+  const [ready, setReady] = useState(isGuestRoute);
+  const [account, setAccount] = useState<AuthAccount | null>(null);
+  const [studio, setStudio] = useState<StudioSummary | null>(null);
   const [expired, setExpired] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      const [s, m] = await Promise.all([api('/api/staff/status'), api('/api/manager/status')]);
-      setStaff({ authenticated: !!s.data?.authenticated, name: s.data?.name || '' });
-      setManager({ configured: !!m.data?.configured, authenticated: !!m.data?.authenticated });
+      const r = await api('/api/auth/me');
+      if (r.ok && r.data?.authenticated && r.data.account) {
+        setAccount(r.data.account);
+        setStudio(r.data.studio ?? null);
+      } else {
+        setAccount(null);
+        setStudio(null);
+      }
     } catch {
       /* backend unreachable: stay signed out */
     }
@@ -41,71 +66,101 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isGuestRoute) {
+      setReady(true);
+      return;
+    }
     void refresh();
-  }, [refresh]);
+  }, [isGuestRoute, refresh]);
 
-  const staffLogin = useCallback(async (name: string, password: string) => {
+  const login = useCallback(async (loginId: string, password: string): Promise<AuthActionResult> => {
     try {
-      const r = await api('/api/staff/login', { body: { name, password } });
-      if (!r.ok) return errorMessage(r, 'Không đăng nhập được');
-      setStaff({ authenticated: true, name: r.data.name });
+      const r = await api('/api/auth/login', { body: { loginId, password } });
+      if (!r.ok) {
+        return { ok: false, error: translateApiError(r) };
+      }
+      const nextAccount = (r.data?.account ?? null) as AuthAccount | null;
+      const nextStudio = (r.data?.studio ?? null) as StudioSummary | null;
+      setAccount(nextAccount);
+      setStudio(nextStudio);
       setExpired(false);
-      return null;
-    } catch (e) {
-      return (e as Error).message;
-    }
-  }, []);
-
-  const staffLogout = useCallback(async () => {
-    try {
-      await api('/api/staff/logout', { body: {} });
+      setReady(true);
+      return { ok: true, account: nextAccount ?? undefined, studio: nextStudio ?? undefined };
     } catch {
-      /* ignore */
+      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
     }
-    window.location.reload();
   }, []);
 
-  const managerAccess = useCallback(async (setup: boolean, password: string) => {
+  const signUp = useCallback(async (payload: SignUpPayload): Promise<AuthActionResult> => {
     try {
-      const r = await api(setup ? '/api/manager/setup' : '/api/manager/login', { body: { password } });
-      if (!r.ok) return errorMessage(r, 'Không đăng nhập được');
-      setManager({ configured: true, authenticated: true });
+      const r = await api('/api/auth/signup', { body: payload });
+      if (!r.ok) {
+        return { ok: false, error: translateApiError(r) };
+      }
+      const nextAccount = (r.data?.account ?? null) as AuthAccount | null;
+      const nextStudio = (r.data?.studio ?? null) as StudioSummary | null;
+      setAccount(nextAccount);
+      setStudio(nextStudio);
       setExpired(false);
-      return null;
-    } catch (e) {
-      return (e as Error).message;
-    }
-  }, []);
-
-  const managerLogout = useCallback(async () => {
-    try {
-      await api('/api/manager/logout', { body: {} });
+      setReady(true);
+      return { ok: true, account: nextAccount ?? undefined, studio: nextStudio ?? undefined };
     } catch {
-      /* ignore */
+      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
     }
-    setManager((m) => ({ ...m, authenticated: false }));
   }, []);
 
+  const logout = useCallback(async () => {
+    try {
+      await api('/api/auth/logout', { body: {} });
+    } catch {
+      /* ignore network failure on logout */
+    }
+    setAccount(null);
+    setStudio(null);
+    setExpired(false);
+  }, []);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string): Promise<string | null> => {
+    try {
+      const r = await api('/api/auth/password', { body: { currentPassword, newPassword } });
+      if (r.status === 401) {
+        setAccount(null);
+        setStudio(null);
+        setExpired(true);
+        return translateApiError(r);
+      }
+      if (!r.ok) return translateApiError(r);
+      return null;
+    } catch {
+      return translateApiError({ data: { code: 'NETWORK_ERROR' } });
+    }
+  }, []);
+
+  /** Clears the unified session cleanly for ALL roles (Owner Admin, Co-Admin, Staff). */
   const markExpired = useCallback(() => {
-    setStaff((s) => (s.authenticated ? { ...s, authenticated: false } : s));
+    setAccount(null);
+    setStudio(null);
     setExpired(true);
   }, []);
 
   const value = useMemo<AuthValue>(
     () => ({
       ready,
-      staff,
-      manager,
-      isAuthed: staff.authenticated || manager.authenticated,
+      account,
+      studio,
+      isAuthed: !!account,
+      isAdmin: account?.role === 'OWNER_ADMIN' || account?.role === 'CO_ADMIN',
+      isOwnerAdmin: account?.role === 'OWNER_ADMIN',
+      isStaff: account?.role === 'STAFF',
       expired,
       markExpired,
-      staffLogin,
-      staffLogout,
-      managerAccess,
-      managerLogout,
+      login,
+      signUp,
+      logout,
+      changePassword,
       refresh,
     }),
-    [ready, staff, manager, expired, markExpired, staffLogin, staffLogout, managerAccess, managerLogout, refresh],
+    [ready, account, studio, expired, markExpired, login, signUp, logout, changePassword, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

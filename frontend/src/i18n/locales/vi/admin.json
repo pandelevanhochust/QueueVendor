@@ -1,6 +1,9 @@
 {
   "title": "Quản trị Studio",
   "roles": {
+    "OWNER_ADMIN": "Chủ quản trị",
+    "CO_ADMIN": "Đồng quản trị",
+    "STAFF": "Nhân viên",
     "ownerAdmin": "Chủ quản trị",
     "coAdmin": "Đồng quản trị",
     "staff": "Nhân viên"
@@ -16,6 +19,46 @@
     "addRoom": "Thêm Phòng",
     "archiveRoom": "Lưu trữ Phòng",
     "restoreRoom": "Khôi phục Phòng",
-    "exportCsv": "Xuất CSV"
+    "exportCsv": "Xuất CSV",
+    "changePassword": "Đổi mật khẩu",
+    "manageTeam": "Đội ngũ"
+  },
+  "team": {
+    "title": "Đội ngũ Studio",
+    "subtitleOwner": "Quản lý Đồng quản trị và Nhân viên của {{studio}}. Đổi mật khẩu hoặc xóa tài khoản sẽ đăng xuất ngay lập tức.",
+    "subtitleCoAdmin": "Quản lý tài khoản Nhân viên của {{studio}}. Đổi mật khẩu hoặc xóa tài khoản sẽ đăng xuất ngay lập tức.",
+    "empty": "Chưa có thành viên nào.",
+    "colName": "Tên hiển thị",
+    "colLoginId": "Email / Tên đăng nhập",
+    "colRole": "Vai trò",
+    "colStatus": "Trạng thái",
+    "colActions": "Thao tác",
+    "statusActive": "Đang hoạt động",
+    "statusInactive": "Đã vô hiệu hóa",
+    "youBadge": "Bạn",
+    "addTitle": "Thêm thành viên",
+    "displayNameLabel": "Tên hiển thị",
+    "displayNamePlaceholder": "Mia Lê",
+    "loginIdLabel": "Email hoặc tên đăng nhập",
+    "loginIdPlaceholder": "mia.staff",
+    "roleLabel": "Vai trò",
+    "passwordLabel": "Mật khẩu tạm thời",
+    "passwordHintAdmin": "Tối thiểu 8 ký tự",
+    "passwordHintStaff": "Tối thiểu 6 ký tự",
+    "createSubmit": "Tạo tài khoản",
+    "missingFields": "Vui lòng điền đầy đủ tên hiển thị, tên đăng nhập và mật khẩu.",
+    "created": "Đã tạo tài khoản {{role}} cho {{name}}.",
+    "resetPassword": "Đặt lại mật khẩu",
+    "resetTitle": "Đặt lại mật khẩu · {{name}}",
+    "resetNewPasswordLabel": "Mật khẩu mới",
+    "resetSuccess": "Đã đặt lại mật khẩu cho {{name}}. Các phiên đang mở đã bị hủy.",
+    "deactivate": "Vô hiệu hóa",
+    "reactivate": "Kích hoạt lại",
+    "deactivated": "Đã vô hiệu hóa {{name}} và hủy các phiên đăng nhập.",
+    "reactivated": "Đã kích hoạt lại {{name}}.",
+    "delete": "Xóa",
+    "deleteConfirm": "Xóa tài khoản \"{{name}}\"?",
+    "deleteDesc": "Thao tác này sẽ hủy ngay mọi phiên đăng nhập đang hoạt động.",
+    "deleted": "Đã xóa tài khoản {{name}}."
   }
 }

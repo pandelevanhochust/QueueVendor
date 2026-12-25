@@ -74,48 +74,49 @@ class ClockDeterminismTest {
 
     @Test
     void injectedClockDrivesBoardTimestampsSessionExpiryAndThrottleWindow() throws Exception {
-        Cookie manager = mvc.perform(post("/api/manager/setup")
+        Cookie owner = mvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"password\":\"password123\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getCookie("favori_manager");
+                        .content("""
+                                {"studioName":"Clock Studio","ownerName":"Clock Owner","email":"clock@studio.vn","password":"password123"}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getCookie("favori_session");
 
         String board = """
                 {"options":[{"room":"Studio 1","label":"A","slots":{"10:00":{"number":1,"name":"Lan","status":"waiting"}}}],
                  "nextGuest":2,"checkedIn":[],"activeGuest":null}""";
-        mvc.perform(post("/api/state").cookie(manager).contentType(MediaType.APPLICATION_JSON).content(board))
+        mvc.perform(post("/api/state").cookie(owner).contentType(MediaType.APPLICATION_JSON).content(board))
                 .andExpect(status().isOk());
 
         long expectedStartMillis = mutableClock.millis();
-        mvc.perform(post("/api/board/rounds/1/start").cookie(manager))
+        mvc.perform(post("/api/board/rounds/1/start").cookie(owner))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state.options[0].slots['10:00'].startedAt").value(expectedStartMillis));
 
         // 5 failed logins trigger 429 RATE_LIMITED with params.minutes = 15
         for (int i = 0; i < 5; i++) {
-            mvc.perform(post("/api/staff/login")
+            mvc.perform(post("/api/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"name\":\"nobody\",\"password\":\"wrongpass\"}"))
+                            .content("{\"loginId\":\"nobody\",\"password\":\"wrongpass\"}"))
                     .andExpect(status().isUnauthorized());
         }
-        mvc.perform(post("/api/staff/login")
+        mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"nobody\",\"password\":\"wrongpass\"}"))
+                        .content("{\"loginId\":\"nobody\",\"password\":\"wrongpass\"}"))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("RATE_LIMITED"))
                 .andExpect(jsonPath("$.params.minutes").value(15));
 
         // Advance clock past 15 minutes: throttle clears deterministically without Thread.sleep
         mutableClock.advance(Duration.ofMinutes(16));
-        mvc.perform(post("/api/staff/login")
+        mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"nobody\",\"password\":\"wrongpass\"}"))
+                        .content("{\"loginId\":\"nobody\",\"password\":\"wrongpass\"}"))
                 .andExpect(status().isUnauthorized());
 
-        // Advance clock past 12-hour session TTL: manager session expires deterministically
+        // Advance clock past 12-hour session TTL: session expires deterministically
         mutableClock.advance(Duration.ofHours(13));
-        mvc.perform(get("/api/state").cookie(manager))
+        mvc.perform(get("/api/state").cookie(owner))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
     }
 }
