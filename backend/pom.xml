@@ -63,14 +63,6 @@
       <resource>
         <directory>src/main/resources</directory>
       </resource>
-      <!-- Mount the existing frontend (../index.html) so Spring serves it at / and /guest -->
-      <resource>
-        <directory>..</directory>
-        <includes>
-          <include>index.html</include>
-        </includes>
-        <targetPath>static</targetPath>
-      </resource>
     </resources>
     <plugins>
       <plugin>

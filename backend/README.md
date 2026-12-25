@@ -1,6 +1,6 @@
 # Favori Foto – Spring Boot backend
 
-Replaces `../server.py`. Same `/api/*` contract, and it serves `../index.html` at `/` and `/guest`.
+Spring Boot 3 / Java 17 API for Favori Foto.
 
 ## Requirements
 JDK 17+ and Maven 3.9+.
@@ -10,7 +10,7 @@ JDK 17+ and Maven 3.9+.
 cp .env.example .env      # first time only
 mvn spring-boot:run
 ```
-Open `LOCAL_URL` (default http://localhost:8000). Re-run after editing `../index.html` (it is copied at build time).
+API listens on `LOCAL_URL` (default http://localhost:8000).
 
 ## Environments
 `SPRING_PROFILES_ACTIVE` in `.env` selects `local` or `develop`.
@@ -48,7 +48,7 @@ Set `SWAGGER_ENABLED=false` to turn both the UI and `/v3/api-docs` off, recommen
 Flyway owns the schema: add `src/main/resources/db/migration/V<n>__description.sql` (portable SQL for both H2 and PostgreSQL). Hibernate only validates (`ddl-auto: validate`). Never edit a migration that has already been applied.
 
 ## Deploy
-`../render.yaml` + `Dockerfile` (build context is the repo root). The `develop` profile reads `PORT`, `RENDER_EXTERNAL_URL` and `DB_HOST/DB_PORT/DB_NAME/DEVELOP_DB_USER/DEVELOP_DB_PASSWORD`.
+Build with `backend/Dockerfile` (build context is `backend/`) or run via the root `docker-compose.yml`. The `develop` profile reads `DEVELOP_PORT` (fallback `PORT`), `DEVELOP_URL`, and `DB_HOST/DB_PORT/DB_NAME/DEVELOP_DB_USER/DEVELOP_DB_PASSWORD`.
 
 ## Tests
 `mvn test`

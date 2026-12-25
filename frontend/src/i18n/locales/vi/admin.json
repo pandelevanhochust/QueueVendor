@@ -1,0 +1,21 @@
+{
+  "title": "Quản trị Studio",
+  "roles": {
+    "ownerAdmin": "Chủ quản trị",
+    "coAdmin": "Đồng quản trị",
+    "staff": "Nhân viên"
+  },
+  "tabs": {
+    "rooms": "Phòng",
+    "operatingHours": "Giờ hoạt động",
+    "team": "Đội ngũ",
+    "reports": "Báo cáo ngày",
+    "guestPreview": "Xem trước màn hình Khách"
+  },
+  "actions": {
+    "addRoom": "Thêm Phòng",
+    "archiveRoom": "Lưu trữ Phòng",
+    "restoreRoom": "Khôi phục Phòng",
+    "exportCsv": "Xuất CSV"
+  }
+}

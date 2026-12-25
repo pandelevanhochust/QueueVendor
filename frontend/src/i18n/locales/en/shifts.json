@@ -1,0 +1,12 @@
+{
+  "title": "Shifts & Cleaning",
+  "activeStaffCount": "{{count}} staff on duty",
+  "clockIn": "Clock in",
+  "clockOut": "Clock out",
+  "cleaning": {
+    "title": "Cleaning Task",
+    "dueBanner": "Studio cleaning checklist is due",
+    "markDone": "Mark done",
+    "snooze20": "Snooze 20 min"
+  }
+}

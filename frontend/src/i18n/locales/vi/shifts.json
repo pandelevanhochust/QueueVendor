@@ -1,0 +1,12 @@
+{
+  "title": "Ca làm & Dọn dẹp",
+  "activeStaffCount": "{{count}} nhân viên đang trong ca",
+  "clockIn": "Vào ca",
+  "clockOut": "Tan ca",
+  "cleaning": {
+    "title": "Nhiệm vụ dọn dẹp",
+    "dueBanner": "Đã đến lúc dọn dẹp khu vực chụp",
+    "markDone": "Đã hoàn tất",
+    "snooze20": "Hoãn 20 phút"
+  }
+}

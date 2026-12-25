@@ -1,0 +1,27 @@
+{
+  "title": "Bảng hàng chờ",
+  "subtitle": "Theo dõi Phòng, Lượt đặt và tiến độ chụp trong Ngày hoạt động (GMT+7).",
+  "statuses": {
+    "waiting": "Đang chờ",
+    "onAir": "Đang chụp",
+    "remind": "Sắp hết giờ",
+    "done": "Hoàn tất",
+    "canceled": "Đã hủy",
+    "noShow": "Không đến"
+  },
+  "actions": {
+    "book": "Đặt lượt",
+    "start": "Mời vào phòng",
+    "finish": "Hoàn tất ca chụp",
+    "cancel": "Hủy lượt",
+    "noShow": "Đánh dấu không đến",
+    "move": "Đổi giờ / Phòng",
+    "overrideMove": "Ghi đè giờ",
+    "openQr": "Mở Liên kết QR",
+    "previewGuest": "Xem trước màn hình Khách"
+  },
+  "views": {
+    "staff": "Giao diện nhân viên",
+    "guestPreview": "Xem trước giao diện khách"
+  }
+}

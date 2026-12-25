@@ -11,8 +11,11 @@ import java.util.Map;
 final class ApiModels {
     private ApiModels() {}
 
-    @Schema(description = "Error body returned with every 4xx/5xx status")
-    record Error(@Schema(example = "Cần đăng nhập nhân viên") String error) {}
+    @Schema(description = "Structured error body returned with every 4xx/5xx status")
+    record Error(
+            @Schema(example = "UNAUTHORIZED") String code,
+            @Schema(description = "Optional interpolation parameters for localized messages", example = "{}") Map<String, Object> params,
+            @Schema(example = "Cần đăng nhập nhân viên") String message) {}
 
     @Schema(description = "Simple acknowledgement")
     record Ok(@Schema(example = "true") boolean ok) {}

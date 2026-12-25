@@ -1,0 +1,21 @@
+{
+  "title": "Studio Admin",
+  "roles": {
+    "ownerAdmin": "Owner Admin",
+    "coAdmin": "Co-Admin",
+    "staff": "Staff"
+  },
+  "tabs": {
+    "rooms": "Rooms",
+    "operatingHours": "Operating Hours",
+    "team": "Team",
+    "reports": "Daily Reports",
+    "guestPreview": "Guest Screen Preview"
+  },
+  "actions": {
+    "addRoom": "Add Room",
+    "archiveRoom": "Archive Room",
+    "restoreRoom": "Restore Room",
+    "exportCsv": "Export CSV"
+  }
+}

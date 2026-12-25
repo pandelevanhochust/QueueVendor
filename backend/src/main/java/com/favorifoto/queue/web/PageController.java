@@ -1,21 +1,15 @@
 package com.favorifoto.queue.web;
 
+import io.swagger.v3.oas.annotations.Operation;
 import java.util.Map;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.RestController;
 
-/** Mounts the single-page frontend (../index.html, copied to classpath:/static at build time). */
-@Controller
+/** System health endpoint. */
+@RestController
 public class PageController {
-    @GetMapping({"/", "/guest"})
-    public String index() {
-        return "forward:/index.html";
-    }
-
-    @io.swagger.v3.oas.annotations.Operation(summary = "Health check", tags = "System")
+    @Operation(summary = "Health check", tags = "System")
     @GetMapping("/health")
-    @ResponseBody
     public Map<String, Object> health() {
         return Map.of("ok", true);
     }

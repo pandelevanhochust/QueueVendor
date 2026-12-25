@@ -1,0 +1,27 @@
+{
+  "title": "Queue Board",
+  "subtitle": "Manage Rooms, Bookings, and live Sessions for today's Operating Day (GMT+7).",
+  "statuses": {
+    "waiting": "Waiting",
+    "onAir": "On air",
+    "remind": "Wrap-up due",
+    "done": "Done",
+    "canceled": "Canceled",
+    "noShow": "No-show"
+  },
+  "actions": {
+    "book": "Book Session",
+    "start": "Invite in",
+    "finish": "Finish Session",
+    "cancel": "Cancel Session",
+    "noShow": "Mark no-show",
+    "move": "Move time / Room",
+    "overrideMove": "Override move",
+    "openQr": "Open QR Link",
+    "previewGuest": "Preview Guest View"
+  },
+  "views": {
+    "staff": "Staff view",
+    "guestPreview": "Guest screen preview"
+  }
+}

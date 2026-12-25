@@ -1,0 +1,47 @@
+{
+  "brand": {
+    "name": "Favori Foto",
+    "tagline": "Không gian chụp ảnh & trà"
+  },
+  "language": {
+    "label": "Chọn ngôn ngữ",
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "shortVi": "VI",
+    "shortEn": "EN"
+  },
+  "nav": {
+    "workspace": "Không gian làm việc",
+    "queueBoard": "Bảng hàng chờ",
+    "shiftsCleaning": "Ca làm & Dọn dẹp",
+    "guestsFeedback": "Khách & Phản hồi",
+    "studioAdmin": "Quản trị Studio"
+  },
+  "actions": {
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "confirm": "Xác nhận",
+    "close": "Đóng",
+    "delete": "Xóa",
+    "archive": "Lưu trữ",
+    "restore": "Khôi phục",
+    "edit": "Chỉnh sửa",
+    "retry": "Thử lại",
+    "copy": "Sao chép liên kết",
+    "copied": "Đã sao chép",
+    "signOut": "Đăng xuất",
+    "back": "Quay lại"
+  },
+  "status": {
+    "loading": "Đang tải…",
+    "online": "Đã kết nối",
+    "offline": "Mất kết nối mạng",
+    "reconnecting": "Đang kết nối lại…"
+  },
+  "alert": {
+    "success": "Thành công",
+    "warning": "Lưu ý",
+    "error": "Lỗi",
+    "info": "Thông báo"
+  }
+}

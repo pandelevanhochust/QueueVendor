@@ -4,10 +4,10 @@ server:
 
 spring:
   datasource:
-    # Either give a full JDBC URL, or DB_HOST/DB_PORT/DB_NAME (what render.yaml supplies).
+    # Either provide DEVELOP_DB_URL or DB_HOST/DB_PORT/DB_NAME.
     url: ${DEVELOP_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:favori_foto}}
     username: ${DEVELOP_DB_USER:}
     password: ${DEVELOP_DB_PASSWORD:}
 
 app:
-  public-url: ${DEVELOP_URL:${RENDER_EXTERNAL_URL:}}
+  public-url: ${DEVELOP_URL:}

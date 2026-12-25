@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.favorifoto.queue.entity.AppState;
 import com.favorifoto.queue.repo.AppStateRepository;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,11 +27,13 @@ public class BoardService {
     private final AppStateRepository states;
     private final StateService state;
     private final ObjectMapper mapper;
+    private final Clock clock;
 
-    public BoardService(AppStateRepository states, StateService state, ObjectMapper mapper) {
+    public BoardService(AppStateRepository states, StateService state, ObjectMapper mapper, Clock clock) {
         this.states = states;
         this.state = state;
         this.mapper = mapper;
+        this.clock = clock;
     }
 
     private record Board(AppState row, ArrayNode options) {}
@@ -108,7 +111,7 @@ public class BoardService {
         if (!"waiting".equals(status)) throw conflict("Lượt này đã được xử lý ở thiết bị khác");
         if (!BoardRules.canStart(b.options(), loc)) throw conflict("Chưa đến lượt: phòng đang có lượt khác");
         loc.round().put("status", "on air");
-        loc.round().put("startedAt", System.currentTimeMillis());
+        loc.round().put("startedAt", clock.millis());
         return commit(b, Map.of());
     }
 

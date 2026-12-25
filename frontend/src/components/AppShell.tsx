@@ -4,6 +4,7 @@ import { Button, Layout, Menu, Segmented } from 'antd';
 import { useAuth } from '@/context/AuthContext';
 import { useQueue } from '@/context/QueueContext';
 import { GuestPreview } from './GuestPreview';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { StaffPanel } from './StaffPanel';
 
 const { Sider, Content } = Layout;
@@ -59,6 +60,7 @@ export function AppShell() {
             <div className="crumb">Favori Foto　/　<b>{q.view === 'staff' ? 'Quản lý phòng' : 'Giao diện khách'}</b></div>
             <div className="topright">
               <div className="live"><i />{q.checkedIn.length} nhân viên đang làm</div>
+              <LanguageSwitcher />
               <Segmented
                 value={q.view}
                 onChange={(v) => q.setView(v as 'staff' | 'guest')}
