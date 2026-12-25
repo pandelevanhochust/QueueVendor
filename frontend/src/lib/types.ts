@@ -170,6 +170,7 @@ export interface BoardBooking {
   createdById?: number | null;
   createdAt?: string | null;
   sessionIds: number[];
+  overrunWarning?: boolean;
 }
 
 export interface BoardSession {
@@ -189,7 +190,21 @@ export interface BoardSession {
   startedAt?: string | null;
   finishedAt?: string | null;
   overrideUsed: boolean;
+  overrunWarning?: boolean;
   createdAt?: string | null;
+}
+
+export interface NextGuestReminder {
+  roomId: number;
+  roomName: string;
+  lastFinishedSessionId: number;
+  lastFinishedAt: string;
+  idleMinutes: number;
+  nextSessionId: number;
+  nextBookingId: number;
+  nextTicketNumber: number | null;
+  nextGuestName: string;
+  nextScheduledStart: string;
 }
 
 export interface QueueBoardSnapshot {
@@ -198,6 +213,9 @@ export interface QueueBoardSnapshot {
   rooms?: StudioRoom[];
   bookings?: BoardBooking[];
   sessions?: BoardSession[];
+  nextGuestReminders?: NextGuestReminder[];
+  overrunBookingIds?: number[];
+  overrunSessionIds?: number[];
   revision: number;
   serverNow: string;
   dayDate?: string;

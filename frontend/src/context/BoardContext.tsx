@@ -15,6 +15,7 @@ import type {
   BoardBooking,
   BoardSession,
   BookingSegmentInput,
+  NextGuestReminder,
   OperatingDay,
   QueueBoardSnapshot,
   StudioRoom,
@@ -32,6 +33,23 @@ export interface CreateBookingResult {
   code?: string;
 }
 
+export interface SessionActionResult {
+  ok: boolean;
+  changed?: boolean;
+  session?: BoardSession;
+  booking?: BoardBooking;
+  error?: string;
+  code?: string;
+}
+
+export interface UpdateBookingResult {
+  ok: boolean;
+  changed?: boolean;
+  booking?: BoardBooking;
+  error?: string;
+  code?: string;
+}
+
 interface BoardValue {
   ready: boolean;
   offline: boolean;
@@ -39,6 +57,9 @@ interface BoardValue {
   rooms: StudioRoom[];
   bookings: BoardBooking[];
   sessions: BoardSession[];
+  nextGuestReminders: NextGuestReminder[];
+  overrunBookingIds: number[];
+  overrunSessionIds: number[];
   revision: number;
   serverNow: string | null;
   clockOffsetMs: number;
@@ -48,6 +69,18 @@ interface BoardValue {
     staffNote?: string;
     segments: BookingSegmentInput[];
   }) => Promise<CreateBookingResult>;
+  startSession: (sessionId: number) => Promise<SessionActionResult>;
+  finishSession: (sessionId: number) => Promise<SessionActionResult>;
+  cancelSession: (sessionId: number) => Promise<SessionActionResult>;
+  noShowSession: (sessionId: number) => Promise<SessionActionResult>;
+  moveSession: (
+    sessionId: number,
+    payload: { roomId?: number; scheduledStart: string; override?: boolean },
+  ) => Promise<SessionActionResult>;
+  updateBooking: (
+    bookingId: number,
+    payload: { guestName?: string; staffNote?: string },
+  ) => Promise<UpdateBookingResult>;
 }
 
 const Ctx = createContext<BoardValue | null>(null);
@@ -64,6 +97,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [bookings, setBookings] = useState<BoardBooking[]>([]);
   const [sessions, setSessions] = useState<BoardSession[]>([]);
+  const [nextGuestReminders, setNextGuestReminders] = useState<NextGuestReminder[]>([]);
+  const [overrunBookingIds, setOverrunBookingIds] = useState<number[]>([]);
+  const [overrunSessionIds, setOverrunSessionIds] = useState<number[]>([]);
   const [revision, setRevision] = useState<number>(-1);
   const [serverNow, setServerNow] = useState<string | null>(null);
   const [clockOffsetMs, setClockOffsetMs] = useState<number>(0);
@@ -81,9 +117,42 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const adoptDerivedSignals = useCallback((snap: QueueBoardSnapshot) => {
+    if (Array.isArray(snap.nextGuestReminders)) {
+      setNextGuestReminders(snap.nextGuestReminders);
+    }
+    if (Array.isArray(snap.overrunBookingIds)) {
+      const bookingSet = new Set(snap.overrunBookingIds);
+      setOverrunBookingIds(snap.overrunBookingIds);
+      if (snap.unchanged) {
+        setBookings((prev) =>
+          prev.map((b) =>
+            Boolean(b.overrunWarning) === bookingSet.has(b.id)
+              ? b
+              : { ...b, overrunWarning: bookingSet.has(b.id) },
+          ),
+        );
+      }
+    }
+    if (Array.isArray(snap.overrunSessionIds)) {
+      const sessionSet = new Set(snap.overrunSessionIds);
+      setOverrunSessionIds(snap.overrunSessionIds);
+      if (snap.unchanged) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            Boolean(s.overrunWarning) === sessionSet.has(s.id)
+              ? s
+              : { ...s, overrunWarning: sessionSet.has(s.id) },
+          ),
+        );
+      }
+    }
+  }, []);
+
   const adoptSnapshot = useCallback(
     (snap: QueueBoardSnapshot) => {
       if (snap.serverNow) updateServerClock(snap.serverNow);
+      adoptDerivedSignals(snap);
       if (snap.unchanged) return;
       if (typeof snap.revision === 'number' && snap.revision < revisionRef.current) {
         if (snap.operatingDay?.dayDate && snap.operatingDay.dayDate === dayDateRef.current) {
@@ -102,7 +171,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(snap.bookings)) setBookings(snap.bookings);
       if (Array.isArray(snap.sessions)) setSessions(snap.sessions);
     },
-    [updateServerClock],
+    [adoptDerivedSignals, updateServerClock],
   );
 
   const syncNow = useCallback(async () => {
@@ -137,6 +206,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setBookings([]);
       setSessions([]);
+      setNextGuestReminders([]);
+      setOverrunBookingIds([]);
+      setOverrunSessionIds([]);
       setRevision(-1);
       setServerNow(null);
       setClockOffsetMs(0);
@@ -183,7 +255,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         }
         setOffline(false);
         if (r.data.unchanged) {
-          updateServerClock(r.data.serverNow);
+          adoptSnapshot(r.data);
           if (r.data.dayDate && dayDateRef.current && r.data.dayDate !== dayDateRef.current) {
             await syncNow();
           }
@@ -213,7 +285,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', wake);
       window.removeEventListener('offline', onOffline);
     };
-  }, [auth.isAuthed, ready, adoptSnapshot, updateServerClock, syncNow]);
+  }, [auth.isAuthed, ready, adoptSnapshot, syncNow]);
 
   const createBooking = useCallback<BoardValue['createBooking']>(
     async (payload) => {
@@ -252,6 +324,106 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [adoptSnapshot, syncNow],
   );
 
+  const runSessionAction = useCallback(
+    async (url: string, body?: unknown): Promise<SessionActionResult> => {
+      pendingRef.current++;
+      try {
+        const r = await api(url, { method: 'POST', body });
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r), code: r.data?.code };
+        }
+        if (!r.ok) {
+          return { ok: false, error: translateApiError(r), code: r.data?.code };
+        }
+        setOffline(false);
+        if (r.data?.board) {
+          adoptSnapshot(r.data.board as QueueBoardSnapshot);
+        } else {
+          await syncNow();
+        }
+        return {
+          ok: true,
+          changed: Boolean(r.data?.changed),
+          session: r.data?.session as BoardSession | undefined,
+          booking: r.data?.booking as BoardBooking | undefined,
+        };
+      } catch {
+        setOffline(true);
+        return {
+          ok: false,
+          error: translateApiError({ data: { code: 'NETWORK_ERROR' } }),
+          code: 'NETWORK_ERROR',
+        };
+      } finally {
+        pendingRef.current--;
+      }
+    },
+    [adoptSnapshot, syncNow],
+  );
+
+  const startSession = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/start`),
+    [runSessionAction],
+  );
+
+  const finishSession = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/finish`),
+    [runSessionAction],
+  );
+
+  const cancelSession = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/cancel`),
+    [runSessionAction],
+  );
+
+  const noShowSession = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/no-show`),
+    [runSessionAction],
+  );
+
+  const moveSession = useCallback<BoardValue['moveSession']>(
+    (sessionId, payload) => runSessionAction(`/api/board/sessions/${sessionId}/move`, payload),
+    [runSessionAction],
+  );
+
+  const updateBooking = useCallback<BoardValue['updateBooking']>(
+    async (bookingId, payload) => {
+      pendingRef.current++;
+      try {
+        const r = await api(`/api/board/bookings/${bookingId}`, { method: 'PATCH', body: payload });
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r), code: r.data?.code };
+        }
+        if (!r.ok) {
+          return { ok: false, error: translateApiError(r), code: r.data?.code };
+        }
+        setOffline(false);
+        if (r.data?.board) {
+          adoptSnapshot(r.data.board as QueueBoardSnapshot);
+        } else {
+          await syncNow();
+        }
+        return {
+          ok: true,
+          changed: Boolean(r.data?.changed),
+          booking: r.data?.booking as BoardBooking | undefined,
+        };
+      } catch {
+        setOffline(true);
+        return {
+          ok: false,
+          error: translateApiError({ data: { code: 'NETWORK_ERROR' } }),
+          code: 'NETWORK_ERROR',
+        };
+      } finally {
+        pendingRef.current--;
+      }
+    },
+    [adoptSnapshot, syncNow],
+  );
+
   const value = useMemo<BoardValue>(
     () => ({
       ready,
@@ -260,11 +432,20 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      nextGuestReminders,
+      overrunBookingIds,
+      overrunSessionIds,
       revision,
       serverNow,
       clockOffsetMs,
       syncNow,
       createBooking,
+      startSession,
+      finishSession,
+      cancelSession,
+      noShowSession,
+      moveSession,
+      updateBooking,
     }),
     [
       ready,
@@ -273,11 +454,20 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      nextGuestReminders,
+      overrunBookingIds,
+      overrunSessionIds,
       revision,
       serverNow,
       clockOffsetMs,
       syncNow,
       createBooking,
+      startSession,
+      finishSession,
+      cancelSession,
+      noShowSession,
+      moveSession,
+      updateBooking,
     ],
   );
 

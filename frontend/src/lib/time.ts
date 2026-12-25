@@ -71,9 +71,48 @@ export function nowHHmm(): string {
 }
 
 export function mmss(ms: number): string {
-  const m = String(Math.floor(ms / 60000)).padStart(2, '0');
-  const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
+  const safe = Math.max(0, ms);
+  const m = String(Math.floor(safe / 60000)).padStart(2, '0');
+  const s = String(Math.floor((safe % 60000) / 1000)).padStart(2, '0');
   return `${m}:${s}`;
+}
+
+/**
+ * Computes drift-free Session countdown from authoritative server startedAt + durationMinutes + clockOffsetMs.
+ */
+export function sessionCountdown(
+  startedAtIso: string | null | undefined,
+  durationMinutes: number,
+  clockOffsetMs = 0,
+  nowClientMs = Date.now(),
+): { remainingMs: number; overdueMs: number; isOverdue: boolean; formatted: string } | null {
+  if (!startedAtIso) return null;
+  const startedMs = Date.parse(startedAtIso);
+  if (Number.isNaN(startedMs)) return null;
+  const serverNowMs = nowClientMs + clockOffsetMs;
+  const endMs = startedMs + durationMinutes * 60_000;
+  const diff = endMs - serverNowMs;
+  if (diff > 0) {
+    // Ceil to nearest second so countdown hits 00:00 right at expiration
+    const displayMs = Math.ceil(diff / 1000) * 1000;
+    return { remainingMs: diff, overdueMs: 0, isOverdue: false, formatted: mmss(displayMs) };
+  }
+  const overdueMs = Math.abs(diff);
+  return { remainingMs: 0, overdueMs, isOverdue: true, formatted: `+${mmss(overdueMs)}` };
+}
+
+/** Formats an ISO timestamp as 24-hour GMT+7 HH:mm:ss. */
+export function formatGmt7Time(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(parsed));
 }
 
 /** Same label the original page showed next to a round's start time ("10:30–40"). */

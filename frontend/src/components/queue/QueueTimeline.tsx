@@ -14,20 +14,22 @@ import {
   buildFiveMinSlots,
   nowHHmmFromServer,
   nowMinutesFromServer,
+  sessionCountdown,
   timeMinutes,
 } from '@/lib/time';
 import type { BoardSession, SessionStatus, StudioRoom } from '@/lib/types';
+import { SESSION_STATUS_META } from './SessionDetailModal';
 
 const STICKY_COL_PX = 168;
 const SLOT_WIDTH_PX = 52;
 
-const STATUS_META: Record<SessionStatus, { key: string; icon: string; cls: string }> = {
+const TIMELINE_STATUS_META: Record<SessionStatus, { key: string; icon: string; cls: string }> = {
   WAITING: { key: 'waiting', icon: '◷', cls: 'timeline-session--waiting' },
   ON_AIR: { key: 'onAir', icon: '●', cls: 'timeline-session--on-air' },
   REMIND: { key: 'remind', icon: '▲', cls: 'timeline-session--remind' },
   DONE: { key: 'done', icon: '✓', cls: 'timeline-session--done' },
-  CANCELED: { key: 'canceled', icon: '✕', cls: 'timeline-session--done' },
-  NO_SHOW: { key: 'noShow', icon: '⊘', cls: 'timeline-session--done' },
+  CANCELED: { key: 'canceled', icon: '✕', cls: 'timeline-session--canceled' },
+  NO_SHOW: { key: 'noShow', icon: '⊘', cls: 'timeline-session--no-show' },
 };
 
 interface QueueTimelineProps {
@@ -44,6 +46,14 @@ interface QueueTimelineProps {
 type RowCell =
   | { kind: 'free'; colIndex: number; time: string }
   | { kind: 'session'; colIndex: number; span: number; session: BoardSession };
+
+interface TimelineLaneRow {
+  key: string;
+  room: StudioRoom;
+  laneIndex: number;
+  laneCount: number;
+  cells: RowCell[];
+}
 
 export function QueueTimeline({
   rooms,
@@ -62,6 +72,12 @@ export function QueueTimeline({
   const [nowMinutes, setNowMinutes] = useState<number>(() => nowMinutesFromServer(clockOffsetMs));
   const [nowLabelTime, setNowLabelTime] = useState<string>(() => nowHHmmFromServer(clockOffsetMs));
 
+  const hasLiveSession = useMemo(
+    () => sessions.some((s) => s.status === 'ON_AIR' || s.status === 'REMIND'),
+    [sessions],
+  );
+  const [tickNow, setTickNow] = useState<number>(() => Date.now());
+
   useEffect(() => {
     const refreshNow = () => {
       setNowMinutes(nowMinutesFromServer(clockOffsetMs));
@@ -71,6 +87,13 @@ export function QueueTimeline({
     const id = setInterval(refreshNow, 15_000);
     return () => clearInterval(id);
   }, [clockOffsetMs]);
+
+  useEffect(() => {
+    if (!hasLiveSession) return;
+    setTickNow(Date.now());
+    const id = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [hasLiveSession]);
 
   const slots = useMemo(() => buildFiveMinSlots(openTime, closeTime), [openTime, closeTime]);
   const openMin = useMemo(() => timeMinutes(openTime), [openTime]);
@@ -102,40 +125,84 @@ export function QueueTimeline({
     scrollToNow(false);
   }, [nowLeftPx, slots.length, scrollToNow]);
 
-  // Build non-overlapping cell sequences per active Room
-  const rowsData = useMemo(() => {
-    return rooms.map((room) => {
+  // Pack sessions into 1+ lanes per active Room so Admin-overridden overlaps always remain visible
+  const laneRows = useMemo<TimelineLaneRow[]>(() => {
+    const out: TimelineLaneRow[] = [];
+    for (const room of rooms) {
       const visibleSessions = sessions
         .filter((s) => s.roomId === room.id && s.status !== 'CANCELED' && s.status !== 'NO_SHOW')
         .sort((a, b) => {
           const diff = timeMinutes(a.scheduledStart) - timeMinutes(b.scheduledStart);
           if (diff !== 0) return diff;
-          // Prefer active sessions over DONE if both start at same time
           const aActive = a.status !== 'DONE' ? 0 : 1;
           const bActive = b.status !== 'DONE' ? 0 : 1;
-          return aActive - bActive;
+          if (aActive !== bActive) return aActive - bActive;
+          return a.id - b.id;
         });
 
-      const cells: RowCell[] = [];
-      let idx = 0;
-      while (idx < slots.length) {
-        const slotMin = openMin + idx * 5;
-        const match = visibleSessions.find((s) => {
-          const sStart = timeMinutes(s.scheduledStart);
-          return sStart >= slotMin && sStart < slotMin + 5;
-        });
-        if (match) {
-          const span = Math.max(1, Math.min(Math.ceil(match.durationMinutes / 5), slots.length - idx));
-          cells.push({ kind: 'session', colIndex: idx, span, session: match });
-          idx += span;
-        } else {
-          cells.push({ kind: 'free', colIndex: idx, time: slots[idx] });
-          idx += 1;
+      const lanes: BoardSession[][] = [];
+      for (const s of visibleSessions) {
+        const sStart = timeMinutes(s.scheduledStart);
+        let placed = false;
+        for (const lane of lanes) {
+          const last = lane[lane.length - 1];
+          const lastEnd = timeMinutes(last.scheduledStart) + last.durationMinutes;
+          if (sStart >= lastEnd) {
+            lane.push(s);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          lanes.push([s]);
         }
       }
-      return { room, cells };
-    });
+      if (lanes.length === 0) {
+        lanes.push([]);
+      }
+
+      lanes.forEach((laneSessions, laneIndex) => {
+        const cells: RowCell[] = [];
+        let idx = 0;
+        while (idx < slots.length) {
+          const slotMin = openMin + idx * 5;
+          const match = laneSessions.find((s) => {
+            const sStart = timeMinutes(s.scheduledStart);
+            return sStart >= slotMin && sStart < slotMin + 5;
+          });
+          if (match) {
+            const span = Math.max(
+              1,
+              Math.min(Math.ceil(match.durationMinutes / 5), slots.length - idx),
+            );
+            cells.push({ kind: 'session', colIndex: idx, span, session: match });
+            idx += span;
+          } else {
+            if (laneIndex === 0) {
+              cells.push({ kind: 'free', colIndex: idx, time: slots[idx] });
+            }
+            idx += 1;
+          }
+        }
+        out.push({
+          key: `${room.id}-lane-${laneIndex}`,
+          room,
+          laneIndex,
+          laneCount: lanes.length,
+          cells,
+        });
+      });
+    }
+    return out;
   }, [rooms, sessions, slots, openMin]);
+
+  const terminatedSessions = useMemo(
+    () =>
+      sessions
+        .filter((s) => s.status === 'CANCELED' || s.status === 'NO_SHOW')
+        .sort((a, b) => timeMinutes(a.scheduledStart) - timeMinutes(b.scheduledStart) || a.id - b.id),
+    [sessions],
+  );
 
   const handleGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -184,7 +251,7 @@ export function QueueTimeline({
       focusCell(rowIdx, colIdx, -1);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      focusCell(Math.min(rooms.length - 1, rowIdx + 1), colIdx, 0);
+      focusCell(Math.min(laneRows.length - 1, rowIdx + 1), colIdx, 0);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       focusCell(Math.max(0, rowIdx - 1), colIdx, 0);
@@ -223,6 +290,12 @@ export function QueueTimeline({
             <span className="status-badge status-badge--done">
               <span aria-hidden="true">✓</span> {t('queue:statuses.done')}
             </span>
+            <span className="status-badge status-badge--canceled">
+              <span aria-hidden="true">✕</span> {t('queue:statuses.canceled')}
+            </span>
+            <span className="status-badge status-badge--no-show">
+              <span aria-hidden="true">⊘</span> {t('queue:statuses.noShow')}
+            </span>
           </div>
           {nowInRange ? (
             <Button className="touch-btn-sm" onClick={() => scrollToNow(true)}>
@@ -247,7 +320,9 @@ export function QueueTimeline({
               style={{ left: `${nowLeftPx}px` }}
               aria-label={t('queue:timeline.nowLabel', { time: nowLabelTime })}
             >
-              <span className="timeline-now-pill">{t('queue:timeline.nowLabel', { time: nowLabelTime })}</span>
+              <span className="timeline-now-pill">
+                {t('queue:timeline.nowLabel', { time: nowLabelTime })}
+              </span>
             </div>
           ) : null}
 
@@ -269,11 +344,23 @@ export function QueueTimeline({
             })}
           </div>
 
-          {rowsData.map(({ room, cells }, rowIdx) => (
-            <div key={room.id} className="timeline-room-row" style={{ gridTemplateColumns }}>
+          {laneRows.map(({ key, room, laneIndex, cells }, rowIdx) => (
+            <div
+              key={key}
+              className={`timeline-room-row ${laneIndex > 0 ? 'timeline-room-row--overflow-lane' : ''}`}
+              style={{ gridTemplateColumns }}
+            >
               <div className="timeline-sticky-col timeline-room-label">
-                <strong>{room.name}</strong>
-                <small>{t('queue:rooms.duration', { minutes: room.defaultDurationMinutes })}</small>
+                {laneIndex === 0 ? (
+                  <>
+                    <strong>{room.name}</strong>
+                    <small>{t('queue:rooms.duration', { minutes: room.defaultDurationMinutes })}</small>
+                  </>
+                ) : (
+                  <small className="timeline-override-lane-label">
+                    ↳ {t('queue:sessionDetail.overrideBadge')}
+                  </small>
+                )}
               </div>
 
               {cells.map((cell) => {
@@ -298,18 +385,24 @@ export function QueueTimeline({
                 }
 
                 const s = cell.session;
-                const meta = STATUS_META[s.status] ?? STATUS_META.WAITING;
+                const meta = TIMELINE_STATUS_META[s.status] ?? TIMELINE_STATUS_META.WAITING;
                 const totalInBooking = bookingSessionCounts.get(s.bookingId) ?? 1;
                 const statusText = t(`queue:statuses.${meta.key}`);
+                const liveCountdown =
+                  s.status === 'ON_AIR' || s.status === 'REMIND'
+                    ? sessionCountdown(s.startedAt, s.durationMinutes, clockOffsetMs, tickNow)
+                    : null;
 
                 return (
                   <button
                     key={`session-${s.id}`}
                     type="button"
-                    className={`timeline-slot-btn timeline-session ${meta.cls}`}
+                    className={`timeline-slot-btn timeline-session ${meta.cls} ${s.overrunWarning ? 'is-overrun' : ''}`}
                     style={{ gridColumn: `${cell.colIndex + 2} / span ${cell.span}` }}
                     data-row-idx={rowIdx}
                     data-col-idx={cell.colIndex}
+                    data-testid={`timeline-session-${s.id}`}
+                    data-status={s.status}
                     onClick={() => onSelectSession(s)}
                   >
                     <span className="timeline-session-top">
@@ -319,6 +412,14 @@ export function QueueTimeline({
                       <span className="timeline-session-title">
                         #{s.ticketNumber} {s.guestName}
                       </span>
+                      {s.overrunWarning ? (
+                        <span className="timeline-overrun-chip">
+                          ⚠ {t('queue:timers.overrunBadge')}
+                        </span>
+                      ) : null}
+                      {s.overrideUsed ? (
+                        <span className="timeline-override-chip">⚡</span>
+                      ) : null}
                       {totalInBooking > 1 ? (
                         <span className="timeline-chain-chip">
                           {s.sequenceOrder}/{totalInBooking}
@@ -327,6 +428,13 @@ export function QueueTimeline({
                     </span>
                     <span className="timeline-session-sub">
                       {s.scheduledStart}–{s.scheduledEnd} · {statusText}
+                      {liveCountdown
+                        ? ` · ${
+                            liveCountdown.isOverdue || s.status === 'REMIND'
+                              ? t('queue:timers.overdueShort', { time: liveCountdown.formatted })
+                              : t('queue:timers.remainingShort', { time: liveCountdown.formatted })
+                          }`
+                        : ''}
                     </span>
                     <span className="sr-only">, {room.name}</span>
                   </button>
@@ -336,6 +444,36 @@ export function QueueTimeline({
           ))}
         </div>
       </div>
+
+      {terminatedSessions.length > 0 ? (
+        <div className="timeline-history-strip" data-testid="terminated-sessions-strip">
+          <div className="timeline-history-heading">
+            {t('queue:historyStrip.title', { count: terminatedSessions.length })}
+          </div>
+          <div className="timeline-history-pills">
+            {terminatedSessions.map((s) => {
+              const meta = SESSION_STATUS_META[s.status] ?? SESSION_STATUS_META.CANCELED;
+              const statusLabel = t(`queue:statuses.${meta.key}`);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="timeline-history-btn"
+                  onClick={() => onSelectSession(s)}
+                >
+                  <span className={`status-badge ${meta.cls}`}>
+                    <span aria-hidden="true">{meta.icon}</span> {statusLabel}
+                  </span>
+                  <span>
+                    #{s.ticketNumber} {s.guestName} · {s.roomName} ({s.scheduledStart})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
       <div className="timeline-foot-hint">{t('queue:timeline.keyboardHint')}</div>
     </section>
   );
