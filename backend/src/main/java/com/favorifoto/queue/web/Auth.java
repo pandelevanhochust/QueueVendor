@@ -1,34 +1,47 @@
 package com.favorifoto.queue.web;
 
 import com.favorifoto.queue.service.ApiException;
-import com.favorifoto.queue.service.ManagerService;
-import com.favorifoto.queue.service.StaffService;
+import com.favorifoto.queue.service.AuthService;
+import com.favorifoto.queue.service.AuthService.AuthPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-/** Resolves who is calling. Managers may do everything staff can. */
+/**
+ * Resolves the caller from the unified HttpOnly favori_session cookie and enforces role checks.
+ * Always derives studioId from the server-side auth_session row (never from client input).
+ */
 @Component
 public class Auth {
-    /** @param name display name for staff; null for managers */
-    public record Principal(boolean manager, String name) {}
+    private final AuthService authService;
 
-    private final ManagerService managers;
-    private final StaffService staff;
-
-    public Auth(ManagerService managers, StaffService staff) {
-        this.managers = managers;
-        this.staff = staff;
+    public Auth(AuthService authService) {
+        this.authService = authService;
     }
 
-    public Principal requireStaff(HttpServletRequest req) {
-        if (managers.isAuthenticated(Cookies.get(req, ManagerService.COOKIE))) return new Principal(true, null);
-        return staff.authenticate(Cookies.get(req, StaffService.COOKIE))
-                .map(s -> new Principal(false, s.name()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Cần đăng nhập nhân viên"));
+    public Optional<AuthPrincipal> resolve(HttpServletRequest req) {
+        return authService.authenticate(Cookies.get(req, AuthService.COOKIE));
     }
 
-    public void requireManager(HttpServletRequest req) {
-        managers.require(Cookies.get(req, ManagerService.COOKIE));
+    public AuthPrincipal requireAuthenticated(HttpServletRequest req) {
+        return resolve(req).orElseThrow(() ->
+                new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "Vui lòng đăng nhập để tiếp tục"));
+    }
+
+    public AuthPrincipal requireAdmin(HttpServletRequest req) {
+        AuthPrincipal p = requireAuthenticated(req);
+        if (!p.isAdmin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này");
+        }
+        return p;
+    }
+
+    public AuthPrincipal requireOwnerAdmin(HttpServletRequest req) {
+        AuthPrincipal p = requireAuthenticated(req);
+        if (!p.isOwnerAdmin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Chỉ Chủ quản trị mới có quyền thực hiện thao tác này");
+        }
+        return p;
     }
 }

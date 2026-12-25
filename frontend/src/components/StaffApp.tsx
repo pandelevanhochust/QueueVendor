@@ -1,16 +1,17 @@
 'use client';
 
 import { Spin } from 'antd';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 import { QueueProvider, useQueue } from '@/context/QueueContext';
 import { AppShell } from './AppShell';
+import { LoginScreen } from './auth/LoginScreen';
 import { CleaningReminder } from './CleaningReminder';
-import { LoginGate } from './modals/LoginGate';
 import { ModalHost } from './ModalHost';
 
 function Inner() {
   const auth = useAuth();
   const q = useQueue();
+
   if (!auth.ready) {
     return (
       <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -18,11 +19,20 @@ function Inner() {
       </main>
     );
   }
+
+  if (!auth.isAuthed) {
+    return <LoginScreen />;
+  }
+
   return (
     <>
-      {q.booted && <AppShell />}
-      {!auth.isAuthed && !q.booted && <main aria-label="Favori Foto" style={{ minHeight: '100vh' }} />}
-      <LoginGate />
+      {q.booted ? (
+        <AppShell />
+      ) : (
+        <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+          <Spin size="large" />
+        </main>
+      )}
       <ModalHost />
       <CleaningReminder />
     </>
@@ -31,10 +41,8 @@ function Inner() {
 
 export function StaffApp() {
   return (
-    <AuthProvider>
-      <QueueProvider>
-        <Inner />
-      </QueueProvider>
-    </AuthProvider>
+    <QueueProvider>
+      <Inner />
+    </QueueProvider>
   );
 }

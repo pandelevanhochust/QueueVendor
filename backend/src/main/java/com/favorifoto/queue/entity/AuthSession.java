@@ -2,6 +2,8 @@ package com.favorifoto.queue.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -12,23 +14,28 @@ public class AuthSession {
     @Id
     @Column(name = "token_hash", length = 64)
     private String tokenHash;
+
+    @Column(name = "account_id", nullable = false)
+    private Long accountId;
+
+    @Column(name = "studio_id", nullable = false)
+    private Long studioId;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String role;
-    @Column(name = "staff_id")
-    private Long staffId;
-    @Column(name = "staff_name", length = 100)
-    private String staffName;
+    private AccountRole role;
+
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
     public String getTokenHash() { return tokenHash; }
-    public void setTokenHash(String v) { this.tokenHash = v; }
-    public String getRole() { return role; }
-    public void setRole(String v) { this.role = v; }
-    public Long getStaffId() { return staffId; }
-    public void setStaffId(Long v) { this.staffId = v; }
-    public String getStaffName() { return staffName; }
-    public void setStaffName(String v) { this.staffName = v; }
+    public void setTokenHash(String tokenHash) { this.tokenHash = tokenHash; }
+    public Long getAccountId() { return accountId; }
+    public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public Long getStudioId() { return studioId; }
+    public void setStudioId(Long studioId) { this.studioId = studioId; }
+    public AccountRole getRole() { return role; }
+    public void setRole(AccountRole role) { this.role = role; }
     public Instant getExpiresAt() { return expiresAt; }
-    public void setExpiresAt(Instant v) { this.expiresAt = v; }
+    public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
 }

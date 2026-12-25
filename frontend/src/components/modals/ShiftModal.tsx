@@ -9,8 +9,8 @@ import { useQueue } from '@/context/QueueContext';
 export function ShiftModal() {
   const q = useQueue();
   const auth = useAuth();
-  const locked = auth.staff.authenticated; // staff clock in under their own account name
-  const [name, setName] = useState(locked ? auth.staff.name : '');
+  const locked = auth.isStaff; // staff clock in under their own account display name
+  const [name, setName] = useState(auth.account?.displayName ?? '');
   const [clock] = useState(() =>
     new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' }),
   );

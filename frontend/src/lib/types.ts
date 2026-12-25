@@ -1,3 +1,23 @@
+export type AccountRole = 'OWNER_ADMIN' | 'CO_ADMIN' | 'STAFF';
+
+export interface AuthAccount {
+  id: number;
+  studioId: number;
+  loginId: string;
+  displayName: string;
+  role: AccountRole;
+  active: boolean;
+  createdById?: number | null;
+  createdAt?: string | null;
+}
+
+export interface StudioSummary {
+  id: number;
+  name: string;
+  defaultOpenTime: string;
+  defaultCloseTime: string;
+}
+
 export type RoundStatus = 'waiting' | 'on air' | 'done' | 'remind';
 
 export interface Round {

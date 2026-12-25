@@ -16,10 +16,10 @@ export type ModalState =
   | { type: 'override'; idx: number; time: string }
   | { type: 'roundReminder'; number: number }
   | { type: 'shift' }
-  | { type: 'managerAccess' }
+  | { type: 'changePassword' }
+  | { type: 'team' }
   | { type: 'managerRooms' }
-  | { type: 'managerStorage' }
-  | { type: 'managerStaff' };
+  | { type: 'managerStorage' };
 
 export type View = 'staff' | 'guest';
 
@@ -102,6 +102,16 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     }
   }, [adopt]);
 
+  // ---- reset board boot state cleanly on sign-out / session expiry ---------------------------------
+  useEffect(() => {
+    if (!auth.isAuthed) {
+      bootStarted.current = false;
+      revisionRef.current = -1;
+      setBooted(false);
+      setModal(null);
+    }
+  }, [auth.isAuthed]);
+
   // ---- first load: read the board, or publish the demo board if the server has none -----------------
   useEffect(() => {
     if (!auth.isAuthed || bootStarted.current) return;
@@ -109,6 +119,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const r = await api('/api/state');
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return;
+        }
         if (r.ok && r.data) {
           if (Array.isArray(r.data.options)) {
             adopt(r.data);
@@ -117,6 +131,10 @@ export function QueueProvider({ children }: { children: ReactNode }) {
             const saved = await api('/api/state', {
               body: { options: seed.options, nextGuest: seed.nextGuest, checkedIn: r.data.checkedIn ?? seed.checkedIn, baseRevision: r.data.revision },
             });
+            if (saved.status === 401) {
+              authRef.current.markExpired();
+              return;
+            }
             if (saved.ok) {
               revisionRef.current = saved.data.revision;
               commit({ options: seed.options, nextGuest: seed.nextGuest, checkedIn: r.data.checkedIn ?? seed.checkedIn });

@@ -359,6 +359,7 @@ textarea {
   padding: 25px 34px 44px;
   max-width: 1600px;
   width: 100%;
+  min-width: 0;
   margin: 0 auto;
 }
 .top {
@@ -919,6 +920,9 @@ textarea {
   .main {
     padding: 16px 12px;
   }
+  .topright {
+    justify-content: flex-start;
+  }
   .heading h1 {
     font-size: 21px;
   }
@@ -961,6 +965,205 @@ textarea {
   .detailgrid {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* ---- Auth pages (Unified Login & Studio Sign-Up) ---- */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px 28px 24px;
+  box-shadow: var(--shadow);
+}
+
+.auth-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-brand-name {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+
+.auth-brand-sub {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+
+.auth-title {
+  margin: 0 0 6px;
+  font-size: var(--text-title);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.3px;
+}
+
+.auth-subtitle {
+  margin: 0 0 18px;
+  font-size: var(--text-body);
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-label {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.auth-submit-btn {
+  min-height: var(--touch-min) !important;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.auth-hint {
+  margin: 14px 0 0;
+  font-size: var(--text-caption);
+  color: var(--muted);
+  text-align: center;
+}
+
+.auth-footer {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: var(--text-body);
+  color: var(--ink-secondary);
+}
+
+.auth-link {
+  color: var(--green-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  padding: 0 4px;
+}
+
+.auth-link:hover {
+  color: var(--green-hover);
+}
+
+/* ---- Native accessible select (matching AntD control contrast) ---- */
+.native-select {
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  border: 1px solid var(--border-control);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-body);
+  width: 100%;
+}
+
+/* ---- Team Management UI ---- */
+.team-create-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.team-create-title {
+  margin: 0 0 12px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.team-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.team-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.team-badge--you {
+  margin-left: 6px;
+  background: var(--status-info-bg);
+  color: var(--status-info-ink);
+  border-color: var(--status-info-border);
+}
+
+.team-badge--owner_admin {
+  background: var(--status-success-bg);
+  color: var(--status-success-ink);
+  border-color: var(--status-success-border);
+}
+
+.team-badge--co_admin {
+  background: var(--status-warning-bg);
+  color: var(--status-warning-ink);
+  border-color: var(--status-warning-border);
+}
+
+.team-badge--staff {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-ink);
+  border-color: var(--status-neutral-border);
+}
+
+.team-status {
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.team-status.is-active {
+  color: var(--status-success-ink);
+}
+
+.team-status.is-inactive {
+  color: var(--status-error-ink);
 }
 
 /* ---- WCAG 2.1 AA reduced motion support ---- */

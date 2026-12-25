@@ -9,8 +9,12 @@ import org.springframework.data.repository.query.Param;
 
 public interface AuthSessionRepository extends JpaRepository<AuthSession, String> {
     @Modifying
-    @Query("delete from AuthSession s where s.staffId = :staffId")
-    int deleteByStaffId(@Param("staffId") long staffId);
+    @Query("delete from AuthSession s where s.accountId = :accountId")
+    int deleteByAccountId(@Param("accountId") long accountId);
+
+    @Modifying
+    @Query("delete from AuthSession s where s.studioId = :studioId")
+    int deleteByStudioId(@Param("studioId") long studioId);
 
     @Modifying
     @Query("delete from AuthSession s where s.expiresAt < :now")

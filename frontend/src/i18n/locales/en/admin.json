@@ -1,6 +1,9 @@
 {
   "title": "Studio Admin",
   "roles": {
+    "OWNER_ADMIN": "Owner Admin",
+    "CO_ADMIN": "Co-Admin",
+    "STAFF": "Staff",
     "ownerAdmin": "Owner Admin",
     "coAdmin": "Co-Admin",
     "staff": "Staff"
@@ -16,6 +19,46 @@
     "addRoom": "Add Room",
     "archiveRoom": "Archive Room",
     "restoreRoom": "Restore Room",
-    "exportCsv": "Export CSV"
+    "exportCsv": "Export CSV",
+    "changePassword": "Change password",
+    "manageTeam": "Team"
+  },
+  "team": {
+    "title": "Studio Team",
+    "subtitleOwner": "Manage Co-Admins and Staff for {{studio}}. Password resets and removals sign the account out immediately.",
+    "subtitleCoAdmin": "Manage Staff accounts for {{studio}}. Password resets and removals sign the account out immediately.",
+    "empty": "No team members yet.",
+    "colName": "Name",
+    "colLoginId": "Email / Username",
+    "colRole": "Role",
+    "colStatus": "Status",
+    "colActions": "Actions",
+    "statusActive": "Active",
+    "statusInactive": "Inactive",
+    "youBadge": "You",
+    "addTitle": "Add team member",
+    "displayNameLabel": "Display name",
+    "displayNamePlaceholder": "Mia Lê",
+    "loginIdLabel": "Email or username",
+    "loginIdPlaceholder": "mia.staff",
+    "roleLabel": "Role",
+    "passwordLabel": "Temporary password",
+    "passwordHintAdmin": "At least 8 characters",
+    "passwordHintStaff": "At least 6 characters",
+    "createSubmit": "Create account",
+    "missingFields": "Please fill in display name, login ID, and password.",
+    "created": "Created {{role}} account for {{name}}.",
+    "resetPassword": "Reset password",
+    "resetTitle": "Reset password · {{name}}",
+    "resetNewPasswordLabel": "New password",
+    "resetSuccess": "Password reset for {{name}}. Active sessions have been revoked.",
+    "deactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "deactivated": "Deactivated {{name}} and revoked active sessions.",
+    "reactivated": "Reactivated {{name}}.",
+    "delete": "Delete",
+    "deleteConfirm": "Delete account \"{{name}}\"?",
+    "deleteDesc": "This immediately revokes all active sessions for this account.",
+    "deleted": "Deleted account {{name}}."
   }
 }

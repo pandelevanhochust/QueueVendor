@@ -53,7 +53,7 @@ export function RoundModal({ idx, time }: { idx: number; time: string }) {
         <div className="detailbox"><small>Thời gian còn lại</small><b>{remaining}</b></div>
       </div>
       <div className="actions">
-        {auth.manager.authenticated && waiting && (
+        {auth.isAdmin && waiting && (
           <Button danger onClick={() => q.openModal({ type: 'override', idx, time })}>Ghi đè giờ</Button>
         )}
         {waiting && <Button onClick={() => q.openModal({ type: 'changeTime', idx, time })}>Đổi giờ</Button>}

@@ -3,18 +3,11 @@ import AxeBuilder from '@axe-core/playwright';
 
 test.describe('Platform foundation smoke & WCAG 2.1 AA checks', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('**/api/staff/status', (route) =>
+    await page.route('**/api/auth/me', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ authenticated: false, name: null }),
-      }),
-    );
-    await page.route('**/api/manager/status', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ configured: true, authenticated: false }),
+        body: JSON.stringify({ authenticated: false, account: null, studio: null }),
       }),
     );
   });
@@ -70,7 +63,7 @@ test.describe('Platform foundation smoke & WCAG 2.1 AA checks', () => {
   });
 
   test('translates structured backend error codes cleanly into VI and EN', async ({ page }) => {
-    await page.route('**/api/staff/login', (route) =>
+    await page.route('**/api/auth/login', (route) =>
       route.fulfill({
         status: 401,
         contentType: 'application/json',
@@ -83,18 +76,18 @@ test.describe('Platform foundation smoke & WCAG 2.1 AA checks', () => {
     );
 
     await page.goto('/');
-    await page.getByLabel('Tên nhân viên').fill('Mia');
+    await page.getByLabel('Email hoặc tên đăng nhập').fill('mia.staff');
     await page.getByLabel('Mật khẩu').fill('wrongpass');
     await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 
     const inlineAlert = page.locator('.inline-alert[role="alert"]');
-    await expect(inlineAlert).toContainText('Tên đăng nhập hoặc mật khẩu không đúng');
+    await expect(inlineAlert).toContainText('Email/tên đăng nhập hoặc mật khẩu không đúng');
     await expect(inlineAlert).not.toContainText('RAW_UNTRANSLATED_FALLBACK');
 
     await page.getByRole('button', { name: /EN — English/ }).click();
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    await expect(inlineAlert).toContainText('Incorrect username or password');
+    await expect(inlineAlert).toContainText('Incorrect email/username or password');
     await expect(inlineAlert).not.toContainText('RAW_UNTRANSLATED_FALLBACK');
   });
 

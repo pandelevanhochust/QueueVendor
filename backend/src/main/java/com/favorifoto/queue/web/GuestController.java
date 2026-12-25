@@ -1,5 +1,7 @@
 package com.favorifoto.queue.web;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.favorifoto.queue.service.GuestService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -7,8 +9,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.favorifoto.queue.service.GuestService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -34,12 +34,12 @@ public class GuestController {
         this.publicUrl = publicUrl == null ? "" : publicUrl.trim();
     }
 
-    @Operation(summary = "Create the QR link token for a booked guest (staff only)", security = @SecurityRequirement(name = "staffCookie"))
+    @Operation(summary = "Create the QR link token for a booked guest", security = @SecurityRequirement(name = "sessionCookie"))
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkRequest.class)))
     @ApiResponses({@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkResponse.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/guest-link")
     public ResponseEntity<Map<String, Object>> createLink(@RequestBody JsonNode body, HttpServletRequest req) {
-        auth.requireStaff(req);
+        auth.requireAuthenticated(req);
         String token = guests.createLink(body);
         String base = publicUrl;
         if (base.isEmpty()) {
