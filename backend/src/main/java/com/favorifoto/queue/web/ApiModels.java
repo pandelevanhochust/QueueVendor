@@ -71,6 +71,60 @@ final class ApiModels {
 
     record TeamAccountList(List<AccountView> accounts) {}
 
+    // ---- studio settings, operating days & flat rooms --------------------------------------------------
+
+    record StudioSettingsView(
+            @Schema(example = "1") long id,
+            @Schema(example = "Favori Studio Q1") String name,
+            @Schema(example = "09:00") String defaultOpenTime,
+            @Schema(example = "21:00") String defaultCloseTime,
+            @Schema(example = "120") int cleaningIntervalMinutes) {}
+
+    record UpdateStudioSettingsRequest(
+            @Schema(nullable = true, example = "Favori Studio Q1") String name,
+            @Schema(nullable = true, example = "08:30") String defaultOpenTime,
+            @Schema(nullable = true, example = "22:00") String defaultCloseTime) {}
+
+    record OperatingDayView(
+            @Schema(example = "1") long id,
+            @Schema(example = "1") long studioId,
+            @Schema(example = "2026-12-25") String dayDate,
+            @Schema(example = "09:00") String openTime,
+            @Schema(example = "21:00") String closeTime,
+            @Schema(example = "1") int nextTicketNumber,
+            @Schema(example = "0") long revision,
+            @Schema(example = "2026-12-25T10:00:00Z") String serverNow,
+            @Schema(example = "Asia/Ho_Chi_Minh") String timezone) {}
+
+    record RoomView(
+            @Schema(example = "1") long id,
+            @Schema(example = "1") long studioId,
+            @Schema(example = "Garden Room") String name,
+            @Schema(example = "Natural light corner") String description,
+            @Schema(example = "Botanical Green") String backdropTheme,
+            @Schema(example = "15") int defaultDurationMinutes,
+            @Schema(example = "true") boolean active,
+            @Schema(example = "0") int displayOrder,
+            @Schema(nullable = true) String createdAt) {}
+
+    record RoomList(List<RoomView> rooms) {}
+
+    record CreateRoomRequest(
+            @Schema(example = "Garden Room") String name,
+            @Schema(nullable = true, example = "Natural light corner") String description,
+            @Schema(nullable = true, example = "Botanical Green") String backdropTheme,
+            @Schema(nullable = true, example = "15") Integer defaultDurationMinutes,
+            @Schema(nullable = true, example = "0") Integer displayOrder) {}
+
+    record UpdateRoomRequest(
+            @Schema(nullable = true, example = "Sunlit Garden") String name,
+            @Schema(nullable = true, example = "Natural light corner") String description,
+            @Schema(nullable = true, example = "Olive & Linen") String backdropTheme,
+            @Schema(nullable = true, example = "20") Integer defaultDurationMinutes,
+            @Schema(nullable = true, example = "1") Integer displayOrder) {}
+
+    record ReorderRoomsRequest(List<Long> roomIds) {}
+
     // ---- board ------------------------------------------------------------------------------------------
 
     @Schema(description = "One 10-minute round for one guest")

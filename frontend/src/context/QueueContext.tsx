@@ -3,7 +3,7 @@
 import { App } from 'antd';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, errorMessage, type ApiResult } from '@/lib/api';
-import { canStartRound, findRoundByNumber, nextReadyInRoom, roomStartAvailable, roundsAhead, seedState } from '@/lib/queue';
+import { canStartRound, emptyState, findRoundByNumber, nextReadyInRoom, roomStartAvailable, roundsAhead } from '@/lib/queue';
 import type { ActiveGuest, QueueOption, QueueState } from '@/lib/types';
 import { TIMES } from '@/lib/time';
 import { useAuth } from './AuthContext';
@@ -60,7 +60,7 @@ const Ctx = createContext<QueueValue | null>(null);
 export function QueueProvider({ children }: { children: ReactNode }) {
   const { message } = App.useApp();
   const auth = useAuth();
-  const [state, setState] = useState<QueueState>(seedState);
+  const [state, setState] = useState<QueueState>(emptyState);
   const ref = useRef(state);
   const revisionRef = useRef(-1);
   const pending = useRef(0); // board actions in flight; polling waits so it cannot flicker over optimistic changes
@@ -112,7 +112,7 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     }
   }, [auth.isAuthed]);
 
-  // ---- first load: read the board, or publish the demo board if the server has none -----------------
+  // ---- first load: read the board cleanly (never auto-seed fake demo data on fresh studios) --------
   useEffect(() => {
     if (!auth.isAuthed || bootStarted.current) return;
     bootStarted.current = true;
@@ -127,28 +127,20 @@ export function QueueProvider({ children }: { children: ReactNode }) {
           if (Array.isArray(r.data.options)) {
             adopt(r.data);
           } else {
-            const seed = seedState();
-            const saved = await api('/api/state', {
-              body: { options: seed.options, nextGuest: seed.nextGuest, checkedIn: r.data.checkedIn ?? seed.checkedIn, baseRevision: r.data.revision },
+            revisionRef.current = typeof r.data.revision === 'number' ? r.data.revision : 0;
+            commit({
+              options: [],
+              nextGuest: 1,
+              checkedIn: Array.isArray(r.data.checkedIn) ? r.data.checkedIn : [],
             });
-            if (saved.status === 401) {
-              authRef.current.markExpired();
-              return;
-            }
-            if (saved.ok) {
-              revisionRef.current = saved.data.revision;
-              commit({ options: seed.options, nextGuest: seed.nextGuest, checkedIn: r.data.checkedIn ?? seed.checkedIn });
-            } else {
-              await syncNow(); // another device seeded it first
-            }
           }
         }
       } catch {
-        toast('Không kết nối được máy chủ dùng chung');
+        /* offline: StudioContext displays the persistent connection-lost banner */
       }
       setBooted(true);
     })();
-  }, [auth.isAuthed, adopt, commit, syncNow, toast]);
+  }, [auth.isAuthed, adopt, commit]);
 
   // ---- live updates: ask "anything new since revision N?" every couple of seconds ----------------------
   useEffect(() => {

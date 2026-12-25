@@ -15,7 +15,12 @@
     "queueBoard": "Queue Board",
     "shiftsCleaning": "Shifts & Cleaning",
     "guestsFeedback": "Guests & Feedback",
-    "studioAdmin": "Studio Admin"
+    "studioAdmin": "Studio Admin",
+    "primaryNav": "Primary navigation",
+    "mobileNav": "Mobile navigation",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "accountMenu": "Account menu"
   },
   "actions": {
     "save": "Save",
@@ -30,7 +35,10 @@
     "copy": "Copy link",
     "copied": "Copied",
     "signOut": "Sign out",
-    "back": "Back"
+    "back": "Back",
+    "skip": "Skip",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "status": {
     "loading": "Loading…",

@@ -1,5 +1,7 @@
 {
   "title": "Shifts & Cleaning",
+  "subtitle": "Live GMT+7 Staff clock-in/out records and shared Studio Cleaning Tasks.",
+  "placeholderNotice": "No Staff members are currently clocked in. Real-time shift attendance and shared Cleaning Tasks will appear here.",
   "activeStaffCount": "{{count}} staff on duty",
   "clockIn": "Clock in",
   "clockOut": "Clock out",

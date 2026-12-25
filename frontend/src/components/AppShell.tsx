@@ -1,25 +1,59 @@
 'use client';
 
-import { Button, Layout, Menu, Segmented } from 'antd';
+import { Button } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useQueue } from '@/context/QueueContext';
+import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
-import { GuestPreview } from './GuestPreview';
+import type { NavSection } from '@/lib/types';
+import { InlineAlert } from './InlineAlert';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { StaffPanel } from './StaffPanel';
+import { GuestsFeedbackSection } from './sections/GuestsFeedbackSection';
+import { QueueBoardSection } from './sections/QueueBoardSection';
+import { ShiftsCleaningSection } from './sections/ShiftsCleaningSection';
+import { StudioAdminSection } from './sections/StudioAdminSection';
 
-const { Sider, Content } = Layout;
+interface NavItem {
+  id: NavSection;
+  icon: string;
+  label: string;
+}
 
 export function AppShell() {
   const { t } = useTranslation(['common', 'admin', 'auth']);
   const auth = useAuth();
   const q = useQueue();
+  const studio = useStudio();
   const notify = useNotify();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const displayName = auth.account?.displayName || '';
   const roleLabel = auth.account ? t(`admin:roles.${auth.account.role}`) : '';
-  const studioName = auth.studio?.name || t('common:brand.name');
+  const studioName = studio.settings?.name || auth.studio?.name || t('common:brand.name');
+  const dayDate = studio.operatingDay?.dayDate || '';
   const initials = (displayName || 'FF')
     .split(/\s+/)
     .filter(Boolean)
@@ -28,97 +62,201 @@ export function AppShell() {
     .slice(0, 2)
     .toUpperCase();
 
-  const nav = [
-    { key: 'rooms', icon: <span className="nav-ico" aria-hidden="true">▦</span>, label: t('common:nav.queueBoard') },
-    { key: 'staff', icon: <span className="nav-ico" aria-hidden="true">◷</span>, label: t('common:nav.shiftsCleaning') },
-    { key: 'customers', icon: <span className="nav-ico" aria-hidden="true">♧</span>, label: t('common:nav.guestsFeedback') },
+  const navItems: NavItem[] = [
+    { id: 'queue', icon: '▦', label: t('common:nav.queueBoard') },
+    { id: 'shifts', icon: '◷', label: t('common:nav.shiftsCleaning') },
+    { id: 'guests', icon: '♧', label: t('common:nav.guestsFeedback') },
     ...(auth.isAdmin
-      ? [{ key: 'admin', icon: <span className="nav-ico" aria-hidden="true">▤</span>, label: t('common:nav.studioAdmin') }]
+      ? [{ id: 'admin' as const, icon: '▤', label: t('common:nav.studioAdmin') }]
       : []),
   ];
 
-  const handleNavClick = (key: string) => {
-    if (key === 'admin' && auth.isAdmin) {
-      q.openModal({ type: 'team' });
-    } else if (key !== 'rooms') {
-      q.toast(`${t(`common:nav.${key === 'staff' ? 'shiftsCleaning' : 'guestsFeedback'}`)}`);
-    }
+  const handleSignOut = async () => {
+    setAccountMenuOpen(false);
+    await auth.logout();
+    notify.info(t('auth:login.signedOut'));
   };
 
   return (
-    <Layout className="app-shell" hasSider>
-      <Sider className="side" width={240} collapsedWidth={58} breakpoint="lg" trigger={null} theme="light">
-        <div className="brand">
-          <div className="brandmark" aria-hidden="true">❋</div>
-          <div>
-            <b>{studioName}</b>
-            <small>{t('common:brand.tagline')}</small>
-          </div>
-        </div>
-        <div className="navlabel">{t('common:nav.workspace')}</div>
-        <Menu
-          mode="inline"
-          selectedKeys={['rooms']}
-          items={nav}
-          onClick={({ key }) => handleNavClick(key)}
-        />
-        <div className="sidebottom">
-          <div className="avatar" aria-hidden="true">{initials}</div>
-          <div>
-            <b>{displayName}</b>
-            <small>{roleLabel}</small>
-          </div>
-        </div>
-      </Sider>
-      <Layout style={{ background: 'transparent', minWidth: 0 }}>
-        <Content className="main">
-          <header className="top">
-            <div className="crumb">
-              {studioName}　/　<b>{q.view === 'staff' ? t('common:nav.queueBoard') : t('admin:tabs.guestPreview')}</b>
+    <div className={`shell-layout ${collapsed ? 'is-collapsed' : ''}`}>
+      {/* Desktop & tablet collapsible sidebar (>= 768px) */}
+      <aside className="shell-sidebar" aria-label={t('common:nav.workspace')}>
+        <div className="shell-sidebar-head">
+          <div className="shell-brand">
+            <div className="brandmark" aria-hidden="true">
+              ❋
             </div>
-            <div className="topright">
-              <div className="live"><i />{q.checkedIn.length} {t('admin:roles.STAFF')}</div>
-              <LanguageSwitcher />
-              <Segmented
-                value={q.view}
-                onChange={(v) => q.setView(v as 'staff' | 'guest')}
-                options={[
-                  { label: t('common:nav.queueBoard'), value: 'staff' },
-                  { label: t('admin:tabs.guestPreview'), value: 'guest' },
-                ]}
-              />
-              <div className="manager-tools">
-                {auth.isAdmin && (
-                  <>
-                    <Button size="small" onClick={() => q.openModal({ type: 'team' })}>
-                      {t('admin:actions.manageTeam')}
-                    </Button>
-                    <Button size="small" onClick={() => q.openModal({ type: 'managerRooms' })}>
-                      {t('admin:tabs.rooms')}
-                    </Button>
-                    <Button size="small" onClick={() => q.openModal({ type: 'managerStorage' })}>
-                      {t('admin:tabs.reports')}
-                    </Button>
-                  </>
-                )}
-                <Button size="small" onClick={() => q.openModal({ type: 'changePassword' })}>
-                  {t('admin:actions.changePassword')}
-                </Button>
-                <Button
-                  size="small"
-                  onClick={async () => {
-                    await auth.logout();
-                    notify.info(t('auth:login.signedOut'));
-                  }}
-                >
-                  {t('common:actions.signOut')}
-                </Button>
+            {!collapsed ? (
+              <div className="shell-brand-text">
+                <strong>{studioName}</strong>
+                <small>{t('common:brand.tagline')}</small>
               </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="shell-collapse-btn"
+            aria-label={collapsed ? t('common:nav.expandSidebar') : t('common:nav.collapseSidebar')}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            <span aria-hidden="true">{collapsed ? '»' : '«'}</span>
+          </button>
+        </div>
+
+        {!collapsed ? <div className="navlabel">{t('common:nav.workspace')}</div> : null}
+
+        <nav className="shell-nav" aria-label={t('common:nav.primaryNav')}>
+          {navItems.map((item) => {
+            const active = studio.activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`shell-nav-btn ${active ? 'is-active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+                aria-label={collapsed ? item.label : undefined}
+                title={collapsed ? item.label : undefined}
+                onClick={() => studio.setActiveSection(item.id)}
+              >
+                <span className="nav-ico" aria-hidden="true">
+                  {item.icon}
+                </span>
+                {!collapsed ? <span>{item.label}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sidebottom">
+          <div className="avatar" aria-hidden="true">
+            {initials}
+          </div>
+          {!collapsed ? (
+            <div className="sidebottom-text">
+              <b>{displayName}</b>
+              <small>{roleLabel}</small>
             </div>
-          </header>
-          {q.view === 'staff' ? <StaffPanel /> : <GuestPreview />}
-        </Content>
-      </Layout>
-    </Layout>
+          ) : null}
+        </div>
+      </aside>
+
+      {/* Main workspace column */}
+      <div className="shell-body">
+        <header className="shell-topbar">
+          <div className="topbar-left">
+            <span className="topbar-studio-name">{studioName}</span>
+            {dayDate ? (
+              <span className="topbar-date" aria-label={`${dayDate} GMT+7`}>
+                {dayDate} · GMT+7
+              </span>
+            ) : null}
+          </div>
+
+          <div className="topbar-right">
+            <span
+              className={`sync-pill ${
+                studio.connectionStatus === 'online' ? 'is-online' : 'is-offline'
+              }`}
+              role="status"
+            >
+              <i aria-hidden="true" />
+              {studio.connectionStatus === 'online'
+                ? t('common:status.online')
+                : t('common:status.offline')}
+            </span>
+
+            <LanguageSwitcher />
+
+            <div className="account-menu-wrap" ref={accountMenuRef}>
+              <button
+                type="button"
+                className="account-menu-trigger"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((open) => !open)}
+              >
+                <span className="avatar avatar-sm" aria-hidden="true">
+                  {initials}
+                </span>
+                <span className="account-menu-name">{displayName}</span>
+                <span className="sr-only">{t('common:nav.accountMenu')}</span>
+                <span aria-hidden="true">▾</span>
+              </button>
+
+              {accountMenuOpen ? (
+                <div className="account-menu-popover" role="menu">
+                  <div className="account-menu-header">
+                    <strong>{displayName}</strong>
+                    <small>{roleLabel}</small>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-menu-item"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      q.openModal({ type: 'changePassword' });
+                    }}
+                  >
+                    {t('admin:actions.changePassword')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-menu-item is-danger"
+                    onClick={() => void handleSignOut()}
+                  >
+                    {t('common:actions.signOut')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </header>
+
+        <main className="shell-main">
+          {studio.connectionStatus === 'offline' ? (
+            <InlineAlert
+              variant="warning"
+              title={t('common:status.offline')}
+              action={
+                <Button className="touch-btn-sm" onClick={() => void studio.refreshStudio()}>
+                  {t('common:actions.retry')}
+                </Button>
+              }
+            >
+              {t('common:status.reconnecting')}
+            </InlineAlert>
+          ) : null}
+
+          {studio.activeSection === 'queue' && <QueueBoardSection />}
+          {studio.activeSection === 'shifts' && <ShiftsCleaningSection />}
+          {studio.activeSection === 'guests' && <GuestsFeedbackSection />}
+          {studio.activeSection === 'admin' && auth.isAdmin && <StudioAdminSection />}
+        </main>
+      </div>
+
+      {/* Accessible mobile bottom tab bar (< 768px, >= 44x44px touch targets) */}
+      <nav className="mobile-bottom-nav" aria-label={t('common:nav.mobileNav')}>
+        {navItems.map((item) => {
+          const active = studio.activeSection === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
+              aria-current={active ? 'page' : undefined}
+              onClick={() => studio.setActiveSection(item.id)}
+            >
+              <span className="mobile-tab-ico" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="mobile-tab-label">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

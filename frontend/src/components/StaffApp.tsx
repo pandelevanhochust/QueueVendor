@@ -3,13 +3,14 @@
 import { Spin } from 'antd';
 import { useAuth } from '@/context/AuthContext';
 import { QueueProvider, useQueue } from '@/context/QueueContext';
+import { StudioProvider, useStudio } from '@/context/StudioContext';
 import { AppShell } from './AppShell';
 import { LoginScreen } from './auth/LoginScreen';
-import { CleaningReminder } from './CleaningReminder';
 import { ModalHost } from './ModalHost';
 
 function Inner() {
   const auth = useAuth();
+  const studio = useStudio();
   const q = useQueue();
 
   if (!auth.ready) {
@@ -26,7 +27,7 @@ function Inner() {
 
   return (
     <>
-      {q.booted ? (
+      {studio.ready && q.booted ? (
         <AppShell />
       ) : (
         <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -34,15 +35,16 @@ function Inner() {
         </main>
       )}
       <ModalHost />
-      <CleaningReminder />
     </>
   );
 }
 
 export function StaffApp() {
   return (
-    <QueueProvider>
-      <Inner />
-    </QueueProvider>
+    <StudioProvider>
+      <QueueProvider>
+        <Inner />
+      </QueueProvider>
+    </StudioProvider>
   );
 }
