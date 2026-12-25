@@ -2,11 +2,46 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 const MOCK_BOARD = {
-  options: [{ room: 'Phòng vườn', label: 'A', slots: {} }],
+  options: [],
   nextGuest: 1,
   checkedIn: [],
   activeGuest: null,
   revision: 1,
+};
+
+const MOCK_STUDIO_SETTINGS = {
+  id: 10,
+  name: 'Favori Q1',
+  defaultOpenTime: '09:00',
+  defaultCloseTime: '21:00',
+  cleaningIntervalMinutes: 120,
+};
+
+const MOCK_OPERATING_DAY = {
+  id: 100,
+  studioId: 10,
+  dayDate: '2026-12-25',
+  openTime: '09:00',
+  closeTime: '21:00',
+  nextTicketNumber: 1,
+  revision: 0,
+  serverNow: '2026-12-25T03:00:00Z',
+  timezone: 'Asia/Ho_Chi_Minh',
+};
+
+const MOCK_ROOMS = {
+  rooms: [
+    {
+      id: 1,
+      studioId: 10,
+      name: 'Phòng vườn',
+      description: '',
+      backdropTheme: '',
+      defaultDurationMinutes: 10,
+      active: true,
+      displayOrder: 0,
+    },
+  ],
 };
 
 test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierarchy', () => {
@@ -50,6 +85,27 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(MOCK_BOARD),
+      }),
+    );
+    await page.route('**/api/rooms**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_ROOMS),
+      }),
+    );
+    await page.route('**/api/operating-day/today', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_OPERATING_DAY),
+      }),
+    );
+    await page.route('**/api/studio/settings', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
 
@@ -112,6 +168,27 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_BOARD),
       }),
     );
+    await page.route('**/api/rooms**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_ROOMS),
+      }),
+    );
+    await page.route('**/api/operating-day/today', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_OPERATING_DAY),
+      }),
+    );
+    await page.route('**/api/studio/settings', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_STUDIO_SETTINGS),
+      }),
+    );
     await page.route('**/api/team/accounts', async (route) => {
       const req = route.request();
       if (req.method() === 'GET') {
@@ -170,9 +247,9 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
     // Switch to English so assertions are readable and also test bilingual Team UI
     await page.getByRole('button', { name: /EN — English/ }).click();
 
-    await page.getByRole('button', { name: 'Team', exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByText('Studio Team')).toBeVisible();
+    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.getByRole('tab', { name: 'Team' }).click();
+    await expect(page.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
 
     // Create a Co-Admin account
     await page.getByLabel('Display name').fill('Linh Co-Admin');
@@ -184,9 +261,8 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
     await expect(page.getByText('Linh Co-Admin', { exact: true })).toBeVisible();
     await expect(page.getByText('linh@favori.vn', { exact: true })).toBeVisible();
 
-    // WCAG 2.1 AA check on Team dialog
+    // WCAG 2.1 AA check on Studio Admin -> Team tab
     const teamAxe = await new AxeBuilder({ page })
-      .include('[role="dialog"]')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
     const teamSerious = teamAxe.violations.filter(
@@ -199,7 +275,7 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
     await page.getByRole('button', { name: 'Delete' }).last().click();
     await expect(page.getByText('linh@favori.vn')).not.toBeVisible();
 
-    // Close Team modal and test in-app Change Password modal
+    // Open Account menu and test in-app Change Password modal
     await page.route('**/api/auth/password', (route) =>
       route.fulfill({
         status: 200,
@@ -207,8 +283,8 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify({ ok: true }),
       }),
     );
-    await page.getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: 'Change password', exact: true }).click();
+    await page.getByRole('button', { name: /Account menu/ }).click();
+    await page.getByRole('menuitem', { name: 'Change password' }).click();
     await page.getByLabel('Current password').fill('password123');
     await page.getByLabel('New password', { exact: true }).fill('newpassword99');
     await page.getByLabel('Confirm new password').fill('newpassword99');
@@ -273,6 +349,27 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         }),
       }),
     );
+    await page.route('**/api/rooms**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_ROOMS),
+      }),
+    );
+    await page.route('**/api/operating-day/today', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_OPERATING_DAY),
+      }),
+    );
+    await page.route('**/api/studio/settings', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_STUDIO_SETTINGS),
+      }),
+    );
     await page.route('**/api/state**', (route) => {
       if (!expireSession) {
         return route.fulfill({
@@ -291,7 +388,8 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
-    await page.getByRole('button', { name: 'Team', exact: true }).click();
+    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.getByRole('tab', { name: 'Team' }).click();
     await expect(page.getByText('Mia Staff', { exact: true })).toBeVisible();
 
     // Co-Admin must NOT have a Role dropdown allowing CO_ADMIN creation, and only Staff row has Reset/Delete buttons

@@ -1,5 +1,7 @@
 {
   "title": "Ca làm & Dọn dẹp",
+  "subtitle": "Chấm công vào/tan ca trực tiếp theo GMT+7 và Nhiệm vụ dọn dẹp đồng bộ toàn Studio.",
+  "placeholderNotice": "Hiện chưa có Nhân viên nào vào ca. Lịch sử chấm công thực tế và Nhiệm vụ dọn dẹp đồng bộ sẽ hiển thị tại đây.",
   "activeStaffCount": "{{count}} nhân viên đang trong ca",
   "clockIn": "Vào ca",
   "clockOut": "Tan ca",

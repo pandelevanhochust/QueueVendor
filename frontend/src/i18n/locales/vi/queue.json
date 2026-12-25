@@ -23,5 +23,33 @@
   "views": {
     "staff": "Giao diện nhân viên",
     "guestPreview": "Xem trước giao diện khách"
+  },
+  "operatingDay": {
+    "hoursLabel": "Giờ hoạt động: {{open}}–{{close}} GMT+7",
+    "nextTicket": "Số thứ tự tiếp theo #{{number}}",
+    "cleanStart": "Ngày hoạt động mới — chưa có ca chụp nào.",
+    "readyForBookings": "Các Phòng đã sẵn sàng đón Lượt đặt hôm nay."
+  },
+  "empty": {
+    "noRoomsTitle": "Chưa có Phòng nào được tạo",
+    "noRoomsAdminDesc": "Hãy thêm Phòng đầu tiên hoặc tiếp tục Thiết lập nhanh để bắt đầu nhận Lượt đặt hôm nay.",
+    "noRoomsStaffDesc": "Vui lòng nhờ Chủ quản trị hoặc Đồng quản trị tạo Phòng trong Quản trị Studio trước khi đặt lượt cho Khách.",
+    "resumeQuickSetup": "Tiếp tục Thiết lập nhanh",
+    "openRoomsHours": "Mở Phòng & Giờ hoạt động",
+    "allArchivedTitle": "Tất cả Phòng đang được lưu trữ",
+    "allArchivedDesc": "Hãy khôi phục một Phòng trong Quản trị Studio → Phòng & Giờ hoạt động để nhận Lượt đặt mới."
+  },
+  "rooms": {
+    "sectionTitle": "Phòng đang hoạt động ({{count}})",
+    "available": "Sẵn sàng",
+    "duration": "{{minutes}} phút / ca chụp",
+    "manageRooms": "Quản lý Phòng & Giờ"
+  },
+  "guestsSection": {
+    "title": "Khách & Phản hồi",
+    "cardTitle": "Danh bạ Khách & Phản hồi",
+    "subtitleAdmin": "Tra cứu lịch sử Khách theo ngày hoặc nhiều ngày, Liên kết QR, khảo sát và đánh giá.",
+    "subtitleStaff": "Tra cứu chỉ đọc danh sách Khách và Liên kết QR trong ngày hôm nay.",
+    "placeholderNotice": "Danh sách Khách và bộ lọc phản hồi sẽ hiển thị tự động khi có Lượt đặt."
   }
 }

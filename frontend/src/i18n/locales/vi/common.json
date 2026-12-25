@@ -15,7 +15,12 @@
     "queueBoard": "Bảng hàng chờ",
     "shiftsCleaning": "Ca làm & Dọn dẹp",
     "guestsFeedback": "Khách & Phản hồi",
-    "studioAdmin": "Quản trị Studio"
+    "studioAdmin": "Quản trị Studio",
+    "primaryNav": "Điều hướng chính",
+    "mobileNav": "Điều hướng di động",
+    "collapseSidebar": "Thu gọn thanh bên",
+    "expandSidebar": "Mở rộng thanh bên",
+    "accountMenu": "Menu tài khoản"
   },
   "actions": {
     "save": "Lưu",
@@ -30,7 +35,10 @@
     "copy": "Sao chép liên kết",
     "copied": "Đã sao chép",
     "signOut": "Đăng xuất",
-    "back": "Quay lại"
+    "back": "Quay lại",
+    "skip": "Bỏ qua",
+    "moveUp": "Chuyển lên",
+    "moveDown": "Chuyển xuống"
   },
   "status": {
     "loading": "Đang tải…",

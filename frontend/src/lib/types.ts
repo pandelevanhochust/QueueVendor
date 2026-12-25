@@ -18,6 +18,41 @@ export interface StudioSummary {
   defaultCloseTime: string;
 }
 
+export interface StudioSettings {
+  id: number;
+  name: string;
+  defaultOpenTime: string;
+  defaultCloseTime: string;
+  cleaningIntervalMinutes: number;
+}
+
+export interface OperatingDay {
+  id: number;
+  studioId: number;
+  dayDate: string;
+  openTime: string;
+  closeTime: string;
+  nextTicketNumber: number;
+  revision: number;
+  serverNow: string;
+  timezone: string;
+}
+
+export interface StudioRoom {
+  id: number;
+  studioId: number;
+  name: string;
+  description: string;
+  backdropTheme: string;
+  defaultDurationMinutes: number;
+  active: boolean;
+  displayOrder: number;
+  createdAt?: string | null;
+}
+
+export type NavSection = 'queue' | 'shifts' | 'guests' | 'admin';
+export type AdminTab = 'rooms-hours' | 'team' | 'reports' | 'guest-preview';
+
 export type RoundStatus = 'waiting' | 'on air' | 'done' | 'remind';
 
 export interface Round {

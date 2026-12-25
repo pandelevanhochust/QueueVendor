@@ -23,5 +23,33 @@
   "views": {
     "staff": "Staff view",
     "guestPreview": "Guest screen preview"
+  },
+  "operatingDay": {
+    "hoursLabel": "Operating Hours: {{open}}–{{close}} GMT+7",
+    "nextTicket": "Next ticket #{{number}}",
+    "cleanStart": "Clean Operating Day — no active Sessions yet.",
+    "readyForBookings": "Rooms are configured and ready for today's Bookings."
+  },
+  "empty": {
+    "noRoomsTitle": "No Rooms configured yet",
+    "noRoomsAdminDesc": "Add your first Room or resume Quick Setup to start accepting Bookings today.",
+    "noRoomsStaffDesc": "Ask your Owner Admin or Co-Admin to add Rooms in Studio Admin before booking Guests.",
+    "resumeQuickSetup": "Resume Quick Setup",
+    "openRoomsHours": "Open Rooms & Hours",
+    "allArchivedTitle": "All Rooms are archived",
+    "allArchivedDesc": "Restore a Room in Studio Admin → Rooms & Hours to accept new Bookings today."
+  },
+  "rooms": {
+    "sectionTitle": "Active Rooms ({{count}})",
+    "available": "Available",
+    "duration": "{{minutes}} min / Session",
+    "manageRooms": "Manage Rooms & Hours"
+  },
+  "guestsSection": {
+    "title": "Guests & Feedback",
+    "cardTitle": "Guest directory & feedback",
+    "subtitleAdmin": "Searchable daily and multi-day Guest visits, QR Links, survey responses, and ratings.",
+    "subtitleStaff": "Read-only lookup of today's Guests and QR Links for your Studio.",
+    "placeholderNotice": "Guest history and feedback filters will populate automatically as Bookings are recorded."
   }
 }

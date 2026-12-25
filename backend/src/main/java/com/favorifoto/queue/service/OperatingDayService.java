@@ -1,0 +1,97 @@
+package com.favorifoto.queue.service;
+
+import com.favorifoto.queue.config.ClockConfig;
+import com.favorifoto.queue.entity.OperatingDay;
+import com.favorifoto.queue.entity.Studio;
+import com.favorifoto.queue.repo.OperatingDayRepository;
+import com.favorifoto.queue.repo.StudioRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Resolves GMT+7 Operating Days with automatic lazy 00:00 rollover resetting tickets to #1.
+ */
+@Service
+public class OperatingDayService {
+    private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+
+    private final OperatingDayRepository days;
+    private final StudioRepository studios;
+    private final Clock clock;
+
+    public OperatingDayService(OperatingDayRepository days, StudioRepository studios, Clock clock) {
+        this.days = days;
+        this.studios = studios;
+        this.clock = clock;
+    }
+
+    public LocalDate todayDate() {
+        return clock.instant().atZone(ClockConfig.STUDIO_ZONE).toLocalDate();
+    }
+
+    public Instant nowInstant() {
+        return clock.instant();
+    }
+
+    /**
+     * Resolves today's Operating Day in GMT+7 for the given Studio, lazily creating it on first access
+     * after 00:00 GMT+7 with ticket #1 and revision 0.
+     */
+    @Transactional
+    public OperatingDay getOrCreateToday(long studioId) {
+        LocalDate today = todayDate();
+        return days.findByStudioIdAndDayDate(studioId, today).orElseGet(() -> {
+            Studio studio = studios.findById(studioId)
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Studio"));
+            OperatingDay created = new OperatingDay();
+            created.setStudioId(studioId);
+            created.setDayDate(today);
+            created.setOpenTime(studio.getDefaultOpenTime());
+            created.setCloseTime(studio.getDefaultCloseTime());
+            created.setNextTicketNumber(1);
+            created.setRevision(0);
+            try {
+                return days.saveAndFlush(created);
+            } catch (DataIntegrityViolationException race) {
+                return days.findByStudioIdAndDayDate(studioId, today).orElseThrow(() -> race);
+            }
+        });
+    }
+
+    /** Updates today's Operating Day hours if today has already been lazily created. */
+    @Transactional
+    public void syncTodayHoursIfPresent(long studioId, LocalTime openTime, LocalTime closeTime) {
+        LocalDate today = todayDate();
+        days.lockByStudioIdAndDayDate(studioId, today).ifPresent(day -> {
+            if (!openTime.equals(day.getOpenTime()) || !closeTime.equals(day.getCloseTime())) {
+                day.setOpenTime(openTime);
+                day.setCloseTime(closeTime);
+                day.bumpRevision();
+                days.save(day);
+            }
+        });
+    }
+
+    public Map<String, Object> toView(OperatingDay day) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", day.getId());
+        out.put("studioId", day.getStudioId());
+        out.put("dayDate", day.getDayDate().toString());
+        out.put("openTime", HHMM.format(day.getOpenTime()));
+        out.put("closeTime", HHMM.format(day.getCloseTime()));
+        out.put("nextTicketNumber", day.getNextTicketNumber());
+        out.put("revision", day.getRevision());
+        out.put("serverNow", nowInstant().toString());
+        out.put("timezone", ClockConfig.STUDIO_ZONE.getId());
+        return out;
+    }
+}
