@@ -13,3 +13,5 @@ backend/target/
 
 backend/.idea/*
 .idea/
+docs/
+.scratch/
