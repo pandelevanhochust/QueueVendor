@@ -78,12 +78,15 @@ final class ApiModels {
             @Schema(example = "Favori Studio Q1") String name,
             @Schema(example = "09:00") String defaultOpenTime,
             @Schema(example = "21:00") String defaultCloseTime,
-            @Schema(example = "120") int cleaningIntervalMinutes) {}
+            @Schema(example = "120") int cleaningIntervalMinutes,
+            List<String> cleaningChecklist) {}
 
     record UpdateStudioSettingsRequest(
             @Schema(nullable = true, example = "Favori Studio Q1") String name,
             @Schema(nullable = true, example = "08:30") String defaultOpenTime,
-            @Schema(nullable = true, example = "22:00") String defaultCloseTime) {}
+            @Schema(nullable = true, example = "22:00") String defaultCloseTime,
+            @Schema(nullable = true, example = "90") Integer cleaningIntervalMinutes,
+            @Schema(nullable = true) List<String> cleaningChecklist) {}
 
     record OperatingDayView(
             @Schema(example = "1") long id,
@@ -183,6 +186,104 @@ final class ApiModels {
             QueueBoardResponse board,
             @Schema(example = "1") long revision,
             @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
+
+    // ---- shifts & shared cleaning tasks ----------------------------------------------------------------
+
+    record RecordShiftRequest(
+            @Schema(description = "Ignored for STAFF (always self); optional for OWNER_ADMIN / CO_ADMIN", nullable = true, example = "5") Long accountId,
+            @Schema(allowableValues = {"IN", "OUT"}, example = "IN") String action) {}
+
+    record ShiftEventView(
+            long id,
+            long accountId,
+            String accountName,
+            @Schema(allowableValues = {"IN", "OUT"}) String action,
+            Long recordedById,
+            String recordedByName,
+            String recordedAt,
+            String recordedTime) {}
+
+    record OnDutyStaffView(
+            long accountId,
+            String displayName,
+            String role,
+            String checkedInAt,
+            String checkedInTime,
+            Long recordedById,
+            String recordedByName) {}
+
+    record ShiftMemberView(
+            long accountId,
+            String displayName,
+            String role,
+            boolean active,
+            boolean onDuty,
+            String checkedInAt,
+            String checkedInTime,
+            long workedMinutesToday) {}
+
+    record MyShiftStatusView(
+            long accountId,
+            boolean onDuty,
+            String checkedInAt,
+            String checkedInTime,
+            long workedMinutesToday) {}
+
+    record TodayShiftsView(
+            long operatingDayId,
+            String dayDate,
+            String timezone,
+            String serverNow,
+            long revision,
+            int onDutyCount,
+            List<OnDutyStaffView> onDuty,
+            List<ShiftMemberView> members,
+            List<ShiftEventView> events,
+            MyShiftStatusView myStatus) {}
+
+    record CompleteCleaningRequest(
+            @Schema(nullable = true, example = "7") Long taskId,
+            @Schema(nullable = true) List<String> completedItems) {}
+
+    record ActiveCleaningTaskView(
+            long id,
+            @Schema(allowableValues = {"DUE", "SNOOZED"}) String status,
+            String dueAt,
+            String dueTime,
+            @Schema(nullable = true) String snoozedUntil,
+            @Schema(nullable = true) String snoozedUntilTime,
+            List<String> checklist) {}
+
+    record CleaningHistoryItemView(
+            long id,
+            String status,
+            String dueAt,
+            String dueTime,
+            Long completedById,
+            String completedByName,
+            String completedAt,
+            String completedTime,
+            List<String> checklist) {}
+
+    record CleaningStatusView(
+            long operatingDayId,
+            String dayDate,
+            String timezone,
+            String serverNow,
+            long revision,
+            String openTime,
+            String closeTime,
+            boolean withinOperatingHours,
+            int intervalMinutes,
+            List<String> checklist,
+            @Schema(allowableValues = {"DUE", "SNOOZED", "UPCOMING", "OUTSIDE_HOURS"}) String status,
+            boolean isDue,
+            @Schema(nullable = true) String nextDueAt,
+            @Schema(nullable = true) String nextDueTime,
+            @Schema(nullable = true) String snoozedUntil,
+            @Schema(nullable = true) String snoozedUntilTime,
+            @Schema(nullable = true) ActiveCleaningTaskView activeTask,
+            List<CleaningHistoryItemView> history) {}
 
     // ---- board (legacy transitional) --------------------------------------------------------------------
 

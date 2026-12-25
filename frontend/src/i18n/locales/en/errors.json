@@ -36,6 +36,11 @@
   "SLOT_CONFLICT": "This time slot conflicts with another active Session. Please choose another time.",
   "BOOKING_OVERLAP": "Sessions in the same Booking cannot overlap in time.",
   "OUTSIDE_OPERATING_HOURS": "Scheduled time is outside the Studio's Operating Hours.",
+  "INVALID_SHIFT_ACTION": "Shift action must be IN or OUT.",
+  "ACCOUNT_INACTIVE": "This account is inactive and cannot clock in.",
+  "INVALID_CLEANING_INTERVAL": "Cleaning interval must be between {{min}} and {{max}} minutes.",
+  "CLEANING_CHECKLIST_REQUIRED": "Please include at least one Cleaning Task checklist item.",
+  "CLEANING_NOT_DUE": "No Cleaning Task is currently due to snooze.",
   "NETWORK_ERROR": "Unable to reach the server. Please check your connection and retry.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again shortly.",
   "UNKNOWN_ERROR": "An unexpected error occurred. Please try again."
