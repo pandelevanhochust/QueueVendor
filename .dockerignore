@@ -6,3 +6,6 @@ backend/.env
 app_data.json
 __pycache__
 *.py
+frontend
+.idea
+**/.idea

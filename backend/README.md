@@ -37,6 +37,13 @@ Several staff devices share one board without overwriting each other:
 - Ticket numbers are assigned by the server, so two devices can never hand out the same number.
 - `POST /api/state` (replace the whole board) is kept for the old `index.html` and for seeding an empty board; if it carries `baseRevision` and that is stale it is refused with `409`.
 
+## API docs (Swagger)
+Swagger UI: `<URL>/swagger-ui.html` (local: http://localhost:8000/swagger-ui.html). The raw OpenAPI document is at `/v3/api-docs`.
+
+To call protected endpoints from the page, run `POST /api/staff/login` (or `/api/manager/login`) with *Try it out*; the server sets an HttpOnly cookie and the browser sends it on later calls from the same page. (The padlock icons are informational: Swagger UI cannot set cookies itself.)
+
+Set `SWAGGER_ENABLED=false` to turn both the UI and `/v3/api-docs` off, recommended for a public production deployment.
+
 ## Database migrations
 Flyway owns the schema: add `src/main/resources/db/migration/V<n>__description.sql` (portable SQL for both H2 and PostgreSQL). Hibernate only validates (`ddl-auto: validate`). Never edit a migration that has already been applied.
 

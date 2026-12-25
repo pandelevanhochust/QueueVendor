@@ -13,6 +13,7 @@ public class PageController {
         return "forward:/index.html";
     }
 
+    @io.swagger.v3.oas.annotations.Operation(summary = "Health check", tags = "System")
     @GetMapping("/health")
     @ResponseBody
     public Map<String, Object> health() {

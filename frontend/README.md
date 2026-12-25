@@ -16,7 +16,9 @@ Start the backend too (`cd ../backend && mvn spring-boot:run`, port 8000 by defa
 |---|---|
 | `BACKEND_URL` | Base URL of the Spring Boot backend, no trailing slash. Default `http://localhost:8000`. |
 
-The browser only ever calls `/api/*` on the frontend's own address; `next.config.mjs` proxies those calls to `BACKEND_URL`. That keeps the backend's HttpOnly login cookies first-party, so no CORS or cookie changes are needed on the backend. Restart the Next server after changing `BACKEND_URL`.
+The browser only ever calls `/api/*` on the frontend's own address; `next.config.mjs` proxies those calls to `BACKEND_URL`. That keeps the backend's HttpOnly login cookies first-party, so no CORS or cookie changes are needed on the backend.
+
+Next.js resolves these rewrites when it **builds**, not when it starts: after changing `BACKEND_URL`, re-run `npm run build` (or restart `npm run dev`). In Docker it is a build argument (see `Dockerfile` and `../docker-compose.yml`).
 
 ## Pages
 - `/` – staff app (login → rooms, timeline, shifts, cleaning reminder, manager tools, guest preview)

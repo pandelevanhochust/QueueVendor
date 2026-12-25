@@ -1,5 +1,12 @@
 package com.favorifoto.queue.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.favorifoto.queue.service.GuestService;
 import com.favorifoto.queue.service.LoginThrottle;
@@ -20,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Manager")
 public class ManagerController {
     private final ManagerService managers;
     private final StaffService staff;
@@ -48,23 +56,33 @@ public class ManagerController {
         return body != null && body.path(field).isTextual() ? body.get(field).asText() : null;
     }
 
+    @Operation(summary = "Is a manager password set, and am I signed in?")
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.ManagerStatus.class)))})
     @GetMapping("/api/manager/status")
     public Map<String, Object> status(HttpServletRequest req) {
         return Map.of("configured", managers.configured(),
                 "authenticated", managers.isAuthenticated(Cookies.get(req, ManagerService.COOKIE)));
     }
 
+    @Operation(summary = "First-time setup: set the manager password (only works once)")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.PasswordRequest.class)))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.ManagerSession.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/manager/setup")
     public ResponseEntity<Map<String, Object>> setup(@RequestBody JsonNode body, HttpServletRequest req) {
         return withSession(managers.setup(text(body, "password")), req);
     }
 
+    @Operation(summary = "Sign in as manager; sets the favori_manager cookie")
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.PasswordRequest.class)))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.ManagerSession.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "429", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/manager/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody JsonNode body, HttpServletRequest req) {
         String token = throttle.guard("manager:" + req.getRemoteAddr(), () -> managers.login(text(body, "password")));
         return withSession(token, req);
     }
 
+    @Operation(summary = "Sign out the manager")
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.Ok.class)))})
     @PostMapping("/api/manager/logout")
     public ResponseEntity<Map<String, Object>> logout(HttpServletRequest req) {
         managers.logout(Cookies.get(req, ManagerService.COOKIE));
@@ -72,6 +90,9 @@ public class ManagerController {
                 .body(Map.of("ok", true));
     }
 
+    @Operation(summary = "Replace the rooms/options layout, keeping bookings of options that carry a sourceIndex", security = @SecurityRequirement(name = "managerCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.RoomsRequest.class)))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.RoomsResponse.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/manager/rooms")
     public Map<String, Object> rooms(@RequestBody JsonNode body, HttpServletRequest req) {
         auth.requireManager(req);
@@ -83,6 +104,8 @@ public class ManagerController {
         return out;
     }
 
+    @Operation(summary = "Stored customers, attendance log and who is clocked in", security = @SecurityRequirement(name = "managerCookie"))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.StorageResponse.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @GetMapping("/api/manager/storage")
     public Map<String, Object> storage(HttpServletRequest req) {
         auth.requireManager(req);
@@ -95,18 +118,26 @@ public class ManagerController {
 
     // ---- staff accounts -------------------------------------------------------------------------
 
+    @Operation(summary = "List staff accounts", security = @SecurityRequirement(name = "managerCookie"))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.StaffList.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @GetMapping("/api/manager/staff")
     public Map<String, Object> listStaff(HttpServletRequest req) {
         auth.requireManager(req);
         return Map.of("staff", staff.list());
     }
 
+    @Operation(summary = "Create a staff account", security = @SecurityRequirement(name = "managerCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.StaffAccountRequest.class)))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.StaffAccount.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/manager/staff")
     public ResponseEntity<Map<String, Object>> createStaff(@RequestBody JsonNode body, HttpServletRequest req) {
         auth.requireManager(req);
         return ResponseEntity.status(HttpStatus.CREATED).body(staff.create(text(body, "name"), text(body, "password")));
     }
 
+    @Operation(summary = "Reset a staff password (signs that person out everywhere)", security = @SecurityRequirement(name = "managerCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.PasswordRequest.class)))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.Ok.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/manager/staff/{id}/password")
     public Map<String, Object> resetStaffPassword(@PathVariable long id, @RequestBody JsonNode body,
                                                   HttpServletRequest req) {
@@ -115,6 +146,8 @@ public class ManagerController {
         return Map.of("ok", true);
     }
 
+    @Operation(summary = "Delete a staff account and its sessions", security = @SecurityRequirement(name = "managerCookie"))
+    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.Ok.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @DeleteMapping("/api/manager/staff/{id}")
     public Map<String, Object> deleteStaff(@PathVariable long id, HttpServletRequest req) {
         auth.requireManager(req);
