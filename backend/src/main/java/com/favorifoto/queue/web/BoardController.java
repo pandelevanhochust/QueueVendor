@@ -20,6 +20,7 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -73,6 +74,102 @@ public class BoardController {
                 text(body, "staffNote"),
                 segments);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    @Operation(summary = "Start the earliest eligible WAITING Session in a Room (WAITING -> ON_AIR)", security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/sessions/{id}/start")
+    public Map<String, Object> startSession(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.startSession(caller.studioId(), id);
+    }
+
+    @Operation(summary = "Finish an ON_AIR or REMIND Session (-> DONE); idempotent when already DONE", security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/sessions/{id}/finish")
+    public Map<String, Object> finishSession(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.finishSession(caller.studioId(), id);
+    }
+
+    @Operation(summary = "Cancel a WAITING Session (WAITING -> CANCELED); frees slot and unblocks later Sessions", security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/sessions/{id}/cancel")
+    public Map<String, Object> cancelSession(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.cancelSession(caller.studioId(), id);
+    }
+
+    @Operation(summary = "Mark a WAITING Session as NO_SHOW (WAITING -> NO_SHOW); frees slot and unblocks later Sessions", security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/sessions/{id}/no-show")
+    public Map<String, Object> noShowSession(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.noShowSession(caller.studioId(), id);
+    }
+
+    @Operation(summary = "Move a WAITING Session to another time or active Room (Admin-only bounded conflict override)", security = @SecurityRequirement(name = "sessionCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.MoveSessionRequest.class)))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
+            @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "403", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/sessions/{id}/move")
+    public Map<String, Object> moveSession(@PathVariable long id, @RequestBody JsonNode body, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        Long roomId = body != null && body.has("roomId") && body.get("roomId").canConvertToLong()
+                ? body.get("roomId").asLong()
+                : null;
+        String scheduledStart = text(body, "scheduledStart");
+        boolean override = body != null && body.path("override").asBoolean(false);
+        return queueBoard.moveSession(caller.studioId(), id, roomId, scheduledStart, override, caller.isAdmin());
+    }
+
+    @Operation(summary = "Edit guestName and/or staffNote on an active Booking", security = @SecurityRequirement(name = "sessionCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.UpdateBookingRequest.class)))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.UpdateBookingResponse.class))),
+            @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PatchMapping("/api/board/bookings/{id}")
+    public Map<String, Object> updateBooking(@PathVariable long id, @RequestBody JsonNode body, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        boolean hasGuestName = body != null && body.has("guestName") && !body.get("guestName").isNull();
+        boolean hasStaffNote = body != null && body.has("staffNote") && !body.get("staffNote").isNull();
+        return queueBoard.updateBooking(
+                caller.studioId(),
+                id,
+                hasGuestName,
+                text(body, "guestName"),
+                hasStaffNote,
+                text(body, "staffNote"));
     }
 
     @Operation(summary = "Start a waiting round (legacy; replaced in Ticket 05)", security = @SecurityRequirement(name = "sessionCookie"))

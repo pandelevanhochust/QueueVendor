@@ -149,7 +149,8 @@ final class ApiModels {
             @Schema(example = "Birthday shoot") String staffNote,
             @Schema(nullable = true, example = "5") Long createdById,
             @Schema(nullable = true) String createdAt,
-            List<Long> sessionIds) {}
+            List<Long> sessionIds,
+            @Schema(example = "false") boolean overrunWarning) {}
 
     record SessionView(
             @Schema(example = "200") long id,
@@ -168,7 +169,20 @@ final class ApiModels {
             @Schema(nullable = true) String startedAt,
             @Schema(nullable = true) String finishedAt,
             @Schema(example = "false") boolean overrideUsed,
+            @Schema(example = "false") boolean overrunWarning,
             @Schema(nullable = true) String createdAt) {}
+
+    record NextGuestReminderView(
+            @Schema(example = "1") long roomId,
+            @Schema(example = "Garden Room") String roomName,
+            @Schema(example = "200") long lastFinishedSessionId,
+            @Schema(example = "2026-12-25T03:12:00Z") String lastFinishedAt,
+            @Schema(example = "2") long idleMinutes,
+            @Schema(example = "201") long nextSessionId,
+            @Schema(example = "101") long nextBookingId,
+            @Schema(example = "2") Integer nextTicketNumber,
+            @Schema(example = "Huy") String nextGuestName,
+            @Schema(example = "10:15") String nextScheduledStart) {}
 
     record QueueBoardResponse(
             @Schema(example = "false") boolean unchanged,
@@ -176,6 +190,9 @@ final class ApiModels {
             @Schema(nullable = true) List<RoomView> rooms,
             @Schema(nullable = true) List<BookingView> bookings,
             @Schema(nullable = true) List<SessionView> sessions,
+            List<NextGuestReminderView> nextGuestReminders,
+            List<Long> overrunBookingIds,
+            List<Long> overrunSessionIds,
             @Schema(example = "1") long revision,
             @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
 
@@ -185,6 +202,32 @@ final class ApiModels {
             List<SessionView> sessions,
             QueueBoardResponse board,
             @Schema(example = "1") long revision,
+            @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
+
+    record MoveSessionRequest(
+            @Schema(nullable = true, example = "2") Long roomId,
+            @Schema(description = "24-hour GMT+7 start time in 5-minute steps", example = "11:00") String scheduledStart,
+            @Schema(nullable = true, description = "OWNER_ADMIN / CO_ADMIN only: bypass Room overlap within Operating Hours", example = "false") Boolean override) {}
+
+    record UpdateBookingRequest(
+            @Schema(nullable = true, example = "Lan Nguyen") String guestName,
+            @Schema(nullable = true, example = "Bring birthday props") String staffNote) {}
+
+    record UpdateBookingResponse(
+            @Schema(example = "true") boolean ok,
+            @Schema(example = "true") boolean changed,
+            BookingView booking,
+            QueueBoardResponse board,
+            @Schema(example = "3") long revision,
+            @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
+
+    record SessionActionResponse(
+            @Schema(example = "true") boolean ok,
+            @Schema(example = "true") boolean changed,
+            SessionView session,
+            @Schema(nullable = true) BookingView booking,
+            QueueBoardResponse board,
+            @Schema(example = "2") long revision,
             @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
 
     // ---- shifts & shared cleaning tasks ----------------------------------------------------------------
