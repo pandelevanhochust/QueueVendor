@@ -24,6 +24,111 @@ export interface StudioSettings {
   defaultOpenTime: string;
   defaultCloseTime: string;
   cleaningIntervalMinutes: number;
+  cleaningChecklist?: string[];
+}
+
+export type ShiftAction = 'IN' | 'OUT';
+
+export interface ShiftEvent {
+  id: number;
+  accountId: number;
+  accountName: string;
+  action: ShiftAction;
+  recordedById: number | null;
+  recordedByName: string | null;
+  recordedAt: string;
+  recordedTime: string;
+}
+
+export interface OnDutyStaff {
+  accountId: number;
+  displayName: string;
+  role: AccountRole;
+  checkedInAt: string;
+  checkedInTime: string;
+  recordedById: number | null;
+  recordedByName: string | null;
+}
+
+export interface ShiftMember {
+  accountId: number;
+  displayName: string;
+  role: AccountRole;
+  active: boolean;
+  onDuty: boolean;
+  checkedInAt: string | null;
+  checkedInTime: string | null;
+  workedMinutesToday: number;
+}
+
+export interface MyShiftStatus {
+  accountId: number;
+  onDuty: boolean;
+  checkedInAt: string | null;
+  checkedInTime: string | null;
+  workedMinutesToday: number;
+}
+
+export interface TodayShifts {
+  ok?: boolean;
+  changed?: boolean;
+  operatingDayId: number;
+  dayDate: string;
+  timezone: string;
+  serverNow: string;
+  revision: number;
+  onDutyCount: number;
+  onDuty: OnDutyStaff[];
+  members: ShiftMember[];
+  events: ShiftEvent[];
+  myStatus: MyShiftStatus;
+}
+
+export type CleaningStatusCode = 'DUE' | 'SNOOZED' | 'UPCOMING' | 'OUTSIDE_HOURS';
+
+export interface ActiveCleaningTask {
+  id: number;
+  status: 'DUE' | 'SNOOZED';
+  dueAt: string;
+  dueTime: string;
+  snoozedUntil: string | null;
+  snoozedUntilTime: string | null;
+  checklist: string[];
+}
+
+export interface CleaningHistoryItem {
+  id: number;
+  status: 'DONE';
+  dueAt: string;
+  dueTime: string;
+  completedById: number | null;
+  completedByName: string | null;
+  completedAt: string | null;
+  completedTime: string | null;
+  checklist: string[];
+}
+
+export interface CleaningStatus {
+  ok?: boolean;
+  changed?: boolean;
+  operatingDayId: number;
+  dayDate: string;
+  timezone: string;
+  serverNow: string;
+  revision: number;
+  openTime: string;
+  closeTime: string;
+  withinOperatingHours: boolean;
+  intervalMinutes: number;
+  checklist: string[];
+  status: CleaningStatusCode;
+  isDue: boolean;
+  nextDueAt: string | null;
+  nextDueTime: string | null;
+  snoozedUntil: string | null;
+  snoozedUntilTime: string | null;
+  activeTask: ActiveCleaningTask | null;
+  history: CleaningHistoryItem[];
 }
 
 export interface OperatingDay {
