@@ -67,6 +67,27 @@ public class OperatingDayService {
         });
     }
 
+    /**
+     * Ensures today's GMT+7 Operating Day exists and acquires a PESSIMISTIC_WRITE row lock
+     * within the caller's active transaction for atomic ticket assignment & conflict validation.
+     */
+    @Transactional
+    public OperatingDay getOrCreateAndLockToday(long studioId) {
+        OperatingDay day = getOrCreateToday(studioId);
+        return days.lockById(day.getId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Ngày hoạt động"));
+    }
+
+    /** Bumps today's Operating Day revision if lazily created, so board polls pick up Room changes immediately. */
+    @Transactional
+    public void bumpTodayRevisionIfPresent(long studioId) {
+        LocalDate today = todayDate();
+        days.lockByStudioIdAndDayDate(studioId, today).ifPresent(day -> {
+            day.bumpRevision();
+            days.save(day);
+        });
+    }
+
     /** Updates today's Operating Day hours if today has already been lazily created. */
     @Transactional
     public void syncTodayHoursIfPresent(long studioId, LocalTime openTime, LocalTime closeTime) {

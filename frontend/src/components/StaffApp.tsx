@@ -2,6 +2,7 @@
 
 import { Spin } from 'antd';
 import { useAuth } from '@/context/AuthContext';
+import { BoardProvider } from '@/context/BoardContext';
 import { QueueProvider, useQueue } from '@/context/QueueContext';
 import { StudioProvider, useStudio } from '@/context/StudioContext';
 import { AppShell } from './AppShell';
@@ -42,9 +43,11 @@ function Inner() {
 export function StaffApp() {
   return (
     <StudioProvider>
-      <QueueProvider>
-        <Inner />
-      </QueueProvider>
+      <BoardProvider>
+        <QueueProvider>
+          <Inner />
+        </QueueProvider>
+      </BoardProvider>
     </StudioProvider>
   );
 }

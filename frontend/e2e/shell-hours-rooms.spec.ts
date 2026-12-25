@@ -123,6 +123,31 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         body: JSON.stringify({ options: null, nextGuest: 1, checkedIn: [], activeGuest: null, revision: 0 }),
       }),
     );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: {
+            id: 500,
+            studioId: 20,
+            dayDate: '2026-12-25',
+            openTime: studio.defaultOpenTime,
+            closeTime: studio.defaultCloseTime,
+            nextTicketNumber: 1,
+            revision: dayRevision,
+            serverNow: '2026-12-25T03:00:00Z',
+            timezone: 'Asia/Ho_Chi_Minh',
+          },
+          rooms: rooms.filter((r) => r.active),
+          bookings: [],
+          sessions: [],
+          revision: dayRevision,
+          serverNow: '2026-12-25T03:00:00Z',
+        }),
+      }),
+    );
 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
@@ -237,6 +262,31 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ options: null, nextGuest: 1, checkedIn: [], activeGuest: null, revision: 0 }),
+      }),
+    );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: {
+            id: 501,
+            studioId: 21,
+            dayDate: '2026-12-25',
+            openTime: studio.defaultOpenTime,
+            closeTime: studio.defaultCloseTime,
+            nextTicketNumber: 1,
+            revision: 0,
+            serverNow: '2026-12-25T03:00:00Z',
+            timezone: 'Asia/Ho_Chi_Minh',
+          },
+          rooms: rooms.filter((r) => r.active),
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: '2026-12-25T03:00:00Z',
+        }),
       }),
     );
     await page.route('**/api/rooms', async (route) => {
@@ -425,6 +475,42 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ options: null, nextGuest: 1, checkedIn: [], activeGuest: null, revision: 0 }),
+      }),
+    );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: {
+            id: 502,
+            studioId: 21,
+            dayDate: '2026-12-25',
+            openTime: '09:00',
+            closeTime: '21:00',
+            nextTicketNumber: 1,
+            revision: 0,
+            serverNow: '2026-12-25T03:00:00Z',
+            timezone: 'Asia/Ho_Chi_Minh',
+          },
+          rooms: [
+            {
+              id: 1,
+              studioId: 21,
+              name: 'Garden Room',
+              description: 'Natural light',
+              backdropTheme: 'Botanical',
+              defaultDurationMinutes: 10,
+              active: true,
+              displayOrder: 0,
+            },
+          ],
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: '2026-12-25T03:00:00Z',
+        }),
       }),
     );
 

@@ -4,6 +4,7 @@ import { Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
+import { useBoard } from '@/context/BoardContext';
 import { useQueue } from '@/context/QueueContext';
 import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
@@ -24,6 +25,7 @@ interface NavItem {
 export function AppShell() {
   const { t } = useTranslation(['common', 'admin', 'auth']);
   const auth = useAuth();
+  const board = useBoard();
   const q = useQueue();
   const studio = useStudio();
   const notify = useNotify();
@@ -53,7 +55,8 @@ export function AppShell() {
   const displayName = auth.account?.displayName || '';
   const roleLabel = auth.account ? t(`admin:roles.${auth.account.role}`) : '';
   const studioName = studio.settings?.name || auth.studio?.name || t('common:brand.name');
-  const dayDate = studio.operatingDay?.dayDate || '';
+  const dayDate = board.operatingDay?.dayDate || studio.operatingDay?.dayDate || '';
+  const isOffline = studio.connectionStatus === 'offline' || board.offline;
   const initials = (displayName || 'FF')
     .split(/\s+/)
     .filter(Boolean)
@@ -155,15 +158,11 @@ export function AppShell() {
 
           <div className="topbar-right">
             <span
-              className={`sync-pill ${
-                studio.connectionStatus === 'online' ? 'is-online' : 'is-offline'
-              }`}
+              className={`sync-pill ${!isOffline ? 'is-online' : 'is-offline'}`}
               role="status"
             >
               <i aria-hidden="true" />
-              {studio.connectionStatus === 'online'
-                ? t('common:status.online')
-                : t('common:status.offline')}
+              {!isOffline ? t('common:status.online') : t('common:status.offline')}
             </span>
 
             <LanguageSwitcher />
@@ -216,12 +215,15 @@ export function AppShell() {
         </header>
 
         <main className="shell-main">
-          {studio.connectionStatus === 'offline' ? (
+          {isOffline ? (
             <InlineAlert
               variant="warning"
               title={t('common:status.offline')}
               action={
-                <Button className="touch-btn-sm" onClick={() => void studio.refreshStudio()}>
+                <Button
+                  className="touch-btn-sm"
+                  onClick={() => void Promise.all([studio.refreshStudio(), board.syncNow()])}
+                >
                   {t('common:actions.retry')}
                 </Button>
               }

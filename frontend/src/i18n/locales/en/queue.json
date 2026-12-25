@@ -11,6 +11,7 @@
   },
   "actions": {
     "book": "Book Session",
+    "newBooking": "New Booking",
     "start": "Invite in",
     "finish": "Finish Session",
     "cancel": "Cancel Session",
@@ -18,7 +19,8 @@
     "move": "Move time / Room",
     "overrideMove": "Override move",
     "openQr": "Open QR Link",
-    "previewGuest": "Preview Guest View"
+    "previewGuest": "Preview Guest View",
+    "jumpToNow": "Jump to Now"
   },
   "views": {
     "staff": "Staff view",
@@ -43,7 +45,50 @@
     "sectionTitle": "Active Rooms ({{count}})",
     "available": "Available",
     "duration": "{{minutes}} min / Session",
-    "manageRooms": "Manage Rooms & Hours"
+    "manageRooms": "Manage Rooms & Hours",
+    "counts": "{{active}} on air · {{waiting}} waiting",
+    "waitingCount": "{{count}} waiting",
+    "onAirCount": "{{count}} on air",
+    "cardAria": "{{name}} — {{status}}, {{active}} on air, {{waiting}} waiting. Activate to book"
+  },
+  "timeline": {
+    "title": "5-Minute Schedule Timeline",
+    "subtitle": "Select any free slot to create a Booking, or select a Session to inspect its itinerary.",
+    "roomColumn": "Room",
+    "nowLabel": "Now · {{time}}",
+    "freeSlotAria": "Book {{room}} at {{time}}",
+    "sessionAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}}",
+    "sessionChainedAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}} (Session {{seq}} of {{total}})",
+    "keyboardHint": "Use Tab or Arrow keys to navigate the timeline grid."
+  },
+  "bookingModal": {
+    "title": "Create Booking",
+    "subtitle": "One ticket (#{{ticket}}) covering 1 or more consecutive Sessions in the same Room or chained across Rooms.",
+    "guestNameLabel": "Guest name",
+    "guestNamePlaceholder": "e.g., Lan (optional)",
+    "staffNoteLabel": "Staff note (optional)",
+    "staffNotePlaceholder": "Special props, requests, party details...",
+    "segmentsHeading": "Session segments ({{count}})",
+    "segmentTitle": "Session {{index}}",
+    "roomLabel": "Room (Session {{index}})",
+    "startTimeLabel": "Start time (Session {{index}})",
+    "durationLabel": "Duration (Session {{index}})",
+    "durationOption": "{{minutes}} min",
+    "removeSegment": "Remove Session {{index}}",
+    "addSameRoom": "Add consecutive Session (same Room)",
+    "chainAnotherRoom": "Chain another Room",
+    "summary": "{{count}} Sessions · {{range}} GMT+7 · Ticket #{{ticket}}",
+    "submit": "Create Booking",
+    "createdToast": "Booked #{{ticket}} for {{guest}} ({{count}} Sessions)",
+    "noRoomsError": "No active Rooms available to book."
+  },
+  "sessionDetail": {
+    "title": "Booking #{{ticket}} Details",
+    "guestLabel": "Guest",
+    "noteLabel": "Staff note",
+    "noNote": "No staff note",
+    "itineraryTitle": "Session itinerary ({{count}})",
+    "lifecycleNotice": "Invite-in, Finish, Cancel, No-Show, and Move actions will connect here in the next update."
   },
   "guestsSection": {
     "title": "Guests & Feedback",

@@ -11,6 +11,7 @@
   },
   "actions": {
     "book": "Đặt lượt",
+    "newBooking": "Tạo Lượt đặt mới",
     "start": "Mời vào phòng",
     "finish": "Hoàn tất ca chụp",
     "cancel": "Hủy lượt",
@@ -18,7 +19,8 @@
     "move": "Đổi giờ / Phòng",
     "overrideMove": "Ghi đè giờ",
     "openQr": "Mở Liên kết QR",
-    "previewGuest": "Xem trước màn hình Khách"
+    "previewGuest": "Xem trước màn hình Khách",
+    "jumpToNow": "Tới hiện tại"
   },
   "views": {
     "staff": "Giao diện nhân viên",
@@ -43,7 +45,50 @@
     "sectionTitle": "Phòng đang hoạt động ({{count}})",
     "available": "Sẵn sàng",
     "duration": "{{minutes}} phút / ca chụp",
-    "manageRooms": "Quản lý Phòng & Giờ"
+    "manageRooms": "Quản lý Phòng & Giờ",
+    "counts": "{{active}} đang chụp · {{waiting}} đang chờ",
+    "waitingCount": "{{count}} đang chờ",
+    "onAirCount": "{{count}} đang chụp",
+    "cardAria": "{{name}} — {{status}}, {{active}} đang chụp, {{waiting}} đang chờ. Nhấn để đặt lượt"
+  },
+  "timeline": {
+    "title": "Lịch chụp theo bước 5 phút",
+    "subtitle": "Nhấn ô trống để đặt ca chụp mới, hoặc nhấn ca chụp để xem chi tiết Lượt đặt.",
+    "roomColumn": "Phòng",
+    "nowLabel": "Hiện tại · {{time}}",
+    "freeSlotAria": "Đặt {{room}} lúc {{time}}",
+    "sessionAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}}",
+    "sessionChainedAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}} (Ca {{seq}}/{{total}})",
+    "keyboardHint": "Dùng phím Tab hoặc mũi tên để di chuyển trên lưới lịch."
+  },
+  "bookingModal": {
+    "title": "Tạo Lượt đặt mới",
+    "subtitle": "Một số thứ tự (#{{ticket}}) cho 1 hoặc nhiều ca chụp liên tiếp cùng Phòng hoặc nối tiếp nhiều Phòng.",
+    "guestNameLabel": "Tên Khách",
+    "guestNamePlaceholder": "Ví dụ: Lan (để trống mặc định là Khách)",
+    "staffNoteLabel": "Ghi chú nhân viên (không bắt buộc)",
+    "staffNotePlaceholder": "Yêu cầu đặc biệt, đạo cụ, số lượng người...",
+    "segmentsHeading": "Danh sách ca chụp ({{count}})",
+    "segmentTitle": "Ca chụp {{index}}",
+    "roomLabel": "Phòng (Ca {{index}})",
+    "startTimeLabel": "Giờ bắt đầu (Ca {{index}})",
+    "durationLabel": "Thời lượng (Ca {{index}})",
+    "durationOption": "{{minutes}} phút",
+    "removeSegment": "Xóa ca {{index}}",
+    "addSameRoom": "Thêm ca liên tiếp (cùng Phòng)",
+    "chainAnotherRoom": "Nối tiếp Phòng khác",
+    "summary": "{{count}} ca chụp · {{range}} GMT+7 · Số #{{ticket}}",
+    "submit": "Tạo Lượt đặt",
+    "createdToast": "Đã tạo Lượt đặt #{{ticket}} cho {{guest}} ({{count}} ca chụp)",
+    "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt."
+  },
+  "sessionDetail": {
+    "title": "Chi tiết Lượt đặt #{{ticket}}",
+    "guestLabel": "Khách",
+    "noteLabel": "Ghi chú nhân viên",
+    "noNote": "Không có ghi chú",
+    "itineraryTitle": "Lộ trình ca chụp ({{count}})",
+    "lifecycleNotice": "Thao tác Mời vào phòng, Hoàn tất, Hủy, Không đến và Đổi giờ sẽ sẵn sàng ở bản cập nhật tiếp theo."
   },
   "guestsSection": {
     "title": "Khách & Phản hồi",

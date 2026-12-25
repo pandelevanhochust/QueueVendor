@@ -53,6 +53,57 @@ export interface StudioRoom {
 export type NavSection = 'queue' | 'shifts' | 'guests' | 'admin';
 export type AdminTab = 'rooms-hours' | 'team' | 'reports' | 'guest-preview';
 
+export type SessionStatus = 'WAITING' | 'ON_AIR' | 'REMIND' | 'DONE' | 'CANCELED' | 'NO_SHOW';
+
+export interface BoardBooking {
+  id: number;
+  studioId: number;
+  operatingDayId: number;
+  ticketNumber: number;
+  guestName: string;
+  staffNote: string;
+  createdById?: number | null;
+  createdAt?: string | null;
+  sessionIds: number[];
+}
+
+export interface BoardSession {
+  id: number;
+  studioId: number;
+  operatingDayId: number;
+  bookingId: number;
+  ticketNumber: number | null;
+  guestName: string;
+  roomId: number;
+  roomName: string;
+  sequenceOrder: number;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  status: SessionStatus;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  overrideUsed: boolean;
+  createdAt?: string | null;
+}
+
+export interface QueueBoardSnapshot {
+  unchanged: boolean;
+  operatingDay?: OperatingDay;
+  rooms?: StudioRoom[];
+  bookings?: BoardBooking[];
+  sessions?: BoardSession[];
+  revision: number;
+  serverNow: string;
+  dayDate?: string;
+}
+
+export interface BookingSegmentInput {
+  roomId: number;
+  scheduledStart: string;
+  durationMinutes: number;
+}
+
 export type RoundStatus = 'waiting' | 'on air' | 'done' | 'remind';
 
 export interface Round {

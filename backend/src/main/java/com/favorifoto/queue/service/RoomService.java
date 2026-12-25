@@ -71,7 +71,9 @@ public class RoomService {
         room.setActive(true);
         room.setDisplayOrder(nextOrder);
         room.setCreatedAt(Instant.now(clock));
-        return toView(rooms.saveAndFlush(room));
+        Room saved = rooms.saveAndFlush(room);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
+        return toView(saved);
     }
 
     @Transactional
@@ -83,7 +85,9 @@ public class RoomService {
         if (backdropThemeRaw != null) room.setBackdropTheme(sanitizeText(backdropThemeRaw, 200));
         if (durationMinutes != null) room.setDefaultDurationMinutes(validateDuration(durationMinutes));
         if (displayOrder != null) room.setDisplayOrder(Math.max(0, displayOrder));
-        return toView(rooms.save(room));
+        Room saved = rooms.save(room);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
+        return toView(saved);
     }
 
     @Transactional
@@ -110,6 +114,7 @@ public class RoomService {
                 rooms.save(remaining);
             }
         }
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
         return list(studioId, false);
     }
 
@@ -122,14 +127,18 @@ public class RoomService {
                     "Không thể lưu trữ Phòng vì đang có ca chụp hoạt động trong hôm nay");
         }
         room.setActive(false);
-        return toView(rooms.save(room));
+        Room saved = rooms.save(room);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
+        return toView(saved);
     }
 
     @Transactional
     public Map<String, Object> restore(long studioId, long roomId) {
         Room room = findOwned(studioId, roomId);
         room.setActive(true);
-        return toView(rooms.save(room));
+        Room saved = rooms.save(room);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
+        return toView(saved);
     }
 
     @Transactional
@@ -142,6 +151,7 @@ public class RoomService {
                     "Không thể xóa vĩnh viễn Phòng đã có lịch sử chụp; hãy chọn Lưu trữ");
         }
         rooms.delete(room);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
     }
 
     private Room findOwned(long studioId, long roomId) {
