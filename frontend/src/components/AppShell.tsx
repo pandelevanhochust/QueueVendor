@@ -22,7 +22,7 @@ interface NavItem {
 }
 
 export function AppShell() {
-  const { t } = useTranslation(['common', 'admin', 'auth']);
+  const { t } = useTranslation(['common', 'admin', 'auth', 'shifts']);
   const auth = useAuth();
   const q = useQueue();
   const studio = useStudio();
@@ -76,6 +76,37 @@ export function AppShell() {
     await auth.logout();
     notify.info(t('auth:login.signedOut'));
   };
+
+  const handleBannerMarkDone = async () => {
+    const taskId = studio.cleaningStatus?.activeTask?.id;
+    const res = await studio.completeCleaning({ taskId });
+    if (!res.ok) {
+      notify.error(res.error || t('common:status.error'));
+      return;
+    }
+    const latest = res.data?.history?.[0];
+    notify.success(
+      t('shifts:cleaning.doneSuccess', {
+        name: latest?.completedByName || displayName,
+        time: latest?.completedTime || '',
+      }),
+    );
+  };
+
+  const handleBannerSnooze = async () => {
+    const res = await studio.snoozeCleaning();
+    if (!res.ok) {
+      notify.error(res.error || t('common:status.error'));
+      return;
+    }
+    notify.info(
+      t('shifts:cleaning.snoozeSuccess', {
+        time: res.data?.snoozedUntilTime || '',
+      }),
+    );
+  };
+
+  const cleaningDue = Boolean(studio.cleaningStatus?.isDue);
 
   return (
     <div className={`shell-layout ${collapsed ? 'is-collapsed' : ''}`}>
@@ -154,6 +185,18 @@ export function AppShell() {
           </div>
 
           <div className="topbar-right">
+            {cleaningDue ? (
+              <button
+                type="button"
+                className="cleaning-topbar-badge"
+                data-testid="cleaning-header-badge"
+                onClick={() => studio.setActiveSection('shifts')}
+              >
+                <span aria-hidden="true">✦</span>
+                <span>{t('shifts:cleaning.dueBadge')}</span>
+              </button>
+            ) : null}
+
             <span
               className={`sync-pill ${
                 studio.connectionStatus === 'online' ? 'is-online' : 'is-offline'
@@ -228,6 +271,68 @@ export function AppShell() {
             >
               {t('common:status.reconnecting')}
             </InlineAlert>
+          ) : null}
+
+          {cleaningDue && studio.cleaningStatus ? (
+            <section
+              className="cleaning-due-banner"
+              role="region"
+              aria-label={t('shifts:cleaning.title')}
+              data-testid="cleaning-due-banner"
+            >
+              <div className="cleaning-due-banner-copy">
+                <div className="cleaning-due-banner-title-row">
+                  <span className="status-pill status-pill--warning">
+                    <span aria-hidden="true">✦</span> {t('shifts:cleaning.statusDue')}
+                  </span>
+                  <strong>{t('shifts:cleaning.dueBanner')}</strong>
+                  {studio.cleaningStatus.activeTask?.dueTime ? (
+                    <span className="cleaning-due-time">
+                      {t('shifts:cleaning.dueSince', {
+                        time: studio.cleaningStatus.activeTask.dueTime,
+                      })}
+                    </span>
+                  ) : null}
+                </div>
+                {studio.cleaningStatus.checklist.length > 0 ? (
+                  <ul className="cleaning-preview-chips">
+                    {studio.cleaningStatus.checklist.map((item) => (
+                      <li key={item} className="cleaning-preview-chip">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+
+              <div className="cleaning-banner-actions">
+                {studio.activeSection !== 'shifts' ? (
+                  <Button
+                    className="touch-btn-sm"
+                    onClick={() => studio.setActiveSection('shifts')}
+                  >
+                    {t('shifts:cleaning.viewChecklist')}
+                  </Button>
+                ) : null}
+                <Button
+                  className="touch-btn-sm"
+                  disabled={studio.cleaningBusy}
+                  onClick={() => void handleBannerSnooze()}
+                >
+                  {t('shifts:cleaning.snooze20')}
+                </Button>
+                <Button
+                  type="primary"
+                  className="touch-btn-sm"
+                  disabled={studio.cleaningBusy}
+                  aria-busy={studio.cleaningBusy}
+                  loading={studio.cleaningBusy ? { delay: 150 } : false}
+                  onClick={() => void handleBannerMarkDone()}
+                >
+                  {t('shifts:cleaning.markDone')}
+                </Button>
+              </div>
+            </section>
           ) : null}
 
           {studio.activeSection === 'queue' && <QueueBoardSection />}

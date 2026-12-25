@@ -11,7 +11,14 @@ import {
   type ReactNode,
 } from 'react';
 import { api, translateApiError } from '@/lib/api';
-import type { AdminTab, NavSection, OperatingDay, StudioRoom, StudioSettings } from '@/lib/types';
+import type {
+  AdminTab,
+  CleaningStatus,
+  NavSection,
+  OperatingDay,
+  StudioRoom,
+  StudioSettings,
+} from '@/lib/types';
 import { useAuth } from './AuthContext';
 
 export interface RoomInput {
@@ -34,6 +41,8 @@ interface StudioValue {
   activeRooms: StudioRoom[];
   operatingDay: OperatingDay | null;
   settings: StudioSettings | null;
+  cleaningStatus: CleaningStatus | null;
+  cleaningBusy: boolean;
   connectionStatus: 'online' | 'offline';
   activeSection: NavSection;
   setActiveSection: (section: NavSection) => void;
@@ -43,10 +52,18 @@ interface StudioValue {
   skipQuickSetup: () => void;
   resumeQuickSetup: () => void;
   refreshStudio: () => Promise<void>;
+  refreshCleaning: () => Promise<void>;
+  completeCleaning: (opts?: {
+    taskId?: number;
+    completedItems?: string[];
+  }) => Promise<StudioActionResult<CleaningStatus>>;
+  snoozeCleaning: () => Promise<StudioActionResult<CleaningStatus>>;
   updateStudioSettings: (payload: {
     name?: string;
     defaultOpenTime?: string;
     defaultCloseTime?: string;
+    cleaningIntervalMinutes?: number;
+    cleaningChecklist?: string[];
   }) => Promise<StudioActionResult<StudioSettings>>;
   createRoom: (payload: RoomInput) => Promise<StudioActionResult<StudioRoom>>;
   updateRoom: (id: number, payload: Partial<RoomInput>) => Promise<StudioActionResult<StudioRoom>>;
@@ -70,6 +87,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [operatingDay, setOperatingDay] = useState<OperatingDay | null>(null);
   const [settings, setSettings] = useState<StudioSettings | null>(null);
+  const [cleaningStatus, setCleaningStatus] = useState<CleaningStatus | null>(null);
+  const [cleaningBusy, setCleaningBusy] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
   const [activeSection, setActiveSectionState] = useState<NavSection>('queue');
   const [adminTab, setAdminTab] = useState<AdminTab>('rooms-hours');
@@ -98,6 +117,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setOperatingDay(null);
       setSettings(null);
+      setCleaningStatus(null);
+      setCleaningBusy(false);
       setActiveSectionState('queue');
       setAdminTab('rooms-hours');
       setConnectionStatus('online');
@@ -110,6 +131,22 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setQuickSetupSkipped(false);
     }
   }, [auth.isAuthed, studioId]);
+
+  const refreshCleaning = useCallback(async () => {
+    if (!authRef.current.isAuthed) return;
+    try {
+      const r = await api('/api/cleaning/status');
+      if (r.status === 401) {
+        authRef.current.markExpired();
+        return;
+      }
+      if (r.ok && r.data && typeof r.data.status === 'string') {
+        setCleaningStatus(r.data as CleaningStatus);
+      }
+    } catch {
+      /* ignore transient/unmocked cleaning poll errors */
+    }
+  }, []);
 
   const refreshStudio = useCallback(async () => {
     if (!authRef.current.isAuthed) return;
@@ -133,17 +170,84 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setSettings(settingsRes.data as StudioSettings);
       }
       setConnectionStatus('online');
+      void refreshCleaning();
     } catch {
       setConnectionStatus('offline');
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [refreshCleaning]);
 
   useEffect(() => {
     if (!auth.isAuthed) return;
     void refreshStudio();
   }, [auth.isAuthed, studioId, refreshStudio]);
+
+  // Gentle shared Cleaning Task polling (15s + focus/online)
+  useEffect(() => {
+    if (!auth.isAuthed) return;
+    const tick = () => {
+      if (!document.hidden) void refreshCleaning();
+    };
+    const id = window.setInterval(tick, 15_000);
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [auth.isAuthed, studioId, refreshCleaning]);
+
+  const completeCleaning = useCallback<StudioValue['completeCleaning']>(async (opts) => {
+    setCleaningBusy(true);
+    try {
+      const r = await api('/api/cleaning/complete', {
+        method: 'POST',
+        body: {
+          taskId: opts?.taskId,
+          completedItems: opts?.completedItems,
+        },
+      });
+      if (r.status === 401) {
+        authRef.current.markExpired();
+        return { ok: false, error: translateApiError(r) };
+      }
+      if (!r.ok) {
+        return { ok: false, error: translateApiError(r) };
+      }
+      const next = r.data as CleaningStatus;
+      setCleaningStatus(next);
+      return { ok: true, data: next };
+    } catch {
+      setConnectionStatus('offline');
+      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+    } finally {
+      setCleaningBusy(false);
+    }
+  }, []);
+
+  const snoozeCleaning = useCallback<StudioValue['snoozeCleaning']>(async () => {
+    setCleaningBusy(true);
+    try {
+      const r = await api('/api/cleaning/snooze', { method: 'POST', body: {} });
+      if (r.status === 401) {
+        authRef.current.markExpired();
+        return { ok: false, error: translateApiError(r) };
+      }
+      if (!r.ok) {
+        return { ok: false, error: translateApiError(r) };
+      }
+      const next = r.data as CleaningStatus;
+      setCleaningStatus(next);
+      return { ok: true, data: next };
+    } catch {
+      setConnectionStatus('offline');
+      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+    } finally {
+      setCleaningBusy(false);
+    }
+  }, []);
 
   // Listen to browser online/offline transitions
   useEffect(() => {
@@ -327,6 +431,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       activeRooms,
       operatingDay,
       settings,
+      cleaningStatus,
+      cleaningBusy,
       connectionStatus,
       activeSection,
       setActiveSection,
@@ -336,6 +442,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       skipQuickSetup,
       resumeQuickSetup,
       refreshStudio,
+      refreshCleaning,
+      completeCleaning,
+      snoozeCleaning,
       updateStudioSettings,
       createRoom,
       updateRoom,
@@ -350,6 +459,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       activeRooms,
       operatingDay,
       settings,
+      cleaningStatus,
+      cleaningBusy,
       connectionStatus,
       activeSection,
       setActiveSection,
@@ -358,6 +469,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       skipQuickSetup,
       resumeQuickSetup,
       refreshStudio,
+      refreshCleaning,
+      completeCleaning,
+      snoozeCleaning,
       updateStudioSettings,
       createRoom,
       updateRoom,

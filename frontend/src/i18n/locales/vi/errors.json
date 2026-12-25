@@ -33,6 +33,11 @@
   "SLOT_CONFLICT": "Khung giờ này đã có ca chụp khác. Vui lòng chọn giờ khác.",
   "BOOKING_OVERLAP": "Các ca chụp trong cùng một Lượt đặt không thể chồng chéo thời gian.",
   "OUTSIDE_OPERATING_HOURS": "Thời gian chụp nằm ngoài Giờ hoạt động của Studio.",
+  "INVALID_SHIFT_ACTION": "Thao tác chấm công phải là vào ca (IN) hoặc tan ca (OUT).",
+  "ACCOUNT_INACTIVE": "Tài khoản này đã ngừng hoạt động nên không thể vào ca.",
+  "INVALID_CLEANING_INTERVAL": "Chu kỳ dọn dẹp cần nằm trong khoảng {{min}} đến {{max}} phút.",
+  "CLEANING_CHECKLIST_REQUIRED": "Vui lòng giữ ít nhất 1 mục trong danh sách dọn dẹp.",
+  "CLEANING_NOT_DUE": "Hiện chưa có nhiệm vụ dọn dẹp nào đến hạn để hoãn.",
   "NETWORK_ERROR": "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.",
   "INTERNAL_ERROR": "Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau.",
   "UNKNOWN_ERROR": "Đã xảy ra lỗi. Vui lòng thử lại."
