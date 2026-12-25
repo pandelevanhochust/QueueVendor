@@ -128,6 +128,65 @@ final class ApiModels {
 
     record ReorderRoomsRequest(List<Long> roomIds) {}
 
+    // ---- normalized queue board & chained bookings ------------------------------------------------------
+
+    record BookingSegmentRequest(
+            @Schema(example = "1") long roomId,
+            @Schema(description = "24-hour GMT+7 start time in 5-minute steps", example = "10:00") String scheduledStart,
+            @Schema(nullable = true, description = "Optional duration (5-120 min, multiple of 5); defaults to Room defaultDurationMinutes", example = "15") Integer durationMinutes) {}
+
+    record CreateBookingRequest(
+            @Schema(nullable = true, example = "Lan") String guestName,
+            @Schema(nullable = true, example = "Birthday shoot") String staffNote,
+            List<BookingSegmentRequest> segments) {}
+
+    record BookingView(
+            @Schema(example = "100") long id,
+            @Schema(example = "1") long studioId,
+            @Schema(example = "10") long operatingDayId,
+            @Schema(example = "1") int ticketNumber,
+            @Schema(example = "Lan") String guestName,
+            @Schema(example = "Birthday shoot") String staffNote,
+            @Schema(nullable = true, example = "5") Long createdById,
+            @Schema(nullable = true) String createdAt,
+            List<Long> sessionIds) {}
+
+    record SessionView(
+            @Schema(example = "200") long id,
+            @Schema(example = "1") long studioId,
+            @Schema(example = "10") long operatingDayId,
+            @Schema(example = "100") long bookingId,
+            @Schema(example = "1") Integer ticketNumber,
+            @Schema(example = "Lan") String guestName,
+            @Schema(example = "1") long roomId,
+            @Schema(example = "Garden Room") String roomName,
+            @Schema(example = "1") int sequenceOrder,
+            @Schema(example = "10:00") String scheduledStart,
+            @Schema(example = "10:15") String scheduledEnd,
+            @Schema(example = "15") int durationMinutes,
+            @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}, example = "WAITING") String status,
+            @Schema(nullable = true) String startedAt,
+            @Schema(nullable = true) String finishedAt,
+            @Schema(example = "false") boolean overrideUsed,
+            @Schema(nullable = true) String createdAt) {}
+
+    record QueueBoardResponse(
+            @Schema(example = "false") boolean unchanged,
+            @Schema(nullable = true) OperatingDayView operatingDay,
+            @Schema(nullable = true) List<RoomView> rooms,
+            @Schema(nullable = true) List<BookingView> bookings,
+            @Schema(nullable = true) List<SessionView> sessions,
+            @Schema(example = "1") long revision,
+            @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
+
+    record CreateBookingResponse(
+            @Schema(example = "true") boolean ok,
+            BookingView booking,
+            List<SessionView> sessions,
+            QueueBoardResponse board,
+            @Schema(example = "1") long revision,
+            @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
+
     // ---- shifts & shared cleaning tasks ----------------------------------------------------------------
 
     record RecordShiftRequest(
@@ -226,7 +285,7 @@ final class ApiModels {
             @Schema(nullable = true) ActiveCleaningTaskView activeTask,
             List<CleaningHistoryItemView> history) {}
 
-    // ---- board ------------------------------------------------------------------------------------------
+    // ---- board (legacy transitional) --------------------------------------------------------------------
 
     @Schema(description = "One 10-minute round for one guest")
     record Round(

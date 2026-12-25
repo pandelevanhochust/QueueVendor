@@ -11,9 +11,63 @@ export function timeMinutes(value: string): number {
   return h * 60 + m;
 }
 
+export function minutesToHHmm(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, Math.floor(totalMinutes)));
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+export function addMinutesHHmm(time: string, deltaMinutes: number): string {
+  return minutesToHHmm(timeMinutes(time) + deltaMinutes);
+}
+
+/** Generates 5-minute start slots covering [openTime, closeTime). */
+export function buildFiveMinSlots(openTime: string, closeTime: string): string[] {
+  const openMin = timeMinutes(openTime);
+  const closeMin = timeMinutes(closeTime);
+  if (!Number.isFinite(openMin) || !Number.isFinite(closeMin) || closeMin <= openMin) {
+    return [];
+  }
+  const out: string[] = [];
+  for (let m = openMin; m < closeMin; m += 5) {
+    out.push(minutesToHHmm(m));
+  }
+  return out;
+}
+
+/** Current GMT+7 wall-clock time as 24-hour HH:mm using server clock offset. */
+export function nowHHmmFromServer(clockOffsetMs = 0): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(Date.now() + clockOffsetMs));
+  const h = parts.find((p) => p.type === 'hour')?.value ?? '00';
+  const m = parts.find((p) => p.type === 'minute')?.value ?? '00';
+  return `${h === '24' ? '00' : h}:${m}`;
+}
+
+/** Current GMT+7 minutes from midnight (including fractional seconds) using server clock offset. */
+export function nowMinutesFromServer(clockOffsetMs = 0): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(Date.now() + clockOffsetMs));
+  const rawH = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
+  const h = rawH === 24 ? 0 : rawH;
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? '0');
+  const s = Number(parts.find((p) => p.type === 'second')?.value ?? '0');
+  return h * 60 + m + s / 60;
+}
+
 /** Current wall-clock time in Vietnam (GMT+7) as HH:mm, comparable with TIMES entries. */
 export function nowHHmm(): string {
-  return new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
+  return nowHHmmFromServer(0);
 }
 
 export function mmss(ms: number): string {

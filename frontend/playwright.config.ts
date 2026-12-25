@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:3100';
+const port = process.env.E2E_PORT || '3100';
+const baseURL = process.env.E2E_BASE_URL || `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -33,7 +34,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: process.env.E2E_SERVER_CMD || 'npx next start -p 3100 -H 127.0.0.1',
+        command: process.env.E2E_SERVER_CMD || `npx next start -p ${port} -H 127.0.0.1`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

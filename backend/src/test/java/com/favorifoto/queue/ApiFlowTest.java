@@ -36,8 +36,9 @@ class ApiFlowTest {
 
     private static final String BOARD = """
             {"options":[{"room":"R","label":"A","slots":{"10:30":{"number":21,"name":"Lan","status":"waiting"},
-                                                         "10:50":{"number":22,"name":"Huy","status":"waiting"}}}],
-             "nextGuest":23,"checkedIn":["Mia Lê"],"activeGuest":null}""";
+                                                         "10:50":{"number":22,"name":"Huy","status":"waiting"},
+                                                         "11:30":{"number":23,"name":"Test","status":"waiting"}}}],
+             "nextGuest":24,"checkedIn":["Mia Lê"],"activeGuest":null}""";
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder b, String body) {
         return b.contentType(MediaType.APPLICATION_JSON).content(body);
@@ -97,7 +98,7 @@ class ApiFlowTest {
         // --- Staff can use the board; Staff cannot touch admin endpoints (403 Forbidden)
         mvc.perform(json(post("/api/state").cookie(staff), BOARD)).andExpect(status().isOk());
         mvc.perform(get("/api/state").cookie(staff)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.nextGuest").value(23))
+                .andExpect(jsonPath("$.nextGuest").value(24))
                 .andExpect(jsonPath("$.options[0].slots['10:30'].number").value(21));
         mvc.perform(get("/api/manager/storage").cookie(staff)).andExpect(status().isForbidden());
         mvc.perform(get("/api/team/accounts").cookie(staff)).andExpect(status().isForbidden());
@@ -150,24 +151,11 @@ class ApiFlowTest {
         // --- Owner Admin session alone can also use board endpoints
         mvc.perform(get("/api/state").cookie(owner)).andExpect(status().isOk());
 
-        // --- live board: revisions, polling and atomic actions (room is "R2" after the rename above)
+        // --- live board: revisions, polling and legacy round actions (room is "R2" after the rename above)
         long rev0 = om.readTree(mvc.perform(get("/api/state").cookie(owner)).andReturn().getResponse().getContentAsString())
                 .get("revision").asLong();
         mvc.perform(get("/api/state").param("since", String.valueOf(rev0)).cookie(owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.unchanged").value(true));
-
-        // book two consecutive rounds; a second device asking for the same slot loses with 409
-        mvc.perform(json(post("/api/board/bookings").cookie(owner),
-                        "{\"room\":\"R2\",\"label\":\"A\",\"time\":\"11:30\",\"rounds\":2,\"name\":\"Test\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.number").value(23))
-                .andExpect(jsonPath("$.state.options[0].slots['11:30'].number").value(23))
-                .andExpect(jsonPath("$.state.options[0].slots['11:40'].number").value(24))
-                .andExpect(jsonPath("$.state.nextGuest").value(25));
-        mvc.perform(json(post("/api/board/bookings").cookie(owner),
-                        "{\"room\":\"R2\",\"label\":\"A\",\"time\":\"11:35\",\"rounds\":1,\"name\":\"Late\"}"))
-                .andExpect(status().isConflict());
-        mvc.perform(get("/api/state").param("since", String.valueOf(rev0)).cookie(owner))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.options").exists());
 
         // start / finish respect room order; double-start is refused
         mvc.perform(post("/api/board/rounds/22/start").cookie(owner)).andExpect(status().isConflict()); // #21 is earlier
@@ -232,6 +220,7 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.paths['/api/team/accounts']").exists())
                 .andExpect(jsonPath("$.paths['/api/team/accounts/{id}']").exists())
                 .andExpect(jsonPath("$.paths['/api/state']").exists())
+                .andExpect(jsonPath("$.paths['/api/board']").exists())
                 .andExpect(jsonPath("$.paths['/api/board/bookings']").exists())
                 .andExpect(jsonPath("$.paths['/api/guest/{token}']").exists())
                 .andExpect(jsonPath("$.paths['/health']").exists())

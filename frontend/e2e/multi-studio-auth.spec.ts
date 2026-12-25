@@ -87,6 +87,21 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_BOARD),
       }),
     );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: MOCK_OPERATING_DAY,
+          rooms: MOCK_ROOMS.rooms,
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: MOCK_OPERATING_DAY.serverNow,
+        }),
+      }),
+    );
     await page.route('**/api/rooms**', (route) =>
       route.fulfill({
         status: 200,
@@ -166,6 +181,21 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(MOCK_BOARD),
+      }),
+    );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: MOCK_OPERATING_DAY,
+          rooms: MOCK_ROOMS.rooms,
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: MOCK_OPERATING_DAY.serverNow,
+        }),
       }),
     );
     await page.route('**/api/rooms**', (route) =>
@@ -379,6 +409,28 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         });
       }
       // Once triggered, next poll returns 401 -> simulates expired session for a CO_ADMIN
+      return route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'AUTH_REQUIRED', params: {}, message: 'Session expired' }),
+      });
+    });
+    await page.route('**/api/board**', (route) => {
+      if (!expireSession) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            unchanged: false,
+            operatingDay: MOCK_OPERATING_DAY,
+            rooms: MOCK_ROOMS.rooms,
+            bookings: [],
+            sessions: [],
+            revision: 0,
+            serverNow: MOCK_OPERATING_DAY.serverNow,
+          }),
+        });
+      }
       return route.fulfill({
         status: 401,
         contentType: 'application/json',

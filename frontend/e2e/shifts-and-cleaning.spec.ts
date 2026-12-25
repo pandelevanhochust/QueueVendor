@@ -220,6 +220,31 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
         body: JSON.stringify({ options: null, nextGuest: 1, checkedIn: [], activeGuest: null, revision: 0 }),
       }),
     );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: {
+            id: 700,
+            studioId: 30,
+            dayDate: '2026-12-25',
+            openTime: '09:00',
+            closeTime: '21:00',
+            nextTicketNumber: 1,
+            revision: 0,
+            serverNow: '2026-12-25T03:05:00Z',
+            timezone: 'Asia/Ho_Chi_Minh',
+          },
+          rooms: [],
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: '2026-12-25T03:05:00Z',
+        }),
+      }),
+    );
     await page.route('**/api/shifts/today', (route) =>
       route.fulfill({
         status: 200,
@@ -542,6 +567,31 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ options: null, nextGuest: 1, checkedIn: [], activeGuest: null, revision: 0 }),
+      }),
+    );
+    await page.route('**/api/board**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          unchanged: false,
+          operatingDay: {
+            id: 700,
+            studioId: 30,
+            dayDate: '2026-12-25',
+            openTime: '09:00',
+            closeTime: '21:00',
+            nextTicketNumber: 1,
+            revision: 0,
+            serverNow: '2026-12-25T03:05:00Z',
+            timezone: 'Asia/Ho_Chi_Minh',
+          },
+          rooms: [],
+          bookings: [],
+          sessions: [],
+          revision: 0,
+          serverNow: '2026-12-25T03:05:00Z',
+        }),
       }),
     );
     await page.route('**/api/shifts/today', (route) =>
