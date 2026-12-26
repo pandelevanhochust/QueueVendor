@@ -79,6 +79,7 @@
     "chainAnotherRoom": "Nối tiếp Phòng khác",
     "summary": "{{count}} ca chụp · {{range}} GMT+7 · Số #{{ticket}}",
     "submit": "Tạo Lượt đặt",
+    "submitAndOpenQr": "Tạo & Mở QR",
     "createdToast": "Đã tạo Lượt đặt #{{ticket}} cho {{guest}} ({{count}} ca chụp)",
     "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt."
   },
@@ -139,5 +140,19 @@
     "subtitleAdmin": "Tra cứu lịch sử Khách theo ngày hoặc nhiều ngày, Liên kết QR, khảo sát và đánh giá.",
     "subtitleStaff": "Tra cứu chỉ đọc danh sách Khách và Liên kết QR trong ngày hôm nay.",
     "placeholderNotice": "Danh sách Khách và bộ lọc phản hồi sẽ hiển thị tự động khi có Lượt đặt."
+  },
+  "qrModal": {
+    "title": "Liên kết QR cho Khách #{{ticket}}",
+    "subtitle": "{{guest}} — một Liên kết QR duy nhất dùng xuyên suốt toàn bộ Lượt đặt.",
+    "loading": "Đang tải Liên kết QR…",
+    "scanHint": "Khách quét mã này để xem ngay số thứ tự, lộ trình Phòng và trạng thái chụp trực tiếp.",
+    "expiresAt": "Hiệu lực đến {{time}} GMT+7 (tự đóng sau 3 giờ kể từ khi kết thúc ca chụp cuối).",
+    "reusedBadge": "Đang dùng lại Liên kết QR hiện có của Lượt đặt này",
+    "copyLink": "Sao chép liên kết",
+    "copied": "Đã sao chép!",
+    "copiedToast": "Đã sao chép Liên kết QR của Khách #{{ticket}}",
+    "copyFailedToast": "Không sao chép tự động được. Vui lòng chọn và sao chép đường dẫn bên dưới.",
+    "previewGuest": "Xem trước màn hình Khách",
+    "linkLabel": "Đường dẫn dành cho Khách"
   }
 }

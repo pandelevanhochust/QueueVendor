@@ -411,6 +411,59 @@ final class ApiModels {
 
     // ---- guests ---------------------------------------------------------------------------------------
 
+    record BookingQrLinkResponse(
+            @Schema(description = "24-char Base64URL reusable QR Link token") String token,
+            @Schema(description = "Full public Guest URL", example = "http://localhost:8000/guest?token=abc") String url,
+            long bookingId,
+            int ticketNumber,
+            String guestName,
+            @Schema(description = "ISO-8601 expiry timestamp (3 hours after final Session end)") String expiresAt,
+            @Schema(description = "true on first issuance, false when reusing the existing QR Link") boolean created) {}
+
+    record GuestQrSessionView(
+            long id,
+            int sequenceOrder,
+            long roomId,
+            String roomName,
+            String roomDescription,
+            String roomBackdropTheme,
+            @Schema(example = "10:00") String scheduledStart,
+            @Schema(example = "10:10") String scheduledEnd,
+            int durationMinutes,
+            @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}) String status,
+            @Schema(nullable = true) String startedAt,
+            @Schema(nullable = true) String finishedAt,
+            int queuePosition,
+            int estimatedWaitMinutes) {}
+
+    record GuestQrBookingView(
+            long id,
+            int ticketNumber,
+            String guestName,
+            @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}) String overallStatus,
+            @Schema(nullable = true) Long activeSessionId,
+            boolean allSessionsFinished,
+            List<GuestQrSessionView> sessions) {}
+
+    record GuestQrSurveyView(
+            @Schema(nullable = true) String name,
+            @Schema(nullable = true) Boolean firstVisit,
+            @Schema(nullable = true) String source,
+            @Schema(nullable = true) String social,
+            boolean submitted) {}
+
+    record GuestQrLiveView(
+            String token,
+            String studioName,
+            String dayDate,
+            String serverNow,
+            String expiresAt,
+            GuestQrBookingView booking,
+            GuestQrSurveyView survey,
+            @Schema(allowableValues = {"sad", "neutral", "happy"}, nullable = true) String rating,
+            String feedback,
+            boolean feedbackSubmitted) {}
+
     record GuestLinkRequest(@Schema(example = "21") int number, @Schema(example = "Lan") String name,
                             @Schema(example = "Phòng vườn") String room, @Schema(example = "A") String label,
                             @Schema(example = "10:40") String time) {}

@@ -24,6 +24,8 @@
   "GONE": "Liên kết này không còn hiệu lực.",
   "QR_LINK_NOT_FOUND": "Không tìm thấy Liên kết QR này.",
   "QR_LINK_EXPIRED": "Liên kết QR đã hết hạn sau 3 giờ kể từ khi hoàn tất buổi chụp.",
+  "INVALID_RATING": "Đánh giá không hợp lệ. Vui lòng chọn một trong ba mức đánh giá.",
+  "INVALID_FEEDBACK": "Góp ý không hợp lệ (tối đa 1000 ký tự).",
   "ROOM_HAS_ACTIVE_SESSIONS": "Không thể lưu trữ Phòng vì đang có ca chụp hoạt động trong hôm nay.",
   "ROOM_HAS_HISTORICAL_SESSIONS": "Không thể xóa vĩnh viễn Phòng đã có lịch sử chụp; hãy chọn Lưu trữ.",
   "ROOM_NAME_REQUIRED": "Vui lòng nhập tên Phòng hợp lệ.",

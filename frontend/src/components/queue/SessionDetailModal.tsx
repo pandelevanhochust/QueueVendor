@@ -36,6 +36,7 @@ interface SessionDetailModalProps {
   closeTime: string;
   clockOffsetMs: number;
   onSelectSession: (sessionId: number) => void;
+  onOpenQr?: (target: { bookingId: number; ticketNumber: number; guestName: string }) => void;
   onClose: () => void;
 }
 
@@ -48,6 +49,7 @@ export function SessionDetailModal({
   closeTime,
   clockOffsetMs,
   onSelectSession,
+  onOpenQr,
   onClose,
 }: SessionDetailModalProps) {
   const { t } = useTranslation(['queue', 'common']);
@@ -377,8 +379,26 @@ export function SessionDetailModal({
                 <b>{staffNote || t('queue:sessionDetail.noNote')}</b>
               </div>
             </div>
-            {isBookingActive && booking ? (
-              <div className="session-edit-trigger-row">
+            <div className="session-edit-trigger-row">
+              {onOpenQr ? (
+                <Button
+                  type="primary"
+                  ghost
+                  className="touch-btn-sm"
+                  data-testid="open-booking-qr-btn"
+                  disabled={isBusy}
+                  onClick={() =>
+                    onOpenQr({
+                      bookingId: booking?.id ?? session.bookingId,
+                      ticketNumber: ticket,
+                      guestName,
+                    })
+                  }
+                >
+                  {t('queue:actions.openQr')}
+                </Button>
+              ) : null}
+              {isBookingActive && booking ? (
                 <Button
                   className="touch-btn-sm"
                   onClick={() => {
@@ -389,8 +409,8 @@ export function SessionDetailModal({
                 >
                   {t('queue:sessionDetail.editBooking')}
                 </Button>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
         )}
 

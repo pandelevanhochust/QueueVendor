@@ -116,17 +116,35 @@ class ApiFlowTest {
         mvc.perform(get("/api/manager/storage").cookie(owner)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.attendance[0].name").value("Mia Lê"));
 
-        // --- guest link (staff), guest view is public but hides other guests' names
-        var link = mvc.perform(json(post("/api/guest-link").cookie(staff),
-                        "{\"number\":21,\"name\":\"Lan\",\"room\":\"R\",\"label\":\"A\",\"time\":\"10:30\"}"))
+        // --- guest QR link (staff), public guest view is anonymized & studio-scoped
+        var createdRoom = mvc.perform(json(post("/api/rooms").cookie(owner),
+                        """
+                        {"name":"Flow Room","description":"Main room","backdropTheme":"Cream","defaultDurationMinutes":10}"""))
+                .andExpect(status().isCreated()).andReturn();
+        long flowRoomId = om.readTree(createdRoom.getResponse().getContentAsString()).path("id").asLong();
+        var bookingLan = mvc.perform(json(post("/api/board/bookings").cookie(staff),
+                        """
+                        {"guestName":"Lan","staffNote":"","segments":[{"roomId":%d,"scheduledStart":"10:30","durationMinutes":10}]}"""
+                                .formatted(flowRoomId)))
+                .andExpect(status().isCreated()).andReturn();
+        long lanBookingId = om.readTree(bookingLan.getResponse().getContentAsString()).path("booking").path("id").asLong();
+        mvc.perform(json(post("/api/board/bookings").cookie(staff),
+                        """
+                        {"guestName":"Huy","staffNote":"","segments":[{"roomId":%d,"scheduledStart":"10:50","durationMinutes":10}]}"""
+                                .formatted(flowRoomId)))
+                .andExpect(status().isCreated());
+
+        var link = mvc.perform(post("/api/board/bookings/" + lanBookingId + "/qr").cookie(staff))
                 .andExpect(status().isCreated()).andReturn();
         JsonNode body = om.readTree(link.getResponse().getContentAsString());
         String token = body.get("token").asText();
         assertEquals("http://test.local/guest?token=" + token, body.get("url").asText());
-        mvc.perform(get("/api/guest/" + token)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.guest.number").value(21))
-                .andExpect(jsonPath("$.options[0].slots['10:30'].name").value("Lan"))
-                .andExpect(jsonPath("$.options[0].slots['10:50'].name").value(""));
+        String guestJson = mvc.perform(get("/api/guest/" + token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.studioName").value("Favori Flow Studio"))
+                .andExpect(jsonPath("$.booking.ticketNumber").value(1))
+                .andExpect(jsonPath("$.booking.guestName").value("Lan"))
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(guestJson.contains("Huy"));
         mvc.perform(json(post("/api/guest/" + token + "/rating"), "{\"rating\":\"happy\"}")).andExpect(status().isOk());
         mvc.perform(json(post("/api/guest/" + token + "/rating"), "{\"rating\":\"bogus\"}")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/guest/nope")).andExpect(status().isNotFound());
@@ -222,6 +240,7 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.paths['/api/state']").exists())
                 .andExpect(jsonPath("$.paths['/api/board']").exists())
                 .andExpect(jsonPath("$.paths['/api/board/bookings']").exists())
+                .andExpect(jsonPath("$.paths['/api/board/bookings/{bookingId}/qr']").exists())
                 .andExpect(jsonPath("$.paths['/api/guest/{token}']").exists())
                 .andExpect(jsonPath("$.paths['/health']").exists())
                 .andExpect(jsonPath("$.paths['/guest']").doesNotExist())

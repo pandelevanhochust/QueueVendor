@@ -2,6 +2,7 @@ package com.favorifoto.queue.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.favorifoto.queue.service.GuestService;
+import com.favorifoto.queue.service.QrLinkService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,23 +25,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Tag(name = "Guest")
 public class GuestController {
-    private final GuestService guests;
+    private final GuestService legacyGuests;
+    private final QrLinkService qrLinks;
     private final Auth auth;
     private final String publicUrl;
 
-    public GuestController(GuestService guests, Auth auth, @Value("${app.public-url:}") String publicUrl) {
-        this.guests = guests;
+    public GuestController(
+            GuestService legacyGuests,
+            QrLinkService qrLinks,
+            Auth auth,
+            @Value("${app.public-url:}") String publicUrl) {
+        this.legacyGuests = legacyGuests;
+        this.qrLinks = qrLinks;
         this.auth = auth;
         this.publicUrl = publicUrl == null ? "" : publicUrl.trim();
     }
 
-    @Operation(summary = "Create the QR link token for a booked guest", security = @SecurityRequirement(name = "sessionCookie"))
+    @Operation(summary = "Create a legacy guest link token (superseded by POST /api/board/bookings/{bookingId}/qr)", security = @SecurityRequirement(name = "sessionCookie"))
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkRequest.class)))
     @ApiResponses({@ApiResponse(responseCode = "201", content = @Content(schema = @Schema(implementation = ApiModels.GuestLinkResponse.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
     @PostMapping("/api/guest-link")
     public ResponseEntity<Map<String, Object>> createLink(@RequestBody JsonNode body, HttpServletRequest req) {
         auth.requireAuthenticated(req);
-        String token = guests.createLink(body);
+        String token = legacyGuests.createLink(body);
         String base = publicUrl;
         if (base.isEmpty()) {
             String proto = req.getHeader("X-Forwarded-Proto");
@@ -55,20 +62,28 @@ public class GuestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(out);
     }
 
-    @Operation(summary = "The guest's own page data; other guests' names are blanked")
-    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.GuestView.class))), @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
+    @Operation(summary = "Public Guest live queue view resolved strictly from qr_link; anonymized and Studio-scoped; 410 Gone after 3-hour expiry")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.GuestQrLiveView.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "410", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
     @GetMapping("/api/guest/{token}")
     public Map<String, Object> view(@PathVariable String token) {
-        return guests.view(token);
+        return qrLinks.getGuestView(token);
     }
 
-    @Operation(summary = "Guest submits a rating, profile or feedback (action = rating | profile | feedback)")
+    @Operation(summary = "Guest submits waiting survey profile, rating, or clearable feedback (action = profile | rating | feedback); 410 Gone after expiry")
     @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.GuestActionRequest.class)))
-    @ApiResponses({@ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.Ok.class))), @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))), @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))})
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.Ok.class))),
+            @ApiResponse(responseCode = "400", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "410", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
     @PostMapping("/api/guest/{token}/{action}")
     public Map<String, Object> update(@PathVariable String token, @PathVariable String action,
                                       @RequestBody JsonNode body) {
-        guests.update(token, action, body);
-        return Map.of("ok", true);
+        return qrLinks.updateGuestSubmission(token, action, body);
     }
 }

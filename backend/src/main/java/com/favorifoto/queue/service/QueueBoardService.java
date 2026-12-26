@@ -8,6 +8,7 @@ import com.favorifoto.queue.entity.Session;
 import com.favorifoto.queue.entity.SessionStatus;
 import com.favorifoto.queue.repo.BookingRepository;
 import com.favorifoto.queue.repo.OperatingDayRepository;
+import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import java.time.Clock;
@@ -50,6 +51,7 @@ public class QueueBoardService {
     private final RoomRepository roomRepo;
     private final BookingRepository bookingRepo;
     private final SessionRepository sessionRepo;
+    private final QrLinkRepository qrLinkRepo;
     private final Clock clock;
 
     public record SegmentInput(Long roomId, String scheduledStart, Integer durationMinutes) {}
@@ -64,12 +66,14 @@ public class QueueBoardService {
             RoomRepository roomRepo,
             BookingRepository bookingRepo,
             SessionRepository sessionRepo,
+            QrLinkRepository qrLinkRepo,
             Clock clock) {
         this.operatingDays = operatingDays;
         this.operatingDayRepo = operatingDayRepo;
         this.roomRepo = roomRepo;
         this.bookingRepo = bookingRepo;
         this.sessionRepo = sessionRepo;
+        this.qrLinkRepo = qrLinkRepo;
         this.clock = clock;
     }
 
@@ -215,6 +219,7 @@ public class QueueBoardService {
         target.setStatus(SessionStatus.DONE);
         target.setFinishedAt(now);
         sessionRepo.saveAndFlush(target);
+        syncQrLinkExpiration(day, target.getBookingId(), now);
 
         day.bumpRevision();
         operatingDayRepo.saveAndFlush(day);
@@ -261,6 +266,7 @@ public class QueueBoardService {
         target.setStatus(terminalStatus);
         target.setFinishedAt(now);
         sessionRepo.saveAndFlush(target);
+        syncQrLinkExpiration(day, target.getBookingId(), now);
 
         day.bumpRevision();
         operatingDayRepo.saveAndFlush(day);
@@ -384,6 +390,7 @@ public class QueueBoardService {
             }
             sessionRepo.flush();
         }
+        syncQrLinkExpiration(day, target.getBookingId(), now);
 
         day.bumpRevision();
         operatingDayRepo.saveAndFlush(day);
@@ -448,6 +455,25 @@ public class QueueBoardService {
         out.put("revision", day.getRevision());
         out.put("serverNow", now.toString());
         return out;
+    }
+
+    /**
+     * Sweeps any ON_AIR Sessions whose server-timestamped duration has elapsed into REMIND for the given OperatingDay.
+     */
+    @Transactional
+    public OperatingDay sweepExpiredOnAirSessions(long studioId, OperatingDay day, Instant now) {
+        return sweepExpiredOnAirSessions(studioId, day, now, false);
+    }
+
+    private void syncQrLinkExpiration(OperatingDay day, long bookingId, Instant now) {
+        qrLinkRepo.findByBookingId(bookingId).ifPresent(qrLink -> {
+            List<Session> bookingSessions = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(bookingId);
+            Instant recalculated = QrLinkExpirationCalculator.computeExpiresAt(day, bookingSessions, now);
+            if (!recalculated.equals(qrLink.getExpiresAt())) {
+                qrLink.setExpiresAt(recalculated);
+                qrLinkRepo.saveAndFlush(qrLink);
+            }
+        });
     }
 
     private OperatingDay sweepExpiredOnAirSessions(long studioId, OperatingDay day, Instant now, boolean alreadyLocked) {
