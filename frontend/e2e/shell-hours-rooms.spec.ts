@@ -350,7 +350,7 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await page.getByRole('button', { name: /EN — English/ }).click();
 
     // Navigate to Studio Admin via the visible navigation (sidebar on desktop, bottom bar on mobile)
-    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Studio Admin' }).click();
     await expect(page.getByRole('heading', { name: 'Studio Admin' })).toBeVisible();
 
     // Add a second Room
@@ -518,17 +518,17 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await page.getByRole('button', { name: /EN — English/ }).click();
 
     const visibleNav = page.locator('nav:visible');
-    await expect(visibleNav.getByRole('button', { name: 'Queue Board' })).toBeVisible();
-    await expect(visibleNav.getByRole('button', { name: 'Shifts & Cleaning' })).toBeVisible();
-    await expect(visibleNav.getByRole('button', { name: 'Guests & Feedback' })).toBeVisible();
-    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toBeVisible();
+    await expect(visibleNav.getByRole('link', { name: 'Queue Board' })).toBeVisible();
+    await expect(visibleNav.getByRole('link', { name: 'Shifts & Cleaning' })).toBeVisible();
+    await expect(visibleNav.getByRole('link', { name: 'Guests & Feedback' })).toBeVisible();
+    await expect(visibleNav.getByRole('link', { name: 'Studio Admin' })).toBeVisible();
 
-    // Check touch targets on visible navigation buttons (>= 44px height & width)
-    const navButtons = visibleNav.getByRole('button');
-    const count = await navButtons.count();
+    // Check touch targets on visible navigation links (>= 44px height & width)
+    const navLinks = visibleNav.getByRole('link');
+    const count = await navLinks.count();
     expect(count).toBe(4);
     for (let i = 0; i < count; i++) {
-      const box = await navButtons.nth(i).boundingBox();
+      const box = await navLinks.nth(i).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     }
@@ -542,21 +542,32 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
       await expect(page.locator('.mobile-bottom-nav')).toBeHidden();
     }
 
-    // Role-gated: Staff opening Studio Admin sees ONLY Guest Screen Preview tab (admin tabs hidden)
-    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    // Role-gated: Staff opening Studio Admin routes to /admin/guest-preview and sees ONLY Guest Screen Preview tab
+    await visibleNav.getByRole('link', { name: 'Studio Admin' }).click();
+    await expect(page).toHaveURL(/\/admin\/guest-preview$/);
     await expect(page.getByRole('tab', { name: 'Guest Screen Preview' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Rooms & Hours' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Team' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Daily Reports' })).toHaveCount(0);
     await expect(page.getByTestId('studio-danger-zone')).toHaveCount(0);
 
-    // Navigate through Shifts & Cleaning and Guests & Feedback cleanly
-    await visibleNav.getByRole('button', { name: 'Shifts & Cleaning' }).click();
+    // Navigate through Shifts & Cleaning and Guests & Feedback via real Next.js App Router URLs
+    await visibleNav.getByRole('link', { name: 'Shifts & Cleaning' }).click();
+    await expect(page).toHaveURL(/\/shifts$/);
     await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
     await expect(page.getByText('08:30 SA')).toHaveCount(0);
 
-    await visibleNav.getByRole('button', { name: 'Guests & Feedback' }).click();
+    await visibleNav.getByRole('link', { name: 'Guests & Feedback' }).click();
+    await expect(page).toHaveURL(/\/guests$/);
     await expect(page.getByRole('heading', { name: 'Guests & Feedback' })).toBeVisible();
+
+    // Refresh preserves current route (/guests) and browser Back returns to /shifts
+    await page.reload();
+    await expect(page).toHaveURL(/\/guests$/);
+    await expect(page.getByRole('heading', { name: 'Guests & Feedback' })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/shifts$/);
+    await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
 
     const navAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

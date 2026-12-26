@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname, useRouter } from 'next/navigation';
 import {
   createContext,
   useCallback,
@@ -78,8 +79,36 @@ const Ctx = createContext<StudioValue | null>(null);
 const skipKeyFor = (studioId: number | undefined): string =>
   `favori_quick_setup_skipped_${studioId ?? 'default'}`;
 
+const SECTION_PATH: Record<NavSection, string> = {
+  queue: '/queue',
+  shifts: '/shifts',
+  guests: '/guests',
+  admin: '/admin',
+};
+
+function sectionFromPathname(pathname: string | null): NavSection {
+  if (!pathname) return 'queue';
+  if (pathname === '/shifts' || pathname.startsWith('/shifts/')) return 'shifts';
+  if (pathname === '/guests' || pathname.startsWith('/guests/')) return 'guests';
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return 'admin';
+  return 'queue';
+}
+
+function adminTabFromPathname(pathname: string | null, isAdmin: boolean): AdminTab {
+  if (!isAdmin) return 'guest-preview';
+  if (!pathname) return 'rooms-hours';
+  if (pathname === '/admin/team' || pathname.startsWith('/admin/team/')) return 'team';
+  if (pathname === '/admin/reports' || pathname.startsWith('/admin/reports/')) return 'reports';
+  if (pathname === '/admin/guest-preview' || pathname.startsWith('/admin/guest-preview/')) {
+    return 'guest-preview';
+  }
+  return 'rooms-hours';
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
   const authRef = useRef(auth);
   authRef.current = auth;
 
@@ -90,33 +119,34 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [cleaningStatus, setCleaningStatus] = useState<CleaningStatus | null>(null);
   const [cleaningBusy, setCleaningBusy] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
-  const [activeSection, setActiveSectionState] = useState<NavSection>('queue');
-  const [adminTab, setAdminTabState] = useState<AdminTab>('rooms-hours');
   const [quickSetupSkipped, setQuickSetupSkipped] = useState(false);
 
   const studioId = auth.studio?.id;
+  const activeSection = useMemo(() => sectionFromPathname(pathname), [pathname]);
+  const adminTab = useMemo(
+    () => adminTabFromPathname(pathname, auth.isAdmin),
+    [pathname, auth.isAdmin],
+  );
 
   // Enforce role gating: STAFF may open Studio Admin strictly to view Guest Screen Preview
-  const setActiveSection = useCallback((section: NavSection) => {
-    if (section === 'admin' && !authRef.current.isAdmin) {
-      setAdminTabState('guest-preview');
-    }
-    setActiveSectionState(section);
-  }, []);
+  const setActiveSection = useCallback(
+    (section: NavSection) => {
+      if (section === 'admin' && !authRef.current.isAdmin) {
+        router.push('/admin/guest-preview');
+        return;
+      }
+      router.push(SECTION_PATH[section]);
+    },
+    [router],
+  );
 
-  const setAdminTab = useCallback((tab: AdminTab) => {
-    if (!authRef.current.isAdmin) {
-      setAdminTabState('guest-preview');
-      return;
-    }
-    setAdminTabState(tab);
-  }, []);
-
-  useEffect(() => {
-    if (!auth.isAdmin && adminTab !== 'guest-preview') {
-      setAdminTabState('guest-preview');
-    }
-  }, [auth.isAdmin, adminTab]);
+  const setAdminTab = useCallback(
+    (tab: AdminTab) => {
+      const targetTab: AdminTab = authRef.current.isAdmin ? tab : 'guest-preview';
+      router.push(`/admin/${targetTab}`);
+    },
+    [router],
+  );
 
   useEffect(() => {
     if (!auth.isAuthed) {
@@ -126,19 +156,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setSettings(null);
       setCleaningStatus(null);
       setCleaningBusy(false);
-      setActiveSectionState('queue');
-      setAdminTabState('rooms-hours');
       setConnectionStatus('online');
       return;
     }
-    setAdminTabState(auth.isAdmin ? 'rooms-hours' : 'guest-preview');
     try {
       const skipped = window.localStorage.getItem(skipKeyFor(studioId)) === '1';
       setQuickSetupSkipped(skipped);
     } catch {
       setQuickSetupSkipped(false);
     }
-  }, [auth.isAuthed, auth.isAdmin, studioId]);
+  }, [auth.isAuthed, studioId]);
 
   const refreshCleaning = useCallback(async () => {
     if (!authRef.current.isAuthed) return;

@@ -1,7 +1,8 @@
 'use client';
 
 import { Button } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useBoard } from '@/context/BoardContext';
@@ -11,18 +12,15 @@ import type { NavSection } from '@/lib/types';
 import { InlineAlert } from './InlineAlert';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
-import { GuestsFeedbackSection } from './sections/GuestsFeedbackSection';
-import { QueueBoardSection } from './sections/QueueBoardSection';
-import { ShiftsCleaningSection } from './sections/ShiftsCleaningSection';
-import { StudioAdminSection } from './sections/StudioAdminSection';
 
 interface NavItem {
   id: NavSection;
+  href: string;
   icon: string;
   label: string;
 }
 
-export function AppShell() {
+export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation(['common', 'admin', 'auth', 'shifts']);
   const auth = useAuth();
   const board = useBoard();
@@ -66,10 +64,15 @@ export function AppShell() {
     .toUpperCase();
 
   const navItems: NavItem[] = [
-    { id: 'queue', icon: '▦', label: t('common:nav.queueBoard') },
-    { id: 'shifts', icon: '◷', label: t('common:nav.shiftsCleaning') },
-    { id: 'guests', icon: '♧', label: t('common:nav.guestsFeedback') },
-    { id: 'admin', icon: '▤', label: t('common:nav.studioAdmin') },
+    { id: 'queue', href: '/queue', icon: '▦', label: t('common:nav.queueBoard') },
+    { id: 'shifts', href: '/shifts', icon: '◷', label: t('common:nav.shiftsCleaning') },
+    { id: 'guests', href: '/guests', icon: '♧', label: t('common:nav.guestsFeedback') },
+    {
+      id: 'admin',
+      href: auth.isAdmin ? '/admin/rooms-hours' : '/admin/guest-preview',
+      icon: '▤',
+      label: t('common:nav.studioAdmin'),
+    },
   ];
 
   const handleSignOut = async () => {
@@ -142,20 +145,19 @@ export function AppShell() {
           {navItems.map((item) => {
             const active = studio.activeSection === item.id;
             return (
-              <button
+              <Link
                 key={item.id}
-                type="button"
+                href={item.href}
                 className={`shell-nav-btn ${active ? 'is-active' : ''}`}
                 aria-current={active ? 'page' : undefined}
                 aria-label={collapsed ? item.label : undefined}
                 title={collapsed ? item.label : undefined}
-                onClick={() => studio.setActiveSection(item.id)}
               >
                 <span className="nav-ico" aria-hidden="true">
                   {item.icon}
                 </span>
                 {!collapsed ? <span>{item.label}</span> : null}
-              </button>
+              </Link>
             );
           })}
         </nav>
@@ -335,10 +337,7 @@ export function AppShell() {
             </section>
           ) : null}
 
-          {studio.activeSection === 'queue' && <QueueBoardSection />}
-          {studio.activeSection === 'shifts' && <ShiftsCleaningSection />}
-          {studio.activeSection === 'guests' && <GuestsFeedbackSection />}
-          {studio.activeSection === 'admin' && <StudioAdminSection />}
+          {children}
         </main>
       </div>
 
@@ -351,18 +350,17 @@ export function AppShell() {
         {navItems.map((item) => {
           const active = studio.activeSection === item.id;
           return (
-            <button
+            <Link
               key={item.id}
-              type="button"
+              href={item.href}
               className={`mobile-tab-btn ${active ? 'is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
-              onClick={() => studio.setActiveSection(item.id)}
             >
               <span className="mobile-tab-ico" aria-hidden="true">
                 {item.icon}
               </span>
               <span className="mobile-tab-label">{item.label}</span>
-            </button>
+            </Link>
           );
         })}
       </nav>

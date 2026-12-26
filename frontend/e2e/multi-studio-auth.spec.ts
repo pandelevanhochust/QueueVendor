@@ -277,7 +277,7 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
     // Switch to English so assertions are readable and also test bilingual Team UI
     await page.getByRole('button', { name: /EN — English/ }).click();
 
-    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Studio Admin' }).click();
     await page.getByRole('tab', { name: 'Team' }).click();
     await expect(page.getByRole('heading', { name: 'Studio Team' })).toBeVisible();
 
@@ -440,7 +440,7 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
-    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Studio Admin' }).click();
     await page.getByRole('tab', { name: 'Team' }).click();
     await expect(page.getByText('Mia Staff', { exact: true })).toBeVisible();
 

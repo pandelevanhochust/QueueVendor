@@ -102,14 +102,14 @@ test.describe('Live-Stack E2E Smoke (Real Spring Boot + Next.js, ZERO API mocks)
 
     // 7. Verify rating & feedback appear in Guests & Feedback directory
     const visibleNav = page.locator('nav:visible');
-    await visibleNav.getByRole('button', { name: 'Guests & Feedback' }).click();
+    await visibleNav.getByRole('link', { name: 'Guests & Feedback' }).click();
     await expect(page.getByTestId('guests-directory-table')).toContainText('Lan Live');
     await expect(page.getByTestId('guests-directory-table')).toContainText(
       'Wonderful live studio experience!',
     );
 
     // 8. Verify Daily Reports reflect 1 Booking, 1/1 Done Session, and 1 Happy rating
-    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    await visibleNav.getByRole('link', { name: 'Studio Admin' }).click();
     await page.getByRole('tab', { name: 'Daily Reports' }).click();
     await expect(page.getByTestId('kpi-bookings-total')).toHaveText('1', { timeout: 10_000 });
     await expect(page.getByTestId('kpi-sessions-done')).toHaveText('1 / 1');

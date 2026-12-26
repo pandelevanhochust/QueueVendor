@@ -21,7 +21,7 @@ import type { BoardSession, SessionStatus, StudioRoom } from '@/lib/types';
 import { SESSION_STATUS_META } from './SessionDetailModal';
 
 const STICKY_COL_PX = 168;
-const SLOT_WIDTH_PX = 52;
+const SLOT_WIDTH_PX = 96;
 
 const TIMELINE_STATUS_META: Record<SessionStatus, { key: string; icon: string; cls: string }> = {
   WAITING: { key: 'waiting', icon: '◷', cls: 'timeline-session--waiting' },
@@ -332,13 +332,13 @@ export function QueueTimeline({
             </div>
             {slots.map((slot) => {
               const mins = timeMinutes(slot);
-              const isMajor = mins % 15 === 0;
+              const isMajor = mins % 30 === 0;
               return (
                 <div
                   key={slot}
                   className={`timeline-time-cell ${isMajor ? 'is-major' : ''}`}
                 >
-                  {isMajor ? slot : `:${slot.slice(3)}`}
+                  {slot}
                 </div>
               );
             })}
@@ -365,11 +365,12 @@ export function QueueTimeline({
 
               {cells.map((cell) => {
                 if (cell.kind === 'free') {
+                  const isPast = nowInRange && timeMinutes(cell.time) + 5 <= nowMinutes;
                   return (
                     <button
                       key={`${room.id}-${cell.time}`}
                       type="button"
-                      className="timeline-slot-btn timeline-slot--free"
+                      className={`timeline-slot-btn timeline-slot--free ${isPast ? 'is-past' : ''}`}
                       style={{ gridColumn: `${cell.colIndex + 2}` }}
                       data-row-idx={rowIdx}
                       data-col-idx={cell.colIndex}
@@ -379,7 +380,7 @@ export function QueueTimeline({
                       })}
                       onClick={() => onSelectFreeSlot(room.id, cell.time)}
                     >
-                      <span aria-hidden="true">+</span>
+                      <span className="timeline-free-plus" aria-hidden="true">+</span>
                     </button>
                   );
                 }
@@ -409,9 +410,10 @@ export function QueueTimeline({
                       <span className="timeline-session-icon" aria-hidden="true">
                         {meta.icon}
                       </span>
-                      <span className="timeline-session-title">
-                        #{s.ticketNumber} {s.guestName}
-                      </span>
+                      <span className="timeline-session-ticket">#{s.ticketNumber}</span>
+                      {s.guestName ? (
+                        <span className="timeline-session-guest">{s.guestName}</span>
+                      ) : null}
                       {s.overrunWarning ? (
                         <span className="timeline-overrun-chip">
                           ⚠ {t('queue:timers.overrunBadge')}
@@ -427,14 +429,14 @@ export function QueueTimeline({
                       ) : null}
                     </span>
                     <span className="timeline-session-sub">
-                      {s.scheduledStart}–{s.scheduledEnd} · {statusText}
+                      {s.scheduledStart}–{s.scheduledEnd}
                       {liveCountdown
                         ? ` · ${
                             liveCountdown.isOverdue || s.status === 'REMIND'
                               ? t('queue:timers.overdueShort', { time: liveCountdown.formatted })
                               : t('queue:timers.remainingShort', { time: liveCountdown.formatted })
                           }`
-                        : ''}
+                        : ` · ${statusText}`}
                     </span>
                     <span className="sr-only">, {room.name}</span>
                   </button>

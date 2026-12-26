@@ -2,7 +2,8 @@
 
 import { Button, Input } from 'antd';
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useNotify } from '@/lib/notify';
@@ -14,10 +15,18 @@ export function LoginScreen() {
   const { t } = useTranslation(['auth', 'common']);
   const auth = useAuth();
   const notify = useNotify();
+  const pathname = usePathname();
+  const router = useRouter();
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pathname === '/login' && auth.ready && auth.isAuthed) {
+      router.replace('/queue');
+    }
+  }, [pathname, auth.ready, auth.isAuthed, router]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

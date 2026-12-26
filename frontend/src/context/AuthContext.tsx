@@ -43,7 +43,7 @@ const Ctx = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isGuestRoute = pathname?.startsWith('/guest') ?? false;
+  const isGuestRoute = pathname === '/guest' || (pathname?.startsWith('/guest/') ?? false);
 
   const [ready, setReady] = useState(isGuestRoute);
   const [account, setAccount] = useState<AuthAccount | null>(null);

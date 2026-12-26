@@ -516,7 +516,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     const visibleNav = page.locator('nav:visible');
 
     // 1. Navigate to Guests & Feedback
-    await visibleNav.getByRole('button', { name: 'Guests & Feedback' }).click();
+    await visibleNav.getByRole('link', { name: 'Guests & Feedback' }).click();
     await expect(page.getByRole('heading', { name: 'Guests & Feedback' })).toBeVisible();
 
     // Default today shows Huy Trần (#2)
@@ -551,7 +551,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await assertNoSeriousAxeViolations(page, 'Admin Guests & Feedback (EN)');
 
     // 2. Navigate to Studio Admin -> Daily Reports
-    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    await visibleNav.getByRole('link', { name: 'Studio Admin' }).click();
     // Owner Admin sees Danger Zone on default Rooms & Hours tab
     await expect(page.getByTestId('studio-danger-zone')).toBeVisible();
 
@@ -604,10 +604,10 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await page.getByRole('button', { name: /EN — English/ }).click();
 
     const visibleNav = page.locator('nav:visible');
-    await expect(visibleNav.getByRole('button')).toHaveCount(4);
-    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toBeVisible();
+    await expect(visibleNav.getByRole('link')).toHaveCount(4);
+    await expect(visibleNav.getByRole('link', { name: 'Studio Admin' })).toBeVisible();
 
-    await visibleNav.getByRole('button', { name: 'Guests & Feedback' }).click();
+    await visibleNav.getByRole('link', { name: 'Guests & Feedback' }).click();
     await expect(page.getByTestId('guests-today-lock-badge')).toContainText('2026-12-26');
     await expect(page.getByTestId('guests-from-date')).toHaveCount(0);
     await expect(page.getByTestId('guest-row-502')).toBeVisible();
@@ -616,7 +616,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await assertNoSeriousAxeViolations(page, 'Staff Guests & Feedback (EN)');
 
     // Staff opens Guest Screen Preview inside Studio Admin (only Guest Screen Preview tab is visible)
-    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    await visibleNav.getByRole('link', { name: 'Studio Admin' }).click();
     await expect(page.getByRole('tab', { name: 'Guest Screen Preview' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Rooms & Hours' })).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Team' })).toHaveCount(0);
@@ -649,7 +649,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
 
-    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Studio Admin' }).click();
     await expect(page.getByTestId('studio-danger-zone')).toBeVisible();
     await page.getByTestId('delete-studio-open-btn').click();
     await expect(page.getByTestId('delete-studio-confirm-input')).toBeVisible();
@@ -672,15 +672,15 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Queue Board (VI)');
 
-    await visibleNav.getByRole('button', { name: 'Ca làm & Dọn dẹp' }).click();
+    await visibleNav.getByRole('link', { name: 'Ca làm & Dọn dẹp' }).click();
     await expect(page.getByRole('heading', { name: 'Ca làm & Dọn dẹp' })).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Shifts & Cleaning (VI)');
 
-    await visibleNav.getByRole('button', { name: 'Khách & Phản hồi' }).click();
+    await visibleNav.getByRole('link', { name: 'Khách & Phản hồi' }).click();
     await expect(page.getByTestId('guest-row-502')).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Guests & Feedback (VI)');
 
-    await visibleNav.getByRole('button', { name: 'Quản trị Studio' }).click();
+    await visibleNav.getByRole('link', { name: 'Quản trị Studio' }).click();
     await expect(page.getByRole('heading', { name: 'Quản trị Studio' })).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Studio Admin Rooms & Hours (VI)');
 
@@ -701,10 +701,10 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await expect(page.getByRole('heading', { name: 'Studio Admin' })).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Studio Admin Guest Screen Preview (EN)');
 
-    await visibleNav.getByRole('button', { name: 'Queue Board' }).click();
+    await visibleNav.getByRole('link', { name: 'Queue Board' }).click();
     await assertNoSeriousAxeViolations(page, 'Queue Board (EN)');
 
-    await visibleNav.getByRole('button', { name: 'Shifts & Cleaning' }).click();
+    await visibleNav.getByRole('link', { name: 'Shifts & Cleaning' }).click();
     await assertNoSeriousAxeViolations(page, 'Shifts & Cleaning (EN)');
   });
 });

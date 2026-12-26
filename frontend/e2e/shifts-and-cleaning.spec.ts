@@ -336,7 +336,7 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
     await expect(page.getByTestId('cleaning-header-badge')).toHaveCount(0);
 
     // Navigate to Shifts & Cleaning
-    await page.locator('nav:visible').getByRole('button', { name: 'Shifts & Cleaning' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Shifts & Cleaning' }).click();
     await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
 
     // Honest 0-staff state (never fabricated 08:30 / 10:10 times)
@@ -668,7 +668,7 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
     await expect(page.getByTestId('cleaning-due-banner')).toHaveCount(0);
 
     // Go to Shifts & Cleaning
-    await page.locator('nav:visible').getByRole('button', { name: 'Shifts & Cleaning' }).click();
+    await page.locator('nav:visible').getByRole('link', { name: 'Shifts & Cleaning' }).click();
     await expect(page.getByTestId('cleaning-history-list')).toContainText('Completed by Minh Anh at 11:02 GMT+7');
 
     // Admin clocks in Staff member (Nam Staff) on their behalf
