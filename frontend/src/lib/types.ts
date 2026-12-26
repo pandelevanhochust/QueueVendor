@@ -331,3 +331,123 @@ export interface QueueState {
   checkedIn: string[];
   activeGuest: ActiveGuest;
 }
+
+export interface GuestDirectoryRoomVisit {
+  roomId: number;
+  name: string;
+  archived: boolean;
+}
+
+export interface GuestDirectoryRecord {
+  bookingId: number;
+  dayDate: string;
+  isToday: boolean;
+  ticketNumber: number;
+  guestName: string;
+  profileName: string | null;
+  staffNote: string;
+  roomsVisited: GuestDirectoryRoomVisit[];
+  sessionStatuses: SessionStatus[];
+  sessionCount: number;
+  hasQrLink: boolean;
+  firstVisit: boolean | null;
+  source: string | null;
+  social: string | null;
+  rating: Rating | null;
+  feedback: string;
+  createdAt: string;
+}
+
+export interface GuestsDirectoryResponse {
+  from: string;
+  to: string;
+  today: string;
+  timezone: string;
+  serverNow: string;
+  totalCount: number;
+  guests: GuestDirectoryRecord[];
+}
+
+export interface ReportRoomUtilization {
+  roomId: number;
+  name: string;
+  archived: boolean;
+  backdropTheme: string;
+  totalSessions: number;
+  done: number;
+  canceled: number;
+  noShow: number;
+  waiting: number;
+  onAir: number;
+  remind: number;
+  completedMinutes: number;
+  scheduledMinutes: number;
+}
+
+export interface ReportCountEntry {
+  key: string;
+  count: number;
+}
+
+export interface ReportStaffShiftSummary {
+  accountId: number;
+  displayName: string;
+  role: AccountRole;
+  active: boolean;
+  daysWorked: number;
+  shiftEventsCount: number;
+  workedMinutes: number;
+  workedHours: number;
+  currentlyOnDuty: boolean;
+}
+
+export interface ReportDailyBreakdown {
+  dayDate: string;
+  bookings: number;
+  sessionsTotal: number;
+  done: number;
+  canceled: number;
+  noShow: number;
+  workedMinutes: number;
+}
+
+export interface AdminReportResponse {
+  from: string;
+  to: string;
+  today: string;
+  timezone: string;
+  serverNow: string;
+  studioName: string;
+  bookings: {
+    total: number;
+    withQrLink: number;
+    multiSession: number;
+  };
+  sessions: {
+    total: number;
+    done: number;
+    canceled: number;
+    noShow: number;
+    waiting: number;
+    onAir: number;
+    remind: number;
+    completionRate: number;
+  };
+  rooms: ReportRoomUtilization[];
+  ratings: {
+    happy: number;
+    neutral: number;
+    sad: number;
+    unrated: number;
+    ratedTotal: number;
+  };
+  sources: ReportCountEntry[];
+  socials: ReportCountEntry[];
+  firstVisit: {
+    yes: number;
+    no: number;
+    unknown: number;
+  };
+  staffShifts: ReportStaffShiftSummary[];
+  dailyBreakdown: ReportDailyBreakdown[];
+}

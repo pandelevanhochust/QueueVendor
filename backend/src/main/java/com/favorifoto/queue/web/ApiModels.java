@@ -487,4 +487,109 @@ final class ApiModels {
             @Schema(description = "action=rating", allowableValues = {"sad", "neutral", "happy"}) String rating,
             @Schema(description = "action=profile") GuestProfile profile,
             @Schema(description = "action=feedback, max 1000 characters", example = "Phòng hơi nóng") String feedback) {}
+
+    // ---- guests directory & admin daily reports --------------------------------------------------------
+
+    record RoomVisitSummary(
+            long roomId,
+            String name,
+            boolean archived) {}
+
+    record GuestDirectoryRecord(
+            long bookingId,
+            String dayDate,
+            boolean isToday,
+            int ticketNumber,
+            String guestName,
+            @Schema(nullable = true) String profileName,
+            String staffNote,
+            List<RoomVisitSummary> roomsVisited,
+            List<String> sessionStatuses,
+            int sessionCount,
+            boolean hasQrLink,
+            @Schema(nullable = true) Boolean firstVisit,
+            @Schema(nullable = true) String source,
+            @Schema(nullable = true) String social,
+            @Schema(allowableValues = {"sad", "neutral", "happy"}, nullable = true) String rating,
+            String feedback,
+            String createdAt) {}
+
+    record GuestsDirectoryResponse(
+            String from,
+            String to,
+            String today,
+            String timezone,
+            String serverNow,
+            int totalCount,
+            List<GuestDirectoryRecord> guests) {}
+
+    record ReportBookingsSummary(int total, int withQrLink, int multiSession) {}
+
+    record ReportSessionsSummary(
+            int total,
+            int done,
+            int canceled,
+            int noShow,
+            int waiting,
+            int onAir,
+            int remind,
+            long completionRate) {}
+
+    record ReportRoomUtilization(
+            long roomId,
+            String name,
+            boolean archived,
+            String backdropTheme,
+            int totalSessions,
+            int done,
+            int canceled,
+            int noShow,
+            int waiting,
+            int onAir,
+            int remind,
+            int completedMinutes,
+            int scheduledMinutes) {}
+
+    record ReportRatingsSummary(int happy, int neutral, int sad, int unrated, int ratedTotal) {}
+
+    record ReportCountEntry(String key, int count) {}
+
+    record ReportFirstVisitSummary(int yes, int no, int unknown) {}
+
+    record ReportStaffShiftSummary(
+            long accountId,
+            String displayName,
+            String role,
+            boolean active,
+            int daysWorked,
+            int shiftEventsCount,
+            long workedMinutes,
+            double workedHours,
+            boolean currentlyOnDuty) {}
+
+    record ReportDailyBreakdown(
+            String dayDate,
+            int bookings,
+            int sessionsTotal,
+            int done,
+            int canceled,
+            int noShow,
+            long workedMinutes) {}
+
+    record AdminReportResponse(
+            String from,
+            String to,
+            String today,
+            String timezone,
+            String serverNow,
+            String studioName,
+            ReportBookingsSummary bookings,
+            ReportSessionsSummary sessions,
+            List<ReportRoomUtilization> rooms,
+            ReportRatingsSummary ratings,
+            List<ReportCountEntry> sources,
+            List<ReportCountEntry> socials,
+            ReportFirstVisitSummary firstVisit,
+            List<ReportStaffShiftSummary> staffShifts,
+            List<ReportDailyBreakdown> dailyBreakdown) {}
 }

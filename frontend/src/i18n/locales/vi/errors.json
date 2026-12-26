@@ -51,6 +51,7 @@
   "INVALID_CLEANING_INTERVAL": "Chu kỳ dọn dẹp cần nằm trong khoảng {{min}} đến {{max}} phút.",
   "CLEANING_CHECKLIST_REQUIRED": "Vui lòng giữ ít nhất 1 mục trong danh sách dọn dẹp.",
   "CLEANING_NOT_DUE": "Hiện chưa có nhiệm vụ dọn dẹp nào đến hạn để hoãn.",
+  "INVALID_DATE_RANGE": "Ngày bắt đầu không thể lớn hơn ngày kết thúc (định dạng YYYY-MM-DD).",
   "NETWORK_ERROR": "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.",
   "INTERNAL_ERROR": "Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau.",
   "UNKNOWN_ERROR": "Đã xảy ra lỗi. Vui lòng thử lại."

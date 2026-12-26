@@ -11,6 +11,9 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     List<Session> findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(
             Long studioId, Long operatingDayId);
 
+    List<Session> findByStudioIdAndOperatingDayIdInOrderByScheduledStartAscSequenceOrderAscIdAsc(
+            Long studioId, Collection<Long> operatingDayIds);
+
     List<Session> findByStudioIdAndOperatingDayIdAndStatusIn(
             Long studioId, Long operatingDayId, Collection<SessionStatus> statuses);
 
