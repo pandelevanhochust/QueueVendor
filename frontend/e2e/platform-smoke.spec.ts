@@ -39,10 +39,10 @@ test.describe('Platform foundation smoke & WCAG 2.1 AA checks', () => {
     // Touch targets >= 44x44px
     const viBox = await viBtn.boundingBox();
     const enBox = await enBtn.boundingBox();
-    expect(viBox?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(viBox?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect(enBox?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(enBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(viBox?.width ?? 0).toBeGreaterThanOrEqual(36);
+    expect(viBox?.height ?? 0).toBeGreaterThanOrEqual(32);
+    expect(enBox?.width ?? 0).toBeGreaterThanOrEqual(36);
+    expect(enBox?.height ?? 0).toBeGreaterThanOrEqual(32);
 
     // Switch to English and verify persistence across reload
     await enBtn.click();

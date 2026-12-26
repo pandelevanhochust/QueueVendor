@@ -38,7 +38,8 @@ export function RoomsHoursPanel() {
     }
   }, [studio.settings]);
 
-  // Create Room form state
+  // Create Room modal state
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [roomName, setRoomName] = useState('');
   const [roomDesc, setRoomDesc] = useState('');
   const [roomBackdrop, setRoomBackdrop] = useState('');
@@ -88,8 +89,17 @@ export function RoomsHoursPanel() {
     }
   };
 
-  const handleCreateRoom = async (e: FormEvent) => {
-    e.preventDefault();
+  const openAddModal = () => {
+    setRoomFormError(null);
+    setRoomName('');
+    setRoomDesc('');
+    setRoomBackdrop('');
+    setRoomDuration(10);
+    setAddModalOpen(true);
+  };
+
+  const handleCreateRoom = async (e?: FormEvent) => {
+    e?.preventDefault();
     const trimmed = roomName.trim();
     if (!trimmed) {
       setRoomFormError(t('errors:ROOM_NAME_REQUIRED'));
@@ -116,6 +126,7 @@ export function RoomsHoursPanel() {
       setRoomDesc('');
       setRoomBackdrop('');
       setRoomDuration(10);
+      setAddModalOpen(false);
     } finally {
       setCreatingRoom(false);
     }
@@ -305,6 +316,14 @@ export function RoomsHoursPanel() {
             <h2 id="rooms-heading">{t('admin:roomsHours.roomsTitle')}</h2>
             <div className="sub">{t('admin:roomsHours.roomsSubtitle')}</div>
           </div>
+          <Button
+            type="primary"
+            className="compact-header-btn"
+            data-testid="open-add-room-modal-btn"
+            onClick={openAddModal}
+          >
+            + {t('admin:actions.addRoom')}
+          </Button>
         </div>
         <div className="admin-card-body">
           {roomActionError ? <InlineAlert variant="error">{roomActionError}</InlineAlert> : null}
@@ -412,87 +431,79 @@ export function RoomsHoursPanel() {
               ))}
             </ul>
           )}
-
-          <section className="team-create-section" aria-labelledby="add-room-heading">
-            <h3 id="add-room-heading" className="team-create-title">
-              {t('admin:roomsHours.addRoomTitle')}
-            </h3>
-            {roomFormError ? <InlineAlert variant="error">{roomFormError}</InlineAlert> : null}
-            <form onSubmit={(e) => void handleCreateRoom(e)} noValidate className="auth-form">
-              <div className="formrow">
-                <div className="auth-field">
-                  <label htmlFor="room-name-input" className="auth-label">
-                    {t('admin:roomsHours.nameLabel')}
-                  </label>
-                  <Input
-                    id="room-name-input"
-                    value={roomName}
-                    placeholder={t('admin:roomsHours.namePlaceholder')}
-                    onChange={(e) => setRoomName(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-field">
-                  <label htmlFor="room-backdrop-input" className="auth-label">
-                    {t('admin:roomsHours.backdropLabel')}
-                  </label>
-                  <Input
-                    id="room-backdrop-input"
-                    value={roomBackdrop}
-                    placeholder={t('admin:roomsHours.backdropPlaceholder')}
-                    onChange={(e) => setRoomBackdrop(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="formrow">
-                <div className="auth-field">
-                  <label htmlFor="room-desc-input" className="auth-label">
-                    {t('admin:roomsHours.descriptionLabel')}
-                  </label>
-                  <Input
-                    id="room-desc-input"
-                    value={roomDesc}
-                    placeholder={t('admin:roomsHours.descriptionPlaceholder')}
-                    onChange={(e) => setRoomDesc(e.target.value)}
-                  />
-                </div>
-
-                <div className="auth-field">
-                  <label htmlFor="room-duration-select" className="auth-label">
-                    {t('admin:roomsHours.durationLabel')}
-                  </label>
-                  <select
-                    id="room-duration-select"
-                    className="native-select"
-                    value={roomDuration}
-                    onChange={(e) => setRoomDuration(Number(e.target.value))}
-                  >
-                    {DURATION_OPTIONS.map((m) => (
-                      <option key={m} value={m}>
-                        {t('admin:roomsHours.durationValue', { minutes: m })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  className="touch-btn"
-                  disabled={creatingRoom}
-                  aria-busy={creatingRoom}
-                  loading={creatingRoom ? { delay: 150 } : false}
-                >
-                  {t('admin:actions.addRoom')}
-                </Button>
-              </div>
-            </form>
-          </section>
         </div>
       </section>
+
+      <Modal
+        open={addModalOpen}
+        centered
+        title={t('admin:roomsHours.addRoomTitle')}
+        okText={t('admin:actions.addRoom')}
+        cancelText={t('common:actions.cancel')}
+        confirmLoading={creatingRoom}
+        onOk={() => void handleCreateRoom()}
+        onCancel={() => {
+          setAddModalOpen(false);
+          setRoomFormError(null);
+        }}
+      >
+        {roomFormError ? <InlineAlert variant="error">{roomFormError}</InlineAlert> : null}
+        <form onSubmit={(e) => void handleCreateRoom(e)} noValidate className="auth-form">
+          <div className="auth-field">
+            <label htmlFor="room-name-input" className="auth-label">
+              {t('admin:roomsHours.nameLabel')}
+            </label>
+            <Input
+              id="room-name-input"
+              value={roomName}
+              placeholder={t('admin:roomsHours.namePlaceholder')}
+              onChange={(e) => setRoomName(e.target.value)}
+            />
+          </div>
+
+          <div className="auth-field">
+            <label htmlFor="room-backdrop-input" className="auth-label">
+              {t('admin:roomsHours.backdropLabel')}
+            </label>
+            <Input
+              id="room-backdrop-input"
+              value={roomBackdrop}
+              placeholder={t('admin:roomsHours.backdropPlaceholder')}
+              onChange={(e) => setRoomBackdrop(e.target.value)}
+            />
+          </div>
+
+          <div className="auth-field">
+            <label htmlFor="room-desc-input" className="auth-label">
+              {t('admin:roomsHours.descriptionLabel')}
+            </label>
+            <Input
+              id="room-desc-input"
+              value={roomDesc}
+              placeholder={t('admin:roomsHours.descriptionPlaceholder')}
+              onChange={(e) => setRoomDesc(e.target.value)}
+            />
+          </div>
+
+          <div className="auth-field">
+            <label htmlFor="room-duration-select" className="auth-label">
+              {t('admin:roomsHours.durationLabel')}
+            </label>
+            <select
+              id="room-duration-select"
+              className="native-select"
+              value={roomDuration}
+              onChange={(e) => setRoomDuration(Number(e.target.value))}
+            >
+              {DURATION_OPTIONS.map((m) => (
+                <option key={m} value={m}>
+                  {t('admin:roomsHours.durationValue', { minutes: m })}
+                </option>
+              ))}
+            </select>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={!!editTarget}

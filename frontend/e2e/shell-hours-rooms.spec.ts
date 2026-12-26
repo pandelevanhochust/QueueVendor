@@ -148,6 +148,13 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         }),
       }),
     );
+    await page.route('**/api/cleaning/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+      }),
+    );
 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
@@ -345,6 +352,13 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
       }
       return route.continue();
     });
+    await page.route('**/api/cleaning/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+      }),
+    );
 
     await page.goto('/');
     await page.getByRole('button', { name: /EN — English/ }).click();
@@ -353,11 +367,15 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await page.locator('nav:visible').getByRole('link', { name: 'Studio Admin' }).click();
     await expect(page.getByRole('heading', { name: 'Studio Admin' })).toBeVisible();
 
-    // Add a second Room
-    await page.getByLabel('Room name').fill('Retro Room');
-    await page.getByLabel('Backdrop / theme').fill('Warm Beige');
-    await page.getByLabel('Default duration (minutes)').selectOption('20');
-    await page.getByRole('button', { name: 'Add Room', exact: true }).click();
+    // Add a second Room via top-right Add Room button -> Modal
+    await page.getByTestId('open-add-room-modal-btn').click();
+    const addDialog = page.getByRole('dialog');
+    await expect(addDialog).toBeVisible();
+    await addDialog.getByLabel('Room name').fill('Retro Room');
+    await addDialog.getByLabel('Backdrop / theme').fill('Warm Beige');
+    await addDialog.getByLabel('Default duration (minutes)').selectOption('20');
+    await addDialog.getByRole('button', { name: 'Add Room', exact: true }).click();
+    await expect(addDialog).toBeHidden();
     const retroRow = page.getByTestId('room-row-2');
     await expect(retroRow.getByText('Retro Room', { exact: true })).toBeVisible();
 
@@ -510,6 +528,47 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
           sessions: [],
           revision: 0,
           serverNow: '2026-12-25T03:00:00Z',
+        }),
+      }),
+    );
+    await page.route('**/api/cleaning/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          status: 'UPCOMING',
+          isDue: false,
+          intervalMinutes: 120,
+          checklist: [],
+          history: [],
+        }),
+      }),
+    );
+    await page.route('**/api/shifts/today', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          dayDate: '2026-12-25',
+          serverNow: '2026-12-25T03:00:00Z',
+          timezone: 'Asia/Ho_Chi_Minh',
+          onDutyCount: 0,
+          onDuty: [],
+          team: [],
+          events: [],
+        }),
+      }),
+    );
+    await page.route('**/api/guests**', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          from: '2026-12-25',
+          to: '2026-12-25',
+          today: '2026-12-25',
+          restrictedToToday: true,
+          guests: [],
         }),
       }),
     );

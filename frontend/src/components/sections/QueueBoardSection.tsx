@@ -21,6 +21,9 @@ import { QueueTimeline } from '../queue/QueueTimeline';
 import { SessionDetailModal } from '../queue/SessionDetailModal';
 import { StudioQuickSetup } from '../setup/StudioQuickSetup';
 
+const LAYOUT_STORAGE_KEY = 'favori_queue_board_layout';
+type BoardLayout = 'horizontal' | 'vertical';
+
 export function QueueBoardSection() {
   const { t } = useTranslation(['queue', 'admin', 'common']);
   const auth = useAuth();
@@ -29,6 +32,27 @@ export function QueueBoardSection() {
   const notify = useNotify();
   const [setupInProgress, setSetupInProgress] = useState(false);
   const [invitingSessionId, setInvitingSessionId] = useState<number | null>(null);
+  const [boardLayout, setBoardLayout] = useState<BoardLayout>('horizontal');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
+      if (saved === 'vertical' || saved === 'horizontal') {
+        setBoardLayout(saved);
+      }
+    } catch {
+      /* ignore storage access errors */
+    }
+  }, []);
+
+  const handleChangeLayout = (next: BoardLayout) => {
+    setBoardLayout(next);
+    try {
+      window.localStorage.setItem(LAYOUT_STORAGE_KEY, next);
+    } catch {
+      /* ignore storage access errors */
+    }
+  };
 
   const [bookingDraft, setBookingDraft] = useState<{
     roomId: number;
@@ -201,13 +225,50 @@ export function QueueBoardSection() {
             </span>
           </div>
           {!showQuickSetup && activeRooms.length > 0 ? (
-            <Button
-              type="primary"
-              className="touch-btn"
-              onClick={() => openBookingModal()}
-            >
-              + {t('queue:actions.newBooking')}
-            </Button>
+            <>
+              <div
+                className="layout-switcher"
+                role="group"
+                aria-label={t('queue:layout.groupAria')}
+                data-testid="board-layout-toggle"
+              >
+                <button
+                  type="button"
+                  className={`layout-switcher__btn ${boardLayout === 'horizontal' ? 'is-active' : ''}`}
+                  aria-pressed={boardLayout === 'horizontal'}
+                  aria-label={t('queue:layout.horizontal')}
+                  title={t('queue:layout.horizontal')}
+                  data-testid="board-layout-horizontal"
+                  onClick={() => handleChangeLayout('horizontal')}
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <rect x="2" y="2.5" width="14" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+                    <rect x="2" y="10.5" width="14" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className={`layout-switcher__btn ${boardLayout === 'vertical' ? 'is-active' : ''}`}
+                  aria-pressed={boardLayout === 'vertical'}
+                  aria-label={t('queue:layout.vertical')}
+                  title={t('queue:layout.vertical')}
+                  data-testid="board-layout-vertical"
+                  onClick={() => handleChangeLayout('vertical')}
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+                    <rect x="2" y="2.5" width="8.5" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+                    <rect x="12.5" y="2.5" width="3.5" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.6" />
+                  </svg>
+                </button>
+              </div>
+              <Button
+                type="primary"
+                className="touch-btn"
+                onClick={() => openBookingModal()}
+              >
+                + {t('queue:actions.newBooking')}
+              </Button>
+            </>
           ) : null}
         </div>
       </div>
@@ -301,8 +362,27 @@ export function QueueBoardSection() {
           ) : null}
         </section>
       ) : (
-        <>
-          <section className="card" aria-labelledby="active-rooms-heading">
+        <div
+          className={`queue-board-content queue-board-content--${boardLayout}`}
+          data-testid="queue-board-content"
+          data-layout={boardLayout}
+        >
+          <div className="queue-timeline-pane">
+            <QueueTimeline
+              rooms={activeRooms}
+              sessions={board.sessions}
+              bookingSessionCounts={bookingSessionCounts}
+              openTime={openTime}
+              closeTime={closeTime}
+              clockOffsetMs={board.clockOffsetMs}
+              onSelectFreeSlot={(roomId, scheduledStart) =>
+                openBookingModal(roomId, scheduledStart)
+              }
+              onSelectSession={(session) => setSelectedSessionId(session.id)}
+            />
+          </div>
+
+          <section className="card queue-rooms-pane" aria-labelledby="active-rooms-heading">
             <div className="cardhead">
               <div>
                 <h2 id="active-rooms-heading">
@@ -429,20 +509,7 @@ export function QueueBoardSection() {
               })}
             </div>
           </section>
-
-          <QueueTimeline
-            rooms={activeRooms}
-            sessions={board.sessions}
-            bookingSessionCounts={bookingSessionCounts}
-            openTime={openTime}
-            closeTime={closeTime}
-            clockOffsetMs={board.clockOffsetMs}
-            onSelectFreeSlot={(roomId, scheduledStart) =>
-              openBookingModal(roomId, scheduledStart)
-            }
-            onSelectSession={(session) => setSelectedSessionId(session.id)}
-          />
-        </>
+        </div>
       )}
 
       {bookingDraft ? (

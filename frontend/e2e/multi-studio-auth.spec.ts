@@ -123,6 +123,13 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
+    await page.route('**/api/cleaning/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+      }),
+    );
 
     await page.goto('/signup');
     await expect(page.getByRole('heading', { name: 'Tạo Studio mới' })).toBeVisible();
@@ -217,6 +224,13 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
+      }),
+    );
+    await page.route('**/api/cleaning/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
       }),
     );
     await page.route('**/api/team/accounts', async (route) => {
@@ -400,6 +414,20 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
+    await page.route('**/api/cleaning/status', (route) => {
+      if (!expireSession) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+        });
+      }
+      return route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'AUTH_REQUIRED', params: {}, message: 'Session expired' }),
+      });
+    });
     await page.route('**/api/state**', (route) => {
       if (!expireSession) {
         return route.fulfill({

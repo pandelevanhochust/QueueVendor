@@ -26,6 +26,11 @@
     "staff": "Staff view",
     "guestPreview": "Guest screen preview"
   },
+  "layout": {
+    "groupAria": "Queue Board layout",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical"
+  },
   "operatingDay": {
     "hoursLabel": "Operating Hours: {{open}}–{{close}} GMT+7",
     "nextTicket": "Next ticket #{{number}}",
@@ -45,7 +50,7 @@
     "sectionTitle": "Active Rooms ({{count}})",
     "available": "Available",
     "duration": "{{minutes}} min / Session",
-    "manageRooms": "Manage Rooms & Hours",
+    "manageRooms": "Manage",
     "counts": "{{active}} on air · {{waiting}} waiting",
     "waitingCount": "{{count}} waiting",
     "onAirCount": "{{count}} on air",

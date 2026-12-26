@@ -9,9 +9,11 @@ import { useBoard } from '@/context/BoardContext';
 import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
 import type { NavSection } from '@/lib/types';
+import { useLanguage } from './I18nProvider';
 import { InlineAlert } from './InlineAlert';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
+import { TopbarClock } from './TopbarClock';
 
 interface NavItem {
   id: NavSection;
@@ -22,6 +24,7 @@ interface NavItem {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation(['common', 'admin', 'auth', 'shifts']);
+  const { language } = useLanguage();
   const auth = useAuth();
   const board = useBoard();
   const studio = useStudio();
@@ -180,11 +183,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="shell-topbar">
           <div className="topbar-left">
             <span className="topbar-studio-name">{studioName}</span>
-            {dayDate ? (
-              <span className="topbar-date" aria-label={`${dayDate} GMT+7`}>
-                {dayDate} · GMT+7
-              </span>
-            ) : null}
+            <TopbarClock
+              dayDate={dayDate}
+              language={language}
+              clockOffsetMs={board.clockOffsetMs}
+            />
           </div>
 
           <div className="topbar-right">

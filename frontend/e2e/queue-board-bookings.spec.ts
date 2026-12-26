@@ -324,6 +324,24 @@ test.describe('Ticket 04: Queue Board, Chained Multi-Room Bookings, Keyboard Nav
     expect(cardBox?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(cardBox?.width ?? 0).toBeGreaterThanOrEqual(44);
 
+    // Layout toggle defaults to horizontal, switches to vertical (Timeline on left ~7/10, Active Rooms on right ~3/10)
+    await expect(page.getByTestId('queue-board-content')).toHaveAttribute('data-layout', 'horizontal');
+    await expect(page.getByTestId('board-layout-horizontal')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('board-layout-vertical').click();
+    await expect(page.getByTestId('queue-board-content')).toHaveAttribute('data-layout', 'vertical');
+    await expect(page.getByTestId('board-layout-vertical')).toHaveAttribute('aria-pressed', 'true');
+    if ((page.viewportSize()?.width ?? 1280) > 1024) {
+      const timelineBox = await page.locator('.queue-timeline-pane').boundingBox();
+      const roomsBox = await page.locator('.queue-rooms-pane').boundingBox();
+      expect(timelineBox && roomsBox).toBeTruthy();
+      expect(timelineBox!.x).toBeLessThan(roomsBox!.x);
+      const ratio = timelineBox!.width / (timelineBox!.width + roomsBox!.width);
+      expect(ratio).toBeGreaterThan(0.65);
+      expect(ratio).toBeLessThan(0.75);
+    }
+    await page.getByTestId('board-layout-horizontal').click();
+    await expect(page.getByTestId('queue-board-content')).toHaveAttribute('data-layout', 'horizontal');
+
     // Live GMT+7 "Now" line rendered on the 5-minute timeline
     await expect(page.getByTestId('timeline-now-line')).toBeVisible();
     await expect(page.getByTestId('timeline-now-line')).toContainText('10:15');

@@ -412,7 +412,10 @@ export function QueueTimeline({
                       </span>
                       <span className="timeline-session-ticket">#{s.ticketNumber}</span>
                       {s.guestName ? (
-                        <span className="timeline-session-guest">{s.guestName}</span>
+                        <>
+                          {' '}
+                          <span className="timeline-session-guest">{s.guestName}</span>
+                        </>
                       ) : null}
                       {s.overrunWarning ? (
                         <span className="timeline-overrun-chip">

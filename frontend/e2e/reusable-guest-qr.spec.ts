@@ -80,7 +80,7 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
       }),
     );
 
-    await page.route('**/api/operating-days/today', (route) =>
+    await page.route('**/api/operating-day/today', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',

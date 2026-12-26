@@ -26,6 +26,11 @@
     "staff": "Giao diện nhân viên",
     "guestPreview": "Xem trước giao diện khách"
   },
+  "layout": {
+    "groupAria": "Bố cục Bảng hàng chờ",
+    "horizontal": "Ngang",
+    "vertical": "Dọc"
+  },
   "operatingDay": {
     "hoursLabel": "Giờ hoạt động: {{open}}–{{close}} GMT+7",
     "nextTicket": "Số thứ tự tiếp theo #{{number}}",
@@ -45,7 +50,7 @@
     "sectionTitle": "Phòng đang hoạt động ({{count}})",
     "available": "Sẵn sàng",
     "duration": "{{minutes}} phút / ca chụp",
-    "manageRooms": "Quản lý Phòng & Giờ",
+    "manageRooms": "Quản lý",
     "counts": "{{active}} đang chụp · {{waiting}} đang chờ",
     "waitingCount": "{{count}} đang chờ",
     "onAirCount": "{{count}} đang chụp",
