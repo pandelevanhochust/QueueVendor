@@ -47,7 +47,7 @@
   "alertEnabledHint": "We'll play a gentle chime and vibrate when your room is ready.",
   "alertDisabledHint": "Turn on to receive a gentle chime and vibration when it's your turn.",
   "survey": {
-    "title": "Quick hello while you wait (optional)",
+    "title": "Quick hello while you wait",
     "subtitle": "Share a few details if you'd like — it never interrupts your live queue updates.",
     "nameLabel": "What should we call you?",
     "namePlaceholder": "Your name or nickname",

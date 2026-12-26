@@ -68,6 +68,12 @@ public class CleaningService {
     @Transactional
     public Map<String, Object> snooze(AuthPrincipal caller) {
         Studio studio = requireStudio(caller.studioId());
+        if (!studio.isCleaningEnabled()) {
+            throw new ApiException(
+                    HttpStatus.CONFLICT,
+                    "CLEANING_NOT_DUE",
+                    "Lịch nhắc dọn dẹp tự động hiện đang tắt");
+        }
         OperatingDay today = operatingDays.getOrCreateToday(caller.studioId());
         OperatingDay lockedDay = days.lockById(today.getId()).orElse(today);
         Instant now = clock.instant();
@@ -164,15 +170,16 @@ public class CleaningService {
         Instant openInstant = toStudioInstant(day, day.getOpenTime());
         Instant closeInstant = toStudioInstant(day, day.getCloseTime());
         boolean withinHours = !now.isBefore(openInstant) && now.isBefore(closeInstant);
+        boolean enabled = studio.isCleaningEnabled();
 
         List<String> currentChecklist = StudioSettingsService.parseChecklistOrDefault(studio.getCleaningChecklistJson());
         List<CleaningTask> dayTasks = new ArrayList<>(
                 tasks.findByStudioIdAndOperatingDayIdOrderByDueAtAscIdAsc(studio.getId(), day.getId()));
 
-        CleaningTask active = findActiveTask(dayTasks).orElse(null);
+        CleaningTask active = enabled ? findActiveTask(dayTasks).orElse(null) : null;
 
-        // Promote elapsed SNOOZED tasks back to DUE during operating hours
-        if (withinHours && active != null && active.getStatus() == CleaningTaskStatus.SNOOZED
+        // Promote elapsed SNOOZED tasks back to DUE during operating hours when enabled
+        if (enabled && withinHours && active != null && active.getStatus() == CleaningTaskStatus.SNOOZED
                 && active.getSnoozedUntil() != null && !now.isBefore(active.getSnoozedUntil())) {
             active.setStatus(CleaningTaskStatus.DUE);
             active.setSnoozedUntil(null);
@@ -180,8 +187,8 @@ public class CleaningService {
             tasks.saveAndFlush(active);
         }
 
-        // Lazily create DUE task if interval has elapsed during operating hours
-        if (withinHours && active == null) {
+        // Lazily create DUE task if interval has elapsed during operating hours when enabled
+        if (enabled && withinHours && active == null) {
             CleaningTask created = ensureActiveTaskIfDue(studio, day, dayTasks, currentChecklist, now, openInstant, closeInstant);
             if (created != null) {
                 active = created;
@@ -194,7 +201,10 @@ public class CleaningService {
         Instant nextDueAt = null;
         Instant snoozedUntil = null;
 
-        if (!withinHours) {
+        if (!enabled) {
+            statusCode = "DISABLED";
+            isDue = false;
+        } else if (!withinHours) {
             statusCode = "OUTSIDE_HOURS";
             isDue = false;
             if (now.isBefore(openInstant)) {
@@ -250,7 +260,7 @@ public class CleaningService {
                 });
 
         Map<String, Object> activeTaskView = null;
-        if (withinHours && active != null) {
+        if (enabled && withinHours && active != null) {
             activeTaskView = new LinkedHashMap<>();
             activeTaskView.put("id", active.getId());
             activeTaskView.put("status", active.getStatus().name());
@@ -274,6 +284,7 @@ public class CleaningService {
         out.put("openTime", HHMM.format(day.getOpenTime()));
         out.put("closeTime", HHMM.format(day.getCloseTime()));
         out.put("withinOperatingHours", withinHours);
+        out.put("enabled", enabled);
         out.put("intervalMinutes", studio.getCleaningIntervalMinutes());
         out.put("checklist", currentChecklist);
         out.put("status", statusCode);

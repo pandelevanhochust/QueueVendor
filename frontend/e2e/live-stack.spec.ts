@@ -52,7 +52,8 @@ test.describe('Live-Stack E2E Smoke (Real Spring Boot + Next.js, ZERO API mocks)
     await page.getByRole('button', { name: 'Create & Open QR' }).click();
 
     await expect(page.getByTestId('booking-qr-modal')).toBeVisible({ timeout: 10_000 });
-    const rawQrUrl = (await page.getByTestId('booking-qr-url').textContent())?.trim() ?? '';
+    const rawQrUrl =
+      (await page.getByTestId('booking-qr-preview-link').getAttribute('href'))?.trim() ?? '';
     expect(rawQrUrl).toContain('/guest?token=');
     const tokenMatch = rawQrUrl.match(/token=([A-Za-z0-9_-]+)/);
     expect(tokenMatch?.[1]).toBeTruthy();

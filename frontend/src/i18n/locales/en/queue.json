@@ -187,7 +187,7 @@
     "subtitle": "{{guest}} — one persistent QR Link reused across the entire Booking.",
     "loading": "Loading QR Link…",
     "scanHint": "Guests scan this code to land directly on their live queue status and room itinerary.",
-    "expiresAt": "Active until {{time}} GMT+7 (auto-expires 3 hours after the final Session ends).",
+    "expiresAt": "Active until {{time}} GMT+7.",
     "reusedBadge": "Reusing this Booking's existing persistent QR Link",
     "copyLink": "Copy Link",
     "copied": "Copied!",

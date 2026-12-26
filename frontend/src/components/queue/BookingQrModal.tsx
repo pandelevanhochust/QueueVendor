@@ -162,13 +162,6 @@ export function BookingQrModal({
 
             {qrLink ? (
               <>
-                <div className="booking-qr-link-box">
-                  <span className="booking-qr-link-label">{t('queue:qrModal.linkLabel')}</span>
-                  <code className="booking-qr-link-url" data-testid="booking-qr-url">
-                    {guestUrl}
-                  </code>
-                </div>
-
                 <p className="booking-qr-expiry" data-testid="booking-qr-expiry">
                   {t('queue:qrModal.expiresAt', { time: formatGmt7HHmm(qrLink.expiresAt) })}
                 </p>

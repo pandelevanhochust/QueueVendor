@@ -526,7 +526,10 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     // Quick Open QR button on today's Booking opens BookingQrModal
     await page.getByTestId('guest-row-qr-btn-502').click();
     await expect(page.getByTestId('booking-qr-modal')).toBeVisible();
-    await expect(page.getByTestId('booking-qr-url')).toContainText('TodayQrToken502abcdefgh');
+    await expect(page.getByTestId('booking-qr-preview-link')).toHaveAttribute(
+      'href',
+      /TodayQrToken502abcdefgh/,
+    );
     await page.getByRole('button', { name: 'Close' }).first().click();
     await expect(page.getByTestId('booking-qr-modal')).toHaveCount(0);
 

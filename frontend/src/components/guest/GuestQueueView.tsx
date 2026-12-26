@@ -215,7 +215,7 @@ export function GuestQueueView({
     });
   }, []);
 
-  // Optional non-blocking waiting survey state (editable & re-savable anytime — no broken profileSaved lock!)
+  // Optional non-blocking waiting survey state (smoothly animates out once saved)
   const [surveyName, setSurveyName] = useState<string>(data.survey.name ?? '');
   const [surveyFirstVisit, setSurveyFirstVisit] = useState<boolean | null>(data.survey.firstVisit);
   const [surveySource, setSurveySource] = useState<string>(data.survey.source ?? '');
@@ -223,7 +223,32 @@ export function GuestQueueView({
   const [surveyDirty, setSurveyDirty] = useState(false);
   const [surveySaving, setSurveySaving] = useState(false);
   const [surveySaved, setSurveySaved] = useState(data.survey.submitted);
+  const [surveyCardState, setSurveyCardState] = useState<'visible' | 'exiting' | 'hidden'>(
+    data.survey.submitted ? 'hidden' : 'visible',
+  );
   const [surveyError, setSurveyError] = useState<string | null>(null);
+  const surveyExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (surveyExitTimerRef.current) clearTimeout(surveyExitTimerRef.current);
+    };
+  }, []);
+
+  const dismissSurveyAnimated = useCallback(() => {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      setSurveyCardState('hidden');
+      return;
+    }
+    setSurveyCardState('exiting');
+    if (surveyExitTimerRef.current) clearTimeout(surveyExitTimerRef.current);
+    surveyExitTimerRef.current = setTimeout(() => {
+      setSurveyCardState('hidden');
+    }, 430);
+  }, []);
 
   useEffect(() => {
     if (surveyDirty) return;
@@ -232,8 +257,12 @@ export function GuestQueueView({
     setSurveySource(data.survey.source ?? '');
     setSurveySocial(data.survey.social ?? '');
     setSurveySaved(data.survey.submitted);
+    if (data.survey.submitted && surveyCardState === 'visible') {
+      setSurveyCardState('hidden');
+    }
   }, [
     surveyDirty,
+    surveyCardState,
     data.survey.name,
     data.survey.firstVisit,
     data.survey.source,
@@ -243,11 +272,12 @@ export function GuestQueueView({
 
   const handleSurveySubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (surveySaving) return;
+    if (surveySaving || surveyCardState !== 'visible') return;
     setSurveyError(null);
     if (previewMode || !onSubmitSurvey) {
       setSurveySaved(true);
       setSurveyDirty(false);
+      dismissSurveyAnimated();
       return;
     }
     setSurveySaving(true);
@@ -264,6 +294,7 @@ export function GuestQueueView({
       }
       setSurveySaved(true);
       setSurveyDirty(false);
+      dismissSurveyAnimated();
     } finally {
       setSurveySaving(false);
     }
@@ -708,13 +739,19 @@ export function GuestQueueView({
         </div>
       </section>
 
-      {/* Optional Non-Blocking Waiting Survey Card (shown while WAITING) */}
-      {isWaiting ? (
-        <section
-          className="card guest-section-card"
-          aria-labelledby="guest-survey-heading"
-          data-testid="guest-survey-card"
+      {/* Waiting Survey Card (smoothly animates out once saved) */}
+      {isWaiting && surveyCardState !== 'hidden' ? (
+        <div
+          className={`guest-survey-collapse ${surveyCardState === 'exiting' ? 'is-exiting' : ''}`}
         >
+          <div className="guest-survey-collapse-inner">
+            <section
+              className={`card guest-section-card guest-survey-card ${
+                surveyCardState === 'exiting' ? 'is-exiting' : ''
+              }`}
+              aria-labelledby="guest-survey-heading"
+              data-testid="guest-survey-card"
+            >
           <div className="guest-section-body">
             <h2 id="guest-survey-heading" className="guest-section-title">
               {t('guest:survey.title')}
@@ -846,7 +883,9 @@ export function GuestQueueView({
               </div>
             </form>
           </div>
-        </section>
+            </section>
+          </div>
+        </div>
       ) : null}
 
       {/* Subtle footer with GMT+7 expiry notice */}

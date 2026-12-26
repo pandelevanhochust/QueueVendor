@@ -187,7 +187,7 @@
     "subtitle": "{{guest}} — một Liên kết QR duy nhất dùng xuyên suốt toàn bộ Lượt đặt.",
     "loading": "Đang tải Liên kết QR…",
     "scanHint": "Khách quét mã này để xem ngay số thứ tự, lộ trình Phòng và trạng thái chụp trực tiếp.",
-    "expiresAt": "Hiệu lực đến {{time}} GMT+7 (tự đóng sau 3 giờ kể từ khi kết thúc ca chụp cuối).",
+    "expiresAt": "Hiệu lực đến {{time}} GMT+7.",
     "reusedBadge": "Đang dùng lại Liên kết QR hiện có của Lượt đặt này",
     "copyLink": "Sao chép liên kết",
     "copied": "Đã sao chép!",

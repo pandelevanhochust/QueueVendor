@@ -450,6 +450,8 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
       };
     };
 
+    let cleaningEnabled = true;
+
     const buildCleaningPayload = (changed?: boolean) => ({
       ...(changed !== undefined ? { ok: true, changed } : {}),
       operatingDayId: 701,
@@ -460,16 +462,17 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
       openTime: '09:00',
       closeTime: '21:00',
       withinOperatingHours: true,
+      enabled: cleaningEnabled,
       intervalMinutes,
       checklist,
-      status: cleaningState,
-      isDue: cleaningState === 'DUE',
-      nextDueAt: '2026-12-25T05:30:00Z',
-      nextDueTime: '12:30',
+      status: cleaningEnabled ? cleaningState : 'DISABLED',
+      isDue: cleaningEnabled && cleaningState === 'DUE',
+      nextDueAt: cleaningEnabled ? '2026-12-25T05:30:00Z' : null,
+      nextDueTime: cleaningEnabled ? '12:30' : null,
       snoozedUntil: null,
       snoozedUntilTime: null,
       activeTask:
-        cleaningState === 'DUE'
+        cleaningEnabled && cleaningState === 'DUE'
           ? {
               id: 91,
               status: 'DUE',
@@ -502,9 +505,13 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
     await page.route('**/api/studio/settings', (route) => {
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON() as {
+          cleaningEnabled?: boolean;
           cleaningIntervalMinutes?: number;
           cleaningChecklist?: string[];
         };
+        if (typeof body.cleaningEnabled === 'boolean') {
+          cleaningEnabled = body.cleaningEnabled;
+        }
         if (typeof body.cleaningIntervalMinutes === 'number') {
           intervalMinutes = body.cleaningIntervalMinutes;
         }
@@ -520,6 +527,7 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
           name: 'Favori Studio Q3',
           defaultOpenTime: '09:00',
           defaultCloseTime: '21:00',
+          cleaningEnabled,
           cleaningIntervalMinutes: intervalMinutes,
           cleaningChecklist: checklist,
         }),
@@ -667,9 +675,25 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
     await page.getByTestId('cleaning-due-banner').getByRole('button', { name: 'Mark done' }).click();
     await expect(page.getByTestId('cleaning-due-banner')).toHaveCount(0);
 
-    // Go to Shifts & Cleaning
+    // Go to Shifts & Cleaning — verify Today's cleaning history lives in its own separate Card
     await page.locator('nav:visible').getByRole('link', { name: 'Shifts & Cleaning' }).click();
-    await expect(page.getByTestId('cleaning-history-list')).toContainText('Completed by Minh Anh at 11:02 GMT+7');
+    const historyCard = page.getByTestId('cleaning-history-card');
+    await expect(historyCard).toBeVisible();
+    await expect(historyCard.getByTestId('cleaning-history-list')).toContainText(
+      'Completed by Minh Anh at 11:02 GMT+7',
+    );
+
+    // Admin toggles cleaning reminders OFF -> interval & checklist hidden, history card still preserved
+    await page.getByTestId('cleaning-enabled-switch').click();
+    await expect(page.getByTestId('cleaning-disabled-note')).toBeVisible();
+    await expect(page.getByLabel('Interval (minutes)')).toHaveCount(0);
+    await expect(historyCard.getByTestId('cleaning-history-list')).toContainText(
+      'Completed by Minh Anh at 11:02 GMT+7',
+    );
+
+    // Toggle cleaning reminders back ON -> interval & checklist reappear
+    await page.getByTestId('cleaning-enabled-switch').click();
+    await expect(page.getByLabel('Interval (minutes)')).toBeVisible();
 
     // Admin clocks in Staff member (Nam Staff) on their behalf
     await page.getByLabel('Team member').selectOption('6');
@@ -678,13 +702,18 @@ test.describe('Ticket 07: Shifts & Shared Persisted Cleaning Tasks', () => {
     await expect(page.getByTestId('on-duty-row-6')).toContainText('Nam Staff');
     await expect(page.getByTestId('on-duty-row-6')).toContainText('Recorded by Minh Anh');
 
-    // Admin updates cleaning interval & checklist
+    // Admin updates cleaning interval & checklist (Add & Remove persist immediately via API)
     await page.getByLabel('Interval (minutes)').fill('90');
     await page.getByLabel('New checklist item').fill('Sanitize studio props');
     await page.getByRole('button', { name: 'Add item' }).click();
-    await page.getByRole('button', { name: 'Save cleaning settings' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Sanitize studio props' })).toBeVisible();
 
+    await page.getByRole('button', { name: 'Save cleaning settings' }).click();
     await expect(page.getByText('Every 90 min')).toBeVisible();
+
+    // Remove a checklist item directly via X -> persists immediately to API & updates live checklist
+    await page.getByRole('button', { name: 'Remove item Wipe mirrors' }).click();
+    await expect(page.getByRole('checkbox', { name: 'Wipe mirrors' })).toHaveCount(0);
     await expect(page.getByRole('checkbox', { name: 'Sanitize studio props' })).toBeVisible();
 
     // Admin clocks out Nam Staff directly from on-duty row

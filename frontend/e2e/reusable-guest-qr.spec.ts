@@ -229,7 +229,10 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
     await openQrBtn.click();
 
     await expect(page.getByTestId('booking-qr-modal')).toBeVisible();
-    await expect(page.getByTestId('booking-qr-url')).toContainText(`/guest?token=${token}`);
+    await expect(page.getByTestId('booking-qr-preview-link')).toHaveAttribute(
+      'href',
+      new RegExp(`/guest\\?token=${token}$`),
+    );
     await expect(page.getByTestId('booking-qr-expiry')).toContainText('13:20 GMT+7');
 
     // Preview Guest View link points to /guest?token=<token>
@@ -248,7 +251,10 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
     await sessionBtn.click();
     await page.getByTestId('open-booking-qr-btn').click();
 
-    await expect(page.getByTestId('booking-qr-url')).toContainText(`/guest?token=${token}`);
+    await expect(page.getByTestId('booking-qr-preview-link')).toHaveAttribute(
+      'href',
+      new RegExp(`/guest\\?token=${token}$`),
+    );
     await expect(page.getByTestId('booking-qr-reused')).toBeVisible();
     expect(qrCalls).toBe(2);
   });
@@ -569,21 +575,15 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
     await alertToggle.click();
     await expect(alertToggle).toHaveAttribute('aria-pressed', 'true');
 
-    // 3) Optional waiting survey saves and can be re-edited cleanly without lock
+    // 3) Waiting survey saves and smoothly animates out of view
     await page.locator('#guest-survey-name').fill('Lan Xinh');
     await page.getByRole('button', { name: 'Đúng, lần đầu của mình' }).click();
     await page.locator('#guest-survey-source').selectOption('social_media');
     await page.locator('#guest-survey-social').selectOption('Instagram');
     await page.getByTestId('guest-survey-submit').click();
-    await expect(page.getByTestId('guest-survey-saved')).toBeVisible();
+    await expect(page.getByTestId('guest-survey-card')).toBeHidden();
     expect(survey.source).toBe('social_media');
     expect(survey.social).toBe('Instagram');
-
-    // Edit and re-save survey
-    await page.locator('#guest-survey-source').selectOption('friends');
-    await page.getByTestId('guest-survey-submit').click();
-    await expect(page.getByTestId('guest-survey-saved')).toBeVisible();
-    expect(survey.source).toBe('friends');
 
     // WCAG 2.1 AA check on mobile waiting view
     await assertNoSeriousAxeViolations(page);

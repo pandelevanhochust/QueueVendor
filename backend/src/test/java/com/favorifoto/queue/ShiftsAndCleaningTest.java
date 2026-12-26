@@ -266,10 +266,37 @@ class ShiftsAndCleaningTest {
         Cookie coAdminA = login("co.clean", "password123");
         Cookie staffA = login("staff.clean", "secret1");
 
+        // Newly created Studios default to cleaningEnabled = false (Off) — no automatic reminders
+        mvc.perform(get("/api/studio/settings").cookie(ownerA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cleaningEnabled").value(false));
+
+        mvc.perform(get("/api/cleaning/status").cookie(staffA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dayDate").value("2026-12-27"))
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.isDue").value(false))
+                .andExpect(jsonPath("$.status").value("DISABLED"))
+                .andExpect(jsonPath("$.nextDueTime").doesNotExist())
+                .andExpect(jsonPath("$.intervalMinutes").value(120))
+                .andExpect(jsonPath("$.checklist.length()").value(3));
+
+        // Cannot snooze when cleaning reminders are disabled
+        mvc.perform(json(post("/api/cleaning/snooze").cookie(staffA), "{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLEANING_NOT_DUE"));
+
+        // Owner Admin turns Cleaning reminders ON for Studio A; Studio B remains OFF
+        mvc.perform(json(patch("/api/studio/settings").cookie(ownerA), """
+                {"cleaningEnabled":true}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cleaningEnabled").value(true));
+
         // Before Operating Hours (08:30 GMT+7): OUTSIDE_HOURS, not due, nextDueTime = 11:00 (09:00 + 120m)
         mvc.perform(get("/api/cleaning/status").cookie(staffA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dayDate").value("2026-12-27"))
+                .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.withinOperatingHours").value(false))
                 .andExpect(jsonPath("$.isDue").value(false))
                 .andExpect(jsonPath("$.status").value("OUTSIDE_HOURS"))
@@ -310,9 +337,12 @@ class ShiftsAndCleaningTest {
                 .andExpect(jsonPath("$.cleaningChecklist[0]").value("Wipe mirrors"))
                 .andExpect(jsonPath("$.cleaningChecklist[1]").value("Tidy props"));
 
-        // Studio B remains isolated with default 120 min interval
+        // Studio B remains isolated with cleaning disabled (default Off) and default 120 min interval
         mvc.perform(get("/api/cleaning/status").cookie(ownerB))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.status").value("DISABLED"))
+                .andExpect(jsonPath("$.isDue").value(false))
                 .andExpect(jsonPath("$.intervalMinutes").value(120));
 
         // 09:30 GMT+7 (within operating hours, before 10:00 due) -> UPCOMING
@@ -342,11 +372,12 @@ class ShiftsAndCleaningTest {
                 .andExpect(jsonPath("$.isDue").value(true))
                 .andExpect(jsonPath("$.activeTask.id").value(activeTaskId));
 
-        // Studio B is not due yet (120m interval -> due at 11:00)
+        // Studio B remains disabled (never auto-reminds even during Operating Hours)
         mvc.perform(get("/api/cleaning/status").cookie(ownerB))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
                 .andExpect(jsonPath("$.isDue").value(false))
-                .andExpect(jsonPath("$.status").value("UPCOMING"));
+                .andExpect(jsonPath("$.status").value("DISABLED"));
 
         // Staff snoozes 20 min at 10:05 GMT+7 -> SNOOZED until 10:25 GMT+7 across devices
         clock.set(Instant.parse("2026-12-27T03:05:00Z"));
@@ -413,6 +444,23 @@ class ShiftsAndCleaningTest {
                 .andExpect(jsonPath("$.isDue").value(true))
                 .andExpect(jsonPath("$.status").value("DUE"))
                 .andExpect(jsonPath("$.activeTask.dueTime").value("11:30"));
+
+        // Turning cleaningEnabled back OFF suppresses due reminder immediately while preserving today's history
+        mvc.perform(json(patch("/api/studio/settings").cookie(ownerA), """
+                {"cleaningEnabled":false}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cleaningEnabled").value(false));
+        mvc.perform(get("/api/cleaning/status").cookie(staffA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.isDue").value(false))
+                .andExpect(jsonPath("$.status").value("DISABLED"))
+                .andExpect(jsonPath("$.history.length()").value(1));
+
+        // Re-enable before evening outside-hours check
+        mvc.perform(json(patch("/api/studio/settings").cookie(ownerA), """
+                {"cleaningEnabled":true}"""))
+                .andExpect(status().isOk());
 
         // After closing (21:05 GMT+7 = 14:05Z, still within 12h session from 08:30? Re-login cleanly) -> OUTSIDE_HOURS, isDue=false
         clock.set(Instant.parse("2026-12-27T14:05:00Z"));

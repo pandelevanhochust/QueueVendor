@@ -63,6 +63,7 @@ interface StudioValue {
     name?: string;
     defaultOpenTime?: string;
     defaultCloseTime?: string;
+    cleaningEnabled?: boolean;
     cleaningIntervalMinutes?: number;
     cleaningChecklist?: string[];
   }) => Promise<StudioActionResult<StudioSettings>>;
@@ -329,7 +330,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
         const updated = r.data as StudioSettings;
         setSettings(updated);
-        await Promise.all([authRef.current.refresh(), refreshStudio()]);
+        await Promise.all([authRef.current.refresh(), refreshStudio(), refreshCleaning()]);
         return { ok: true, data: updated };
       } catch {
         setConnectionStatus('offline');

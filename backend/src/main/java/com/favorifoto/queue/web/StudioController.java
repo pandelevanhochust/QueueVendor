@@ -64,6 +64,10 @@ public class StudioController {
         String name = text(body, "name");
         String openTime = text(body, "defaultOpenTime");
         String closeTime = text(body, "defaultCloseTime");
+        Boolean cleaningEnabled = body != null && body.has("cleaningEnabled")
+                && body.get("cleaningEnabled").isBoolean()
+                ? body.get("cleaningEnabled").asBoolean()
+                : null;
         Integer cleaningIntervalMinutes = body != null && body.has("cleaningIntervalMinutes")
                 && body.get("cleaningIntervalMinutes").canConvertToInt()
                 ? body.get("cleaningIntervalMinutes").asInt()
@@ -76,7 +80,13 @@ public class StudioController {
             }
         }
         return settings.updateSettings(
-                caller.studioId(), name, openTime, closeTime, cleaningIntervalMinutes, cleaningChecklist);
+                caller.studioId(),
+                name,
+                openTime,
+                closeTime,
+                cleaningEnabled,
+                cleaningIntervalMinutes,
+                cleaningChecklist);
     }
 
     @Operation(summary = "Get or lazily create today's GMT+7 Operating Day (rolls over automatically at 00:00 GMT+7 resetting tickets to #1)", security = @SecurityRequirement(name = "sessionCookie"))

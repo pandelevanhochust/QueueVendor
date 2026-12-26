@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Input, Spin } from 'antd';
+import { Button, Input, Spin, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
@@ -44,6 +44,7 @@ export function ShiftsCleaningSection() {
   const [newItemText, setNewItemText] = useState('');
   const [configError, setConfigError] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [cleaningActionError, setCleaningActionError] = useState<string | null>(null);
 
   const loadShifts = useCallback(async () => {
@@ -72,23 +73,22 @@ export function ShiftsCleaningSection() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync admin config draft whenever authoritative cleaningStatus/settings update
+  // Sync interval & checklist drafts independently so saving one never clobbers edits to the other
+  const serverInterval =
+    studio.cleaningStatus?.intervalMinutes ?? studio.settings?.cleaningIntervalMinutes;
+  const serverChecklist = studio.cleaningStatus?.checklist ?? studio.settings?.cleaningChecklist;
+
   useEffect(() => {
-    const srcInterval =
-      studio.cleaningStatus?.intervalMinutes ?? studio.settings?.cleaningIntervalMinutes;
-    const srcChecklist = studio.cleaningStatus?.checklist ?? studio.settings?.cleaningChecklist;
-    if (typeof srcInterval === 'number') {
-      setIntervalMinutes(srcInterval);
+    if (typeof serverInterval === 'number') {
+      setIntervalMinutes(serverInterval);
     }
-    if (Array.isArray(srcChecklist) && srcChecklist.length > 0) {
-      setDraftChecklist(srcChecklist);
+  }, [serverInterval]);
+
+  useEffect(() => {
+    if (Array.isArray(serverChecklist) && serverChecklist.length > 0) {
+      setDraftChecklist(serverChecklist);
     }
-  }, [
-    studio.cleaningStatus?.intervalMinutes,
-    studio.cleaningStatus?.checklist,
-    studio.settings?.cleaningIntervalMinutes,
-    studio.settings?.cleaningChecklist,
-  ]);
+  }, [serverChecklist]);
 
   // Active Studio members sorted with STAFF first for Admin-assisted clock-in/out
   const activeMembers = useMemo(() => {
@@ -216,18 +216,76 @@ export function ShiftsCleaningSection() {
     );
   };
 
-  const handleAddChecklistItem = () => {
+  const handleAddChecklistItem = async () => {
     const trimmed = newItemText.trim();
-    if (!trimmed) return;
+    if (!trimmed || savingConfig) return;
     if (draftChecklist.length >= 20) return;
-    setDraftChecklist((prev) => [...prev, trimmed]);
-    setNewItemText('');
+    const nextList = [...draftChecklist, trimmed];
     setConfigError(null);
+    setSavingConfig(true);
+    try {
+      const res = await studio.updateStudioSettings({ cleaningChecklist: nextList });
+      if (!res.ok) {
+        const msg = res.error || t('errors:BAD_REQUEST');
+        setConfigError(msg);
+        notify.error(msg);
+        return;
+      }
+      setDraftChecklist(nextList);
+      setNewItemText('');
+      notify.success(t('shifts:cleaning.itemAdded'));
+    } finally {
+      setSavingConfig(false);
+    }
   };
 
-  const handleRemoveChecklistItem = (index: number) => {
-    setDraftChecklist((prev) => prev.filter((_, idx) => idx !== index));
+  const handleRemoveChecklistItem = async (index: number) => {
+    if (savingConfig) return;
+    const removed = draftChecklist[index];
+    const nextList = draftChecklist.filter((_, idx) => idx !== index);
+    if (nextList.length === 0) {
+      const msg = t('errors:CLEANING_CHECKLIST_REQUIRED');
+      setConfigError(msg);
+      notify.warning(msg);
+      return;
+    }
     setConfigError(null);
+    setSavingConfig(true);
+    try {
+      const res = await studio.updateStudioSettings({ cleaningChecklist: nextList });
+      if (!res.ok) {
+        const msg = res.error || t('errors:BAD_REQUEST');
+        setConfigError(msg);
+        notify.error(msg);
+        return;
+      }
+      setDraftChecklist(nextList);
+      if (removed) {
+        setCheckedItems((prev) => prev.filter((item) => item !== removed));
+      }
+      notify.success(t('shifts:cleaning.itemRemoved'));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
+
+  const handleToggleCleaningEnabled = async (nextEnabled: boolean) => {
+    setConfigError(null);
+    setTogglingEnabled(true);
+    try {
+      const res = await studio.updateStudioSettings({ cleaningEnabled: nextEnabled });
+      if (!res.ok) {
+        const msg = res.error || t('errors:BAD_REQUEST');
+        setConfigError(msg);
+        notify.error(msg);
+        return;
+      }
+      notify.success(
+        nextEnabled ? t('shifts:cleaning.enabledToast') : t('shifts:cleaning.disabledToast'),
+      );
+    } finally {
+      setTogglingEnabled(false);
+    }
   };
 
   const handleSaveCleaningConfig = async (e: FormEvent) => {
@@ -263,10 +321,20 @@ export function ShiftsCleaningSection() {
   const onDutyCount = shifts?.onDutyCount ?? 0;
   const myStatus = shifts?.myStatus;
   const cleaning = studio.cleaningStatus;
+  const cleaningEnabled =
+    cleaning?.enabled ??
+    (cleaning ? cleaning.status !== 'DISABLED' : (studio.settings?.cleaningEnabled ?? false));
 
   const cleaningStatusMeta = useMemo(() => {
     if (!cleaning) {
       return { pillClass: 'status-pill--archived', icon: '◌', label: '' };
+    }
+    if (!cleaningEnabled || cleaning.status === 'DISABLED') {
+      return {
+        pillClass: 'status-pill--archived',
+        icon: '◌',
+        label: t('shifts:cleaning.statusDisabled'),
+      };
     }
     switch (cleaning.status) {
       case 'DUE':
@@ -326,7 +394,7 @@ export function ShiftsCleaningSection() {
               ? t('shifts:noStaffOnDuty')
               : t('shifts:activeStaffCount', { count: onDutyCount })}
           </span>
-          {cleaning ? (
+          {cleaning && cleaningEnabled ? (
             <span className="meta-pill">
               {t('shifts:cleaning.everyMinutes', { minutes: cleaning.intervalMinutes })}
             </span>
@@ -560,198 +628,244 @@ export function ShiftsCleaningSection() {
           </div>
         </section>
 
-        {/* ---- Column 2: Shared Cleaning Tasks & Admin Config ---- */}
-        <section className="card admin-card" aria-labelledby="cleaning-tasks-heading">
-          <div className="cardhead">
-            <div>
-              <h2 id="cleaning-tasks-heading">{t('shifts:cleaning.title')}</h2>
-              <div className="sub">{t('shifts:cleaning.subtitle')}</div>
+        {/* ---- Column 2: Cleaning Schedule & Separate Cleaning History Card ---- */}
+        <div className="shifts-right-stack">
+          <section className="card admin-card" aria-labelledby="cleaning-tasks-heading">
+            <div className="cardhead">
+              <div>
+                <h2 id="cleaning-tasks-heading">{t('shifts:cleaning.title')}</h2>
+                <div className="sub">{t('shifts:cleaning.subtitle')}</div>
+              </div>
             </div>
-          </div>
 
-          <div className="admin-card-body shifts-card-stack">
-            {cleaningActionError ? (
-              <InlineAlert variant="error">{cleaningActionError}</InlineAlert>
-            ) : null}
+            <div className="admin-card-body shifts-card-stack">
+              {cleaningActionError ? (
+                <InlineAlert variant="error">{cleaningActionError}</InlineAlert>
+              ) : null}
 
-            {cleaning ? (
-              <div className="cleaning-status-box" data-testid="cleaning-status-box">
-                <div className="cleaning-status-header">
-                  <span className={`status-pill ${cleaningStatusMeta.pillClass}`}>
-                    <span aria-hidden="true">{cleaningStatusMeta.icon}</span>{' '}
-                    {cleaningStatusMeta.label}
-                  </span>
-                </div>
+              {cleaning ? (
+                <div className="cleaning-status-box" data-testid="cleaning-status-box">
+                  <div className="cleaning-status-header">
+                    <span className={`status-pill ${cleaningStatusMeta.pillClass}`}>
+                      <span aria-hidden="true">{cleaningStatusMeta.icon}</span>{' '}
+                      {cleaningStatusMeta.label}
+                    </span>
+                  </div>
 
-                {/* Interactive checklist */}
-                <div>
-                  <h3 className="shift-subhead">{t('shifts:cleaning.checklistHeading')}</h3>
-                  <ul className="cleaning-checklist">
-                    {cleaning.checklist.map((item, idx) => {
-                      const checkId = `cleaning-check-${idx}`;
-                      const isChecked = checkedItems.includes(item);
-                      return (
-                        <li key={`${item}-${idx}`}>
-                          <label htmlFor={checkId} className="cleaning-check-item">
-                            <input
-                              id={checkId}
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleChecklistItem(item)}
-                            />
-                            <span>{item}</span>
-                          </label>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-
-                {/* Action buttons */}
-                <div className="cleaning-card-actions">
-                  {cleaning.status === 'DUE' ? (
+                  {cleaningEnabled ? (
                     <>
-                      <Button
-                        type="primary"
-                        className="touch-btn"
-                        disabled={studio.cleaningBusy}
-                        aria-busy={studio.cleaningBusy}
-                        loading={studio.cleaningBusy ? { delay: 150 } : false}
-                        onClick={() => void handleCompleteCleaning()}
-                      >
-                        {t('shifts:cleaning.markDone')}
-                      </Button>
-                      <Button
-                        className="touch-btn"
-                        disabled={studio.cleaningBusy}
-                        onClick={() => void handleSnoozeCleaning()}
-                      >
-                        {t('shifts:cleaning.snooze20')}
-                      </Button>
+                      {/* Interactive checklist */}
+                      <div>
+                        <h3 className="shift-subhead">{t('shifts:cleaning.checklistHeading')}</h3>
+                        <ul className="cleaning-checklist">
+                          {cleaning.checklist.map((item, idx) => {
+                            const checkId = `cleaning-check-${idx}`;
+                            const isChecked = checkedItems.includes(item);
+                            return (
+                              <li key={`${item}-${idx}`}>
+                                <label htmlFor={checkId} className="cleaning-check-item">
+                                  <input
+                                    id={checkId}
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => toggleChecklistItem(item)}
+                                  />
+                                  <span>{item}</span>
+                                </label>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+
+                      {/* Action buttons */}
+                      <div className="cleaning-card-actions">
+                        {cleaning.status === 'DUE' ? (
+                          <>
+                            <Button
+                              type="primary"
+                              className="touch-btn"
+                              disabled={studio.cleaningBusy}
+                              aria-busy={studio.cleaningBusy}
+                              loading={studio.cleaningBusy ? { delay: 150 } : false}
+                              onClick={() => void handleCompleteCleaning()}
+                            >
+                              {t('shifts:cleaning.markDone')}
+                            </Button>
+                            <Button
+                              className="touch-btn"
+                              disabled={studio.cleaningBusy}
+                              onClick={() => void handleSnoozeCleaning()}
+                            >
+                              {t('shifts:cleaning.snooze20')}
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type={cleaning.status === 'SNOOZED' ? 'primary' : 'default'}
+                            className="touch-btn"
+                            disabled={studio.cleaningBusy}
+                            aria-busy={studio.cleaningBusy}
+                            loading={studio.cleaningBusy ? { delay: 150 } : false}
+                            onClick={() => void handleCompleteCleaning()}
+                          >
+                            {cleaning.status === 'SNOOZED'
+                              ? t('shifts:cleaning.markDone')
+                              : t('shifts:cleaning.logDoneNow')}
+                          </Button>
+                        )}
+                      </div>
                     </>
                   ) : (
-                    <Button
-                      type={cleaning.status === 'SNOOZED' ? 'primary' : 'default'}
-                      className="touch-btn"
-                      disabled={studio.cleaningBusy}
-                      aria-busy={studio.cleaningBusy}
-                      loading={studio.cleaningBusy ? { delay: 150 } : false}
-                      onClick={() => void handleCompleteCleaning()}
-                    >
-                      {cleaning.status === 'SNOOZED'
-                        ? t('shifts:cleaning.markDone')
-                        : t('shifts:cleaning.logDoneNow')}
-                    </Button>
+                    <p className="shift-worked-meta" data-testid="cleaning-disabled-note">
+                      {auth.isAdmin
+                        ? t('shifts:cleaning.disabledDesc')
+                        : t('shifts:cleaning.staffDisabledNote')}
+                    </p>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="shifts-loading">
-                <Spin />
-              </div>
-            )}
+              ) : (
+                <div className="shifts-loading">
+                  <Spin />
+                </div>
+              )}
 
-            {/* Admin-editable cleaning interval & checklist */}
-            {auth.isAdmin ? (
-              <div className="cleaning-config-section" data-testid="cleaning-config-section">
-                <h3 className="shift-subhead">{t('shifts:cleaning.configHeading')}</h3>
-                <p className="shift-worked-meta">{t('shifts:cleaning.configSubtitle')}</p>
-                {configError ? <InlineAlert variant="error">{configError}</InlineAlert> : null}
-
-                <form
-                  onSubmit={(e) => void handleSaveCleaningConfig(e)}
-                  noValidate
-                  className="auth-form"
-                >
-                  <div className="auth-field">
-                    <label htmlFor="cleaning-interval-input" className="auth-label">
-                      {t('shifts:cleaning.intervalLabel')}
-                    </label>
-                    <input
-                      id="cleaning-interval-input"
-                      type="number"
-                      min={15}
-                      max={720}
-                      step={5}
-                      className="native-select"
-                      value={intervalMinutes}
-                      onChange={(e) => setIntervalMinutes(Number(e.target.value))}
-                    />
-                  </div>
-
-                  <div className="auth-field">
-                    <span className="auth-label">{t('shifts:cleaning.checklistLabel')}</span>
-                    <ul className="cleaning-config-list">
-                      {draftChecklist.map((item, idx) => (
-                        <li key={`${item}-${idx}`} className="cleaning-config-row">
-                          <span>{item}</span>
-                          <Button
-                            className="touch-btn-sm"
-                            danger
-                            aria-label={t('shifts:cleaning.removeItem', { item })}
-                            onClick={() => handleRemoveChecklistItem(idx)}
-                          >
-                            ✕
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="cleaning-add-row">
-                    <div className="auth-field cleaning-add-input-wrap">
-                      <label htmlFor="new-cleaning-item" className="auth-label">
-                        {t('shifts:cleaning.newItemLabel')}
-                      </label>
-                      <Input
-                        id="new-cleaning-item"
-                        value={newItemText}
-                        placeholder={t('shifts:cleaning.newItemPlaceholder')}
-                        onChange={(e) => setNewItemText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddChecklistItem();
-                          }
-                        }}
+              {/* Admin-editable cleaning schedule & checklist with On/Off toggle */}
+              {auth.isAdmin ? (
+                <div className="cleaning-config-section" data-testid="cleaning-config-section">
+                  <div className="cleaning-config-head">
+                    <div>
+                      <h3 className="shift-subhead">{t('shifts:cleaning.configHeading')}</h3>
+                      <p className="shift-worked-meta">{t('shifts:cleaning.configSubtitle')}</p>
+                    </div>
+                    <div className="cleaning-toggle-wrap">
+                      <span className="cleaning-toggle-state">
+                        {cleaningEnabled
+                          ? t('shifts:cleaning.toggleOn')
+                          : t('shifts:cleaning.toggleOff')}
+                      </span>
+                      <Switch
+                        checked={cleaningEnabled}
+                        loading={togglingEnabled}
+                        disabled={togglingEnabled}
+                        aria-label={t('shifts:cleaning.toggleLabel')}
+                        data-testid="cleaning-enabled-switch"
+                        onChange={(checked) => void handleToggleCleaningEnabled(checked)}
                       />
                     </div>
-                    <Button
-                      type="default"
-                      className="touch-btn-sm"
-                      onClick={handleAddChecklistItem}
-                    >
-                      {t('shifts:cleaning.addItem')}
-                    </Button>
                   </div>
+                  {configError ? <InlineAlert variant="error">{configError}</InlineAlert> : null}
 
-                  <div>
-                    <Button
-                      type="primary"
-                      htmlType="submit"
-                      className="touch-btn"
-                      disabled={savingConfig}
-                      aria-busy={savingConfig}
-                      loading={savingConfig ? { delay: 150 } : false}
+                  {cleaningEnabled ? (
+                    <form
+                      onSubmit={(e) => void handleSaveCleaningConfig(e)}
+                      noValidate
+                      className="auth-form"
                     >
-                      {t('shifts:cleaning.saveConfig')}
-                    </Button>
-                  </div>
-                </form>
+                      <div className="auth-field">
+                        <label htmlFor="cleaning-interval-input" className="auth-label">
+                          {t('shifts:cleaning.intervalLabel')}
+                        </label>
+                        <input
+                          id="cleaning-interval-input"
+                          type="number"
+                          min={15}
+                          max={720}
+                          step={5}
+                          className="native-select"
+                          value={intervalMinutes}
+                          onChange={(e) => setIntervalMinutes(Number(e.target.value))}
+                        />
+                      </div>
+
+                      <div className="auth-field">
+                        <span className="auth-label">{t('shifts:cleaning.checklistLabel')}</span>
+                        <ul className="cleaning-config-list">
+                          {draftChecklist.map((item, idx) => (
+                            <li key={`${item}-${idx}`} className="cleaning-config-row">
+                              <span>{item}</span>
+                              <Button
+                                className="touch-btn-sm"
+                                danger
+                                disabled={savingConfig}
+                                aria-label={t('shifts:cleaning.removeItem', { item })}
+                                onClick={() => void handleRemoveChecklistItem(idx)}
+                              >
+                                ✕
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="cleaning-add-row">
+                        <div className="auth-field cleaning-add-input-wrap">
+                          <label htmlFor="new-cleaning-item" className="auth-label">
+                            {t('shifts:cleaning.newItemLabel')}
+                          </label>
+                          <Input
+                            id="new-cleaning-item"
+                            value={newItemText}
+                            placeholder={t('shifts:cleaning.newItemPlaceholder')}
+                            onChange={(e) => setNewItemText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleAddChecklistItem();
+                              }
+                            }}
+                          />
+                        </div>
+                        <Button
+                          type="default"
+                          className="touch-btn-sm"
+                          disabled={savingConfig}
+                          onClick={() => void handleAddChecklistItem()}
+                        >
+                          {t('shifts:cleaning.addItem')}
+                        </Button>
+                      </div>
+
+                      <div>
+                        <Button
+                          type="primary"
+                          htmlType="submit"
+                          className="touch-btn"
+                          disabled={savingConfig}
+                          aria-busy={savingConfig}
+                          loading={savingConfig ? { delay: 150 } : false}
+                        >
+                          {t('shifts:cleaning.saveConfig')}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+              ) : cleaning && cleaningEnabled ? (
+                <p className="shift-worked-meta">
+                  {t('shifts:cleaning.staffConfigNote', {
+                    minutes: cleaning.intervalMinutes,
+                    open: cleaning.openTime,
+                    close: cleaning.closeTime,
+                  })}
+                </p>
+              ) : null}
+            </div>
+          </section>
+
+          {/* ---- Separate Card: Today's Cleaning History ---- */}
+          <section
+            className="card admin-card"
+            aria-labelledby="cleaning-history-heading"
+            data-testid="cleaning-history-card"
+          >
+            <div className="cardhead">
+              <div>
+                <h2 id="cleaning-history-heading">{t('shifts:cleaning.historyHeading')}</h2>
+                <div className="sub">{t('shifts:cleaning.historySubtitle')}</div>
               </div>
-            ) : cleaning ? (
-              <p className="shift-worked-meta">
-                {t('shifts:cleaning.staffConfigNote', {
-                  minutes: cleaning.intervalMinutes,
-                  open: cleaning.openTime,
-                  close: cleaning.closeTime,
-                })}
-              </p>
-            ) : null}
-
-            {/* Today's Cleaning History Log */}
-            <div>
-              <h3 className="shift-subhead">{t('shifts:cleaning.historyHeading')}</h3>
+            </div>
+            <div className="admin-card-body">
               {!cleaning || cleaning.history.length === 0 ? (
                 <p className="empty-inline-note">{t('shifts:cleaning.historyEmpty')}</p>
               ) : (
@@ -780,8 +894,8 @@ export function ShiftsCleaningSection() {
                 </ul>
               )}
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

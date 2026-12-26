@@ -113,7 +113,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   };
 
-  const cleaningDue = Boolean(studio.cleaningStatus?.isDue);
+  const cleaningDue = Boolean(
+    studio.cleaningStatus?.enabled !== false && studio.cleaningStatus?.isDue,
+  );
 
   return (
     <div className={`shell-layout ${collapsed ? 'is-collapsed' : ''}`}>

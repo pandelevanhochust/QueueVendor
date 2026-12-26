@@ -49,7 +49,7 @@ public class StudioSettingsService {
 
     @Transactional
     public Map<String, Object> updateSettings(long studioId, String nameRaw, String openTimeRaw, String closeTimeRaw) {
-        return updateSettings(studioId, nameRaw, openTimeRaw, closeTimeRaw, null, null);
+        return updateSettings(studioId, nameRaw, openTimeRaw, closeTimeRaw, null, null, null);
     }
 
     @Transactional
@@ -58,6 +58,19 @@ public class StudioSettingsService {
             String nameRaw,
             String openTimeRaw,
             String closeTimeRaw,
+            Integer cleaningIntervalMinutes,
+            List<String> cleaningChecklistRaw) {
+        return updateSettings(
+                studioId, nameRaw, openTimeRaw, closeTimeRaw, null, cleaningIntervalMinutes, cleaningChecklistRaw);
+    }
+
+    @Transactional
+    public Map<String, Object> updateSettings(
+            long studioId,
+            String nameRaw,
+            String openTimeRaw,
+            String closeTimeRaw,
+            Boolean cleaningEnabled,
             Integer cleaningIntervalMinutes,
             List<String> cleaningChecklistRaw) {
         Studio studio = studios.findById(studioId)
@@ -82,6 +95,10 @@ public class StudioSettingsService {
         if (nextOpen.getMinute() % 5 != 0 || nextClose.getMinute() % 5 != 0) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_OPERATING_HOURS",
                     "Giờ hoạt động cần chọn theo bước 5 phút");
+        }
+
+        if (cleaningEnabled != null) {
+            studio.setCleaningEnabled(cleaningEnabled);
         }
 
         if (cleaningIntervalMinutes != null) {
@@ -173,6 +190,7 @@ public class StudioSettingsService {
         out.put("name", studio.getName());
         out.put("defaultOpenTime", HHMM.format(studio.getDefaultOpenTime()));
         out.put("defaultCloseTime", HHMM.format(studio.getDefaultCloseTime()));
+        out.put("cleaningEnabled", studio.isCleaningEnabled());
         out.put("cleaningIntervalMinutes", studio.getCleaningIntervalMinutes());
         out.put("cleaningChecklist", parseChecklistOrDefault(studio.getCleaningChecklistJson()));
         return out;

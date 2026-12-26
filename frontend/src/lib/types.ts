@@ -23,6 +23,7 @@ export interface StudioSettings {
   name: string;
   defaultOpenTime: string;
   defaultCloseTime: string;
+  cleaningEnabled?: boolean;
   cleaningIntervalMinutes: number;
   cleaningChecklist?: string[];
 }
@@ -84,7 +85,7 @@ export interface TodayShifts {
   myStatus: MyShiftStatus;
 }
 
-export type CleaningStatusCode = 'DUE' | 'SNOOZED' | 'UPCOMING' | 'OUTSIDE_HOURS';
+export type CleaningStatusCode = 'DUE' | 'SNOOZED' | 'UPCOMING' | 'OUTSIDE_HOURS' | 'DISABLED';
 
 export interface ActiveCleaningTask {
   id: number;
@@ -119,6 +120,7 @@ export interface CleaningStatus {
   openTime: string;
   closeTime: string;
   withinOperatingHours: boolean;
+  enabled?: boolean;
   intervalMinutes: number;
   checklist: string[];
   status: CleaningStatusCode;

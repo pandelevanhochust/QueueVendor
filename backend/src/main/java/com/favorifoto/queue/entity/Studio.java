@@ -25,6 +25,9 @@ public class Studio {
     @Column(name = "default_close_time", nullable = false)
     private LocalTime defaultCloseTime = LocalTime.of(21, 0);
 
+    @Column(name = "cleaning_enabled", nullable = false)
+    private boolean cleaningEnabled = false;
+
     @Column(name = "cleaning_interval_minutes", nullable = false)
     private int cleaningIntervalMinutes = 120;
 
@@ -41,6 +44,8 @@ public class Studio {
     public void setDefaultOpenTime(LocalTime defaultOpenTime) { this.defaultOpenTime = defaultOpenTime; }
     public LocalTime getDefaultCloseTime() { return defaultCloseTime; }
     public void setDefaultCloseTime(LocalTime defaultCloseTime) { this.defaultCloseTime = defaultCloseTime; }
+    public boolean isCleaningEnabled() { return cleaningEnabled; }
+    public void setCleaningEnabled(boolean cleaningEnabled) { this.cleaningEnabled = cleaningEnabled; }
     public int getCleaningIntervalMinutes() { return cleaningIntervalMinutes; }
     public void setCleaningIntervalMinutes(int cleaningIntervalMinutes) { this.cleaningIntervalMinutes = cleaningIntervalMinutes; }
     public String getCleaningChecklistJson() { return cleaningChecklistJson; }

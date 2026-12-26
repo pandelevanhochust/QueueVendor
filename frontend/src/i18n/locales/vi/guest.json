@@ -47,7 +47,7 @@
   "alertEnabledHint": "Chúng mình sẽ phát tín hiệu nhẹ khi phòng sẵn sàng đón bạn.",
   "alertDisabledHint": "Bật để nhận chuông và rung nhẹ khi đến lượt của bạn.",
   "survey": {
-    "title": "Góc nhỏ làm quen trong lúc chờ (không bắt buộc)",
+    "title": "Góc nhỏ làm quen trong lúc chờ",
     "subtitle": "Chia sẻ nhanh để chúng mình phục vụ bạn chu đáo hơn — hoàn toàn không làm gián đoạn hàng chờ của bạn.",
     "nameLabel": "Chúng mình nên gọi bạn là gì?",
     "namePlaceholder": "Tên hoặc biệt danh của bạn",
