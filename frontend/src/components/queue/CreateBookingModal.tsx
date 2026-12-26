@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useBoard } from '@/context/BoardContext';
 import { useNotify } from '@/lib/notify';
 import { addMinutesHHmm, buildFiveMinSlots, timeMinutes } from '@/lib/time';
-import type { BookingSegmentInput, StudioRoom } from '@/lib/types';
+import type { BoardBooking, BookingSegmentInput, StudioRoom } from '@/lib/types';
 import { Frame } from '../Frame';
 import { InlineAlert } from '../InlineAlert';
 
@@ -23,6 +23,7 @@ interface CreateBookingModalProps {
   nextTicketNumber: number;
   initialRoomId: number;
   initialStartTime: string;
+  onCreatedAndOpenQr?: (booking: BoardBooking) => void;
   onClose: () => void;
 }
 
@@ -33,6 +34,7 @@ export function CreateBookingModal({
   nextTicketNumber,
   initialRoomId,
   initialStartTime,
+  onCreatedAndOpenQr,
   onClose,
 }: CreateBookingModalProps) {
   const { t } = useTranslation(['queue', 'common']);
@@ -143,8 +145,7 @@ export function CreateBookingModal({
     return `${startStr}–${endStr}`;
   }, [segments]);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submitBooking = async (openQrAfter: boolean) => {
     if (submitting) return;
     if (segments.length === 0) {
       setError(t('queue:bookingModal.noRoomsError'));
@@ -177,10 +178,19 @@ export function CreateBookingModal({
           count,
         }),
       );
-      onClose();
+      if (openQrAfter && res.booking && onCreatedAndOpenQr) {
+        onCreatedAndOpenQr(res.booking);
+      } else {
+        onClose();
+      }
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    await submitBooking(false);
   };
 
   return (
@@ -350,6 +360,17 @@ export function CreateBookingModal({
           <Button htmlType="button" className="touch-btn" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
+          {onCreatedAndOpenQr ? (
+            <Button
+              htmlType="button"
+              className="touch-btn"
+              disabled={submitting || segments.length === 0}
+              onClick={() => void submitBooking(true)}
+              data-testid="create-and-open-qr-btn"
+            >
+              {t('queue:bookingModal.submitAndOpenQr')}
+            </Button>
+          ) : null}
           <Button
             type="primary"
             htmlType="submit"

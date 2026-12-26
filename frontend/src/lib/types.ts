@@ -227,6 +227,64 @@ export interface BookingSegmentInput {
   durationMinutes: number;
 }
 
+export interface BookingQrLink {
+  token: string;
+  url: string;
+  bookingId: number;
+  ticketNumber: number;
+  guestName: string;
+  expiresAt: string;
+  created: boolean;
+}
+
+export interface GuestQrSession {
+  id: number;
+  sequenceOrder: number;
+  roomId: number;
+  roomName: string;
+  roomDescription: string;
+  roomBackdropTheme: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  status: SessionStatus;
+  startedAt: string | null;
+  finishedAt: string | null;
+  queuePosition: number;
+  estimatedWaitMinutes: number;
+}
+
+export interface GuestQrBooking {
+  id: number;
+  ticketNumber: number;
+  guestName: string;
+  overallStatus: SessionStatus;
+  activeSessionId: number | null;
+  allSessionsFinished: boolean;
+  sessions: GuestQrSession[];
+}
+
+export interface GuestQrSurvey {
+  name: string | null;
+  firstVisit: boolean | null;
+  source: string | null;
+  social: string | null;
+  submitted: boolean;
+}
+
+export interface GuestQrViewData {
+  token: string;
+  studioName: string;
+  dayDate: string;
+  serverNow: string;
+  expiresAt: string;
+  booking: GuestQrBooking;
+  survey: GuestQrSurvey;
+  rating: Rating | null;
+  feedback: string;
+  feedbackSubmitted: boolean;
+}
+
 export type RoundStatus = 'waiting' | 'on air' | 'done' | 'remind';
 
 export interface Round {

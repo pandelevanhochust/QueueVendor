@@ -24,6 +24,8 @@
   "GONE": "This link is no longer active.",
   "QR_LINK_NOT_FOUND": "We could not find this QR Link.",
   "QR_LINK_EXPIRED": "This QR Link expired 3 hours after the final session ended.",
+  "INVALID_RATING": "Please choose one of the three rating options.",
+  "INVALID_FEEDBACK": "Feedback must be 1000 characters or fewer.",
   "ROOM_HAS_ACTIVE_SESSIONS": "This Room cannot be archived while it has active Sessions today.",
   "ROOM_HAS_HISTORICAL_SESSIONS": "Rooms with past Sessions cannot be deleted permanently; archive it instead.",
   "ROOM_NAME_REQUIRED": "Please enter a valid Room name.",

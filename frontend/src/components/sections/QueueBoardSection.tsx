@@ -15,6 +15,7 @@ import {
 } from '@/lib/time';
 import type { BoardSession, NextGuestReminder, StudioRoom } from '@/lib/types';
 import { InlineAlert } from '../InlineAlert';
+import { BookingQrModal } from '../queue/BookingQrModal';
 import { CreateBookingModal } from '../queue/CreateBookingModal';
 import { QueueTimeline } from '../queue/QueueTimeline';
 import { SessionDetailModal } from '../queue/SessionDetailModal';
@@ -34,6 +35,11 @@ export function QueueBoardSection() {
     scheduledStart: string;
   } | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<number | null>(null);
+  const [qrTarget, setQrTarget] = useState<{
+    bookingId: number;
+    ticketNumber: number;
+    guestName: string;
+  } | null>(null);
 
   const shouldAutoStartSetup =
     auth.isAdmin && !studio.quickSetupSkipped && studio.rooms.length === 0;
@@ -447,6 +453,14 @@ export function QueueBoardSection() {
           nextTicketNumber={nextTicket}
           initialRoomId={bookingDraft.roomId}
           initialStartTime={bookingDraft.scheduledStart}
+          onCreatedAndOpenQr={(createdBooking) => {
+            setBookingDraft(null);
+            setQrTarget({
+              bookingId: createdBooking.id,
+              ticketNumber: createdBooking.ticketNumber,
+              guestName: createdBooking.guestName,
+            });
+          }}
           onClose={() => setBookingDraft(null)}
         />
       ) : null}
@@ -461,7 +475,20 @@ export function QueueBoardSection() {
           closeTime={closeTime}
           clockOffsetMs={board.clockOffsetMs}
           onSelectSession={(id) => setSelectedSessionId(id)}
+          onOpenQr={(target) => {
+            setSelectedSessionId(null);
+            setQrTarget(target);
+          }}
           onClose={() => setSelectedSessionId(null)}
+        />
+      ) : null}
+
+      {qrTarget ? (
+        <BookingQrModal
+          bookingId={qrTarget.bookingId}
+          ticketNumber={qrTarget.ticketNumber}
+          guestName={qrTarget.guestName}
+          onClose={() => setQrTarget(null)}
         />
       ) : null}
     </div>

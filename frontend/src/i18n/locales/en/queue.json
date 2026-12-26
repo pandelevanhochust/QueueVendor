@@ -79,6 +79,7 @@
     "chainAnotherRoom": "Chain another Room",
     "summary": "{{count}} Sessions · {{range}} GMT+7 · Ticket #{{ticket}}",
     "submit": "Create Booking",
+    "submitAndOpenQr": "Create & Open QR",
     "createdToast": "Booked #{{ticket}} for {{guest}} ({{count}} Sessions)",
     "noRoomsError": "No active Rooms available to book."
   },
@@ -139,5 +140,19 @@
     "subtitleAdmin": "Searchable daily and multi-day Guest visits, QR Links, survey responses, and ratings.",
     "subtitleStaff": "Read-only lookup of today's Guests and QR Links for your Studio.",
     "placeholderNotice": "Guest history and feedback filters will populate automatically as Bookings are recorded."
+  },
+  "qrModal": {
+    "title": "Guest QR Link · Ticket #{{ticket}}",
+    "subtitle": "{{guest}} — one persistent QR Link reused across the entire Booking.",
+    "loading": "Loading QR Link…",
+    "scanHint": "Guests scan this code to land directly on their live queue status and room itinerary.",
+    "expiresAt": "Active until {{time}} GMT+7 (auto-expires 3 hours after the final Session ends).",
+    "reusedBadge": "Reusing this Booking's existing persistent QR Link",
+    "copyLink": "Copy Link",
+    "copied": "Copied!",
+    "copiedToast": "Copied QR Link for Ticket #{{ticket}}",
+    "copyFailedToast": "Could not copy automatically. Please copy the URL shown below.",
+    "previewGuest": "Preview Guest View",
+    "linkLabel": "Guest link URL"
   }
 }

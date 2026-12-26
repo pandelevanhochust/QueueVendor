@@ -115,6 +115,19 @@ export function formatGmt7Time(iso: string | null | undefined): string {
   }).format(new Date(parsed));
 }
 
+/** Formats an ISO timestamp as 24-hour GMT+7 HH:mm. */
+export function formatGmt7HHmm(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const parsed = Date.parse(iso);
+  if (Number.isNaN(parsed)) return '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(parsed));
+}
+
 /** Same label the original page showed next to a round's start time ("10:30–40"). */
 export function roundEndLabel(time: string): string {
   return String((parseInt(time.slice(3)) + 10) % 60).padStart(2, '0');
