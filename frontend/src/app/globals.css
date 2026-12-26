@@ -2813,7 +2813,7 @@ textarea {
 
 .timeline-overrun-chip {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
@@ -2823,7 +2823,7 @@ textarea {
 
 .timeline-override-chip {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   padding: 1px 5px;
   border-radius: 999px;
@@ -2900,7 +2900,7 @@ textarea {
 
 .timeline-session-icon {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .timeline-session-title {
@@ -2914,13 +2914,25 @@ textarea {
 .timeline-chain-chip {
   flex: none;
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   color: var(--ink);
   border: 1px solid var(--border-control);
+}
+
+.danger-zone-card {
+  border-color: #f3b5b5;
+}
+
+.danger-zone-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .timeline-session-sub {

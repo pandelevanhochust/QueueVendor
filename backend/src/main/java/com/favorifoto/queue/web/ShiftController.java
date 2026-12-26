@@ -29,7 +29,7 @@ public class ShiftController {
     }
 
     @Operation(
-            summary = "Get today's GMT+7 Shift attendance records and derived on-duty Staff list",
+            summary = "Get today's GMT+7 Shift clock-in/out records and derived on-duty Staff list",
             security = @SecurityRequirement(name = "sessionCookie"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.TodayShiftsView.class))),

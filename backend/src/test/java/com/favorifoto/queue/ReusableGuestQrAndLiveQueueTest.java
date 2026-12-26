@@ -485,4 +485,65 @@ class ReusableGuestQrAndLiveQueueTest {
                 .andExpect(status().isGone())
                 .andExpect(jsonPath("$.code").value("QR_LINK_EXPIRED"));
     }
+
+    @Test
+    void delayedActiveBookingQrLinkNeverExpiresWhileSessionIsActiveAndExpiresThreeHoursAfterFinish() throws Exception {
+        // 2026-12-26 09:50 GMT+7
+        clock.set(Instant.parse("2026-12-26T02:50:00Z"));
+        Cookie owner = signUpStudio("Delayed Queue Studio", "Owner Delay", "owner-delay@studio.vn");
+        Cookie staff = createAndLoginStaff(owner, "staff.delay", "Delay Staff");
+        long room = createRoom(owner, "Delay Room", "Studio room", "Beige", 10);
+
+        // Booking scheduled 10:00-10:10 GMT+7 -> initial expiresAt = 13:10 GMT+7 (06:10:00Z)
+        JsonNode created = createBooking(staff, "Ngọc", "", """
+                [{"roomId":%d,"scheduledStart":"10:00","durationMinutes":10}]""".formatted(room));
+        long bookingId = created.path("booking").path("id").asLong();
+        long sessionId = created.path("sessions").get(0).path("id").asLong();
+
+        String token = om.readTree(
+                        mvc.perform(post("/api/board/bookings/" + bookingId + "/qr").cookie(staff))
+                                .andExpect(status().isCreated())
+                                .andReturn().getResponse().getContentAsString())
+                .path("token").asText();
+
+        // Advance >3h past originally scheduled end (13:30 GMT+7 = 06:30:00Z) while still WAITING
+        clock.set(Instant.parse("2026-12-26T06:30:00Z"));
+        mvc.perform(get("/api/guest/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.overallStatus").value("WAITING"));
+        // Guest survey submission also works while still active
+        mvc.perform(json(post("/api/guest/" + token + "/profile"), """
+                {"profile":{"firstVisit":true,"source":"walk_in"}}"""))
+                .andExpect(status().isOk());
+
+        // Start session at 13:35 GMT+7 (06:35:00Z) -> expiresAt updated to >= 13:35 + 10m + 3h = 16:45 GMT+7 (09:45:00Z)
+        clock.set(Instant.parse("2026-12-26T06:35:00Z"));
+        mvc.perform(post("/api/board/sessions/" + sessionId + "/start").cookie(staff))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/guest/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.overallStatus").value("ON_AIR"))
+                .andExpect(jsonPath("$.expiresAt").value("2026-12-26T09:45:00Z"));
+
+        // Even if ON_AIR/REMIND runs way past 3h (17:00 GMT+7 = 10:00:00Z), link still returns 200 OK while active
+        clock.set(Instant.parse("2026-12-26T10:00:00Z"));
+        mvc.perform(get("/api/guest/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.overallStatus").value("REMIND"));
+
+        // Finish at 17:05 GMT+7 (10:05:00Z) -> expiresAt recalculated to 20:05 GMT+7 (13:05:00Z)
+        clock.set(Instant.parse("2026-12-26T10:05:00Z"));
+        mvc.perform(post("/api/board/sessions/" + sessionId + "/finish").cookie(staff))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/guest/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking.overallStatus").value("DONE"))
+                .andExpect(jsonPath("$.expiresAt").value("2026-12-26T13:05:00Z"));
+
+        // 1 second past 3h after actual finish -> 410 Gone
+        clock.set(Instant.parse("2026-12-26T13:05:01Z"));
+        mvc.perform(get("/api/guest/" + token))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.code").value("QR_LINK_EXPIRED"));
+    }
 }

@@ -34,6 +34,7 @@ interface AuthValue {
   login: (loginId: string, password: string) => Promise<AuthActionResult>;
   signUp: (payload: SignUpPayload) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
+  deleteStudio: () => Promise<string | null>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<string | null>;
   refresh: () => Promise<void>;
 }
@@ -120,6 +121,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setExpired(false);
   }, []);
 
+  const deleteStudio = useCallback(async (): Promise<string | null> => {
+    try {
+      const r = await api('/api/studio', { method: 'DELETE' });
+      if (r.status === 401) {
+        setAccount(null);
+        setStudio(null);
+        setExpired(true);
+        return translateApiError(r);
+      }
+      if (!r.ok) return translateApiError(r);
+      setAccount(null);
+      setStudio(null);
+      setExpired(false);
+      return null;
+    } catch {
+      return translateApiError({ data: { code: 'NETWORK_ERROR' } });
+    }
+  }, []);
+
   const changePassword = useCallback(async (currentPassword: string, newPassword: string): Promise<string | null> => {
     try {
       const r = await api('/api/auth/password', { body: { currentPassword, newPassword } });
@@ -157,10 +177,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       signUp,
       logout,
+      deleteStudio,
       changePassword,
       refresh,
     }),
-    [ready, account, studio, expired, markExpired, login, signUp, logout, changePassword, refresh],
+    [ready, account, studio, expired, markExpired, login, signUp, logout, deleteStudio, changePassword, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

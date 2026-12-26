@@ -189,6 +189,7 @@ public class QueueBoardService {
         target.setStartedAt(now);
         target.setFinishedAt(null);
         sessionRepo.saveAndFlush(target);
+        syncQrLinkExpiration(day, target.getBookingId(), now);
 
         day.bumpRevision();
         operatingDayRepo.saveAndFlush(day);
@@ -466,7 +467,7 @@ public class QueueBoardService {
     }
 
     private void syncQrLinkExpiration(OperatingDay day, long bookingId, Instant now) {
-        qrLinkRepo.findByBookingId(bookingId).ifPresent(qrLink -> {
+        qrLinkRepo.findByBookingIdAndStudioId(bookingId, day.getStudioId()).ifPresent(qrLink -> {
             List<Session> bookingSessions = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(bookingId);
             Instant recalculated = QrLinkExpirationCalculator.computeExpiresAt(day, bookingSessions, now);
             if (!recalculated.equals(qrLink.getExpiresAt())) {

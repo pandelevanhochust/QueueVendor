@@ -37,9 +37,12 @@ public class OpenApiConfig {
                 .tags(List.of(
                         new Tag().name("Auth").description("Studio Sign-Up, Unified Login, session inspection, logout, and password change"),
                         new Tag().name("Team").description("Studio-scoped Owner Admin / Co-Admin / Staff team management"),
-                        new Tag().name("Board").description("Shared queue board operations"),
-                        new Tag().name("Guest").description("Public QR links and Guest queue status"),
-                        new Tag().name("Studio Admin").description("Studio administration endpoints"),
+                        new Tag().name("Studio & Operating Day").description("Studio settings, Operating Hours, GMT+7 Operating Days, and Studio deletion"),
+                        new Tag().name("Rooms").description("Flat Studio Rooms management (create, edit, reorder, archive, restore, delete)"),
+                        new Tag().name("Queue Board").description("Live Queue Board, chained Bookings, and Session lifecycle operations"),
+                        new Tag().name("Guest QR").description("Reusable Booking QR Links and public Guest queue status"),
+                        new Tag().name("Shifts & Cleaning").description("GMT+7 Staff Shifts and shared persisted Cleaning Tasks"),
+                        new Tag().name("Guests & Reports").description("Unified Guests & Feedback directory and Admin Daily Reports with CSV export"),
                         new Tag().name("System").description("Health check")));
     }
 }

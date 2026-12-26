@@ -33,9 +33,15 @@ public final class QrLinkExpirationCalculator {
         Instant maxActiveEnd = null;
         for (Session s : sessions) {
             if (s.getStatus().isActive()) {
-                Instant scheduledEnd = scheduledEndInstant(dayDate, s);
-                if (maxActiveEnd == null || scheduledEnd.isAfter(maxActiveEnd)) {
-                    maxActiveEnd = scheduledEnd;
+                Instant candidateEnd = scheduledEndInstant(dayDate, s);
+                if (s.getStartedAt() != null) {
+                    Instant startedEnd = s.getStartedAt().plus(Duration.ofMinutes(s.getDurationMinutes()));
+                    if (startedEnd.isAfter(candidateEnd)) {
+                        candidateEnd = startedEnd;
+                    }
+                }
+                if (maxActiveEnd == null || candidateEnd.isAfter(maxActiveEnd)) {
+                    maxActiveEnd = candidateEnd;
                 }
             }
         }

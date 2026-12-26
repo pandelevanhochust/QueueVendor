@@ -552,6 +552,9 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
 
     // 2. Navigate to Studio Admin -> Daily Reports
     await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    // Owner Admin sees Danger Zone on default Rooms & Hours tab
+    await expect(page.getByTestId('studio-danger-zone')).toBeVisible();
+
     await page.getByRole('tab', { name: 'Daily Reports' }).click();
     await expect(page.getByTestId('daily-reports-panel')).toBeVisible();
     await expect(page.getByTestId('kpi-bookings-total')).toHaveText('5');
@@ -560,9 +563,11 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await expect(page.getByTestId('reports-shifts-table')).toContainText('Mia Staff');
     await expect(page.getByTestId('reports-shifts-table')).toContainText('7.5h');
 
-    // One-click CSV Export triggers /api/admin/reports/export.csv
+    // Changing date inputs and clicking Export CSV immediately exports the visible date range
+    await page.locator('#report-from-date').fill('2026-12-20');
+    await page.locator('#report-to-date').fill('2026-12-26');
     await page.getByTestId('reports-export-csv-btn').click();
-    await expect.poll(() => csvExportUrl).toContain('/api/admin/reports/export.csv');
+    await expect.poll(() => csvExportUrl).toContain('/api/admin/reports/export.csv?from=2026-12-20&to=2026-12-26');
 
     await assertNoSeriousAxeViolations(page, 'Admin Daily Reports (EN)');
 
@@ -591,7 +596,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await assertNoSeriousAxeViolations(page, 'Admin Guest Screen Preview (EN)');
   });
 
-  test('Staff: Today-only Guests directory lock, quick QR modal, and clean Guest Screen Preview access without top-bar clutter', async ({
+  test('Staff: Today-only Guests directory lock and Guest Screen Preview inside Studio Admin (admin tabs hidden)', async ({
     page,
   }) => {
     await installStudioMocks(page, 'STAFF');
@@ -599,8 +604,8 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await page.getByRole('button', { name: /EN — English/ }).click();
 
     const visibleNav = page.locator('nav:visible');
-    await expect(visibleNav.getByRole('button')).toHaveCount(3);
-    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toHaveCount(0);
+    await expect(visibleNav.getByRole('button')).toHaveCount(4);
+    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toBeVisible();
 
     await visibleNav.getByRole('button', { name: 'Guests & Feedback' }).click();
     await expect(page.getByTestId('guests-today-lock-badge')).toContainText('2026-12-26');
@@ -610,13 +615,49 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
 
     await assertNoSeriousAxeViolations(page, 'Staff Guests & Feedback (EN)');
 
-    // Staff opens Guest Screen Preview cleanly via section toggle button
-    await page.getByTestId('staff-guest-preview-toggle').click();
+    // Staff opens Guest Screen Preview inside Studio Admin (only Guest Screen Preview tab is visible)
+    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    await expect(page.getByRole('tab', { name: 'Guest Screen Preview' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Rooms & Hours' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Team' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Daily Reports' })).toHaveCount(0);
+    await expect(page.getByTestId('studio-danger-zone')).toHaveCount(0);
     await expect(page.getByTestId('guest-screen-preview-panel')).toBeVisible();
     await page.getByTestId('preview-state-finished').click();
     await expect(page.getByTestId('guest-rating-card')).toBeVisible();
 
     await assertNoSeriousAxeViolations(page, 'Staff Guest Screen Preview (EN)');
+  });
+
+  test('Owner Admin Danger Zone deletes Studio after name confirmation and logs out cleanly', async ({
+    page,
+  }) => {
+    let deleteCalled = false;
+    await installStudioMocks(page, 'OWNER_ADMIN');
+    await page.route('**/api/studio', (route) => {
+      if (route.request().method() === 'DELETE') {
+        deleteCalled = true;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true }),
+        });
+      }
+      return route.fallback();
+    });
+
+    await page.goto('/');
+    await page.getByRole('button', { name: /EN — English/ }).click();
+
+    await page.locator('nav:visible').getByRole('button', { name: 'Studio Admin' }).click();
+    await expect(page.getByTestId('studio-danger-zone')).toBeVisible();
+    await page.getByTestId('delete-studio-open-btn').click();
+    await expect(page.getByTestId('delete-studio-confirm-input')).toBeVisible();
+    await page.getByTestId('delete-studio-confirm-input').fill(STUDIO_SETTINGS.name);
+    await page.getByRole('button', { name: 'Delete Studio permanently' }).click();
+
+    await expect.poll(() => deleteCalled).toBe(true);
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   });
 
   test('Full-App WCAG 2.1 AA regression sweep in both VI and EN across all 4 sections & Studio Admin tabs', async ({
@@ -647,7 +688,8 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await assertNoSeriousAxeViolations(page, 'Studio Admin Team (VI)');
 
     await page.getByRole('tab', { name: 'Báo cáo ngày' }).click();
-    await expect(page.getByTestId('daily-reports-panel')).toBeVisible();
+    await expect(page.getByTestId('kpi-bookings-total')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tải lại' })).toBeEnabled();
     await assertNoSeriousAxeViolations(page, 'Studio Admin Daily Reports (VI)');
 
     await page.getByRole('tab', { name: 'Xem trước màn hình Khách' }).click();

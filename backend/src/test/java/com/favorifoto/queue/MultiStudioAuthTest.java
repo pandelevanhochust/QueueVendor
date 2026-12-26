@@ -260,7 +260,7 @@ class MultiStudioAuthTest {
         mvc.perform(get("/api/auth/me").cookie(refreshed))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(false));
-        mvc.perform(get("/api/state").cookie(refreshed))
+        mvc.perform(get("/api/board").cookie(refreshed))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
         assertEquals(0, sessionRepo.findAll().stream().filter(s -> s.getExpiresAt().isAfter(clock.instant())).count());
@@ -405,7 +405,7 @@ class MultiStudioAuthTest {
                         """
                         {"loginId":"rogue","displayName":"Rogue","role":"STAFF","password":"secret1"}"""))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/manager/storage").cookie(staffA1)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/reports").cookie(staffA1)).andExpect(status().isForbidden());
         mvc.perform(delete("/api/studio").cookie(staffA1)).andExpect(status().isForbidden());
 
         // Instant session revocation on password reset by Co-Admin
@@ -416,7 +416,7 @@ class MultiStudioAuthTest {
         mvc.perform(get("/api/auth/me").cookie(staffA1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(false));
-        mvc.perform(get("/api/state").cookie(staffA1)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/board").cookie(staffA1)).andExpect(status().isUnauthorized());
 
         // Staff logs in with new password, then Co-Admin deactivates -> session immediately revoked & login blocked
         Cookie staffA1New = mvc.perform(json(post("/api/auth/login"),
@@ -458,5 +458,71 @@ class MultiStudioAuthTest {
                         """
                         {"loginId":"bob@beta.vn","password":"password123"}"""))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deleteStudioSucceedsWhenStudioHasRoomsBookingsSessionsQrLinksShiftsAndCleaningTasks() throws Exception {
+        // Sign up Studio C with full operational records + Studio D to verify tenant isolation on delete
+        Cookie ownerC = mvc.perform(json(post("/api/auth/signup"),
+                        """
+                        {"studioName":"Studio Gamma","ownerName":"Gamma Owner","email":"owner@gamma.vn","password":"password123"}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getCookie("favori_session");
+        Cookie ownerD = mvc.perform(json(post("/api/auth/signup"),
+                        """
+                        {"studioName":"Studio Delta","ownerName":"Delta Owner","email":"owner@delta.vn","password":"password123"}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getCookie("favori_session");
+
+        // Create Staff, Room, Booking+Session, QR Link, Shift, and Cleaning Task in Studio C
+        mvc.perform(json(post("/api/team/accounts").cookie(ownerC),
+                        """
+                        {"loginId":"staff.gamma","displayName":"Gamma Staff","role":"STAFF","password":"secret1"}"""))
+                .andExpect(status().isCreated());
+        Cookie staffC = mvc.perform(json(post("/api/auth/login"),
+                        """
+                        {"loginId":"staff.gamma","password":"secret1"}"""))
+                .andExpect(status().isOk()).andReturn().getResponse().getCookie("favori_session");
+
+        long roomC = om.readTree(mvc.perform(json(post("/api/rooms").cookie(ownerC),
+                        """
+                        {"name":"Gamma Room","description":"Main","backdropTheme":"White","defaultDurationMinutes":10}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("id").asLong();
+
+        long bookingC = om.readTree(mvc.perform(json(post("/api/board/bookings").cookie(staffC),
+                        """
+                        {"guestName":"Gamma Guest","staffNote":"Test","segments":[{"roomId":%d,"scheduledStart":"10:00","durationMinutes":10}]}"""
+                                .formatted(roomC)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("booking").path("id").asLong();
+
+        String qrTokenC = om.readTree(mvc.perform(post("/api/board/bookings/" + bookingC + "/qr").cookie(staffC))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("token").asText();
+
+        mvc.perform(json(post("/api/shifts").cookie(staffC), "{\"action\":\"IN\"}")).andExpect(status().isOk());
+        mvc.perform(json(post("/api/cleaning/complete").cookie(staffC), "{}")).andExpect(status().isOk());
+
+        // Create a Room in Studio D to prove Studio D is unaffected
+        mvc.perform(json(post("/api/rooms").cookie(ownerD),
+                        """
+                        {"name":"Delta Room","description":"","backdropTheme":"","defaultDurationMinutes":10}"""))
+                .andExpect(status().isCreated());
+
+        // Owner C deletes Studio C cleanly without FK cascade violation
+        mvc.perform(delete("/api/studio").cookie(ownerC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ok").value(true));
+
+        // Studio C accounts, sessions, and QR Link are completely gone
+        mvc.perform(get("/api/auth/me").cookie(ownerC))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authenticated").value(false));
+        mvc.perform(get("/api/guest/" + qrTokenC))
+                .andExpect(status().isNotFound());
+
+        // Studio D remains completely intact
+        mvc.perform(get("/api/rooms").cookie(ownerD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rooms.length()").value(1))
+                .andExpect(jsonPath("$.rooms[0].name").value("Delta Room"));
     }
 }

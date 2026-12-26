@@ -46,7 +46,7 @@ class PlatformFoundationTest {
 
     @Test
     void structuredErrorEnvelopeReturnedForApiAndBodyErrors() throws Exception {
-        mvc.perform(get("/api/state"))
+        mvc.perform(get("/api/board"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"))
                 .andExpect(jsonPath("$.params").isMap())
@@ -77,7 +77,10 @@ class PlatformFoundationTest {
                 .andExpect(jsonPath("$.components.schemas.Error.properties.message").exists())
                 .andExpect(jsonPath("$.paths['/api/auth/signup'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/team/accounts'].post.responses['201']").exists())
-                .andExpect(jsonPath("$.paths['/api/guest-link'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/board/bookings/{bookingId}/qr'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/state']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/manager/storage']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/guest-link']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/guest']").doesNotExist());
     }
@@ -91,7 +94,7 @@ class PlatformFoundationTest {
     @Test
     void corsAllowsAllRestMethodsWithCredentials() throws Exception {
         for (String method : new String[]{"GET", "POST", "PUT", "PATCH", "DELETE"}) {
-            mvc.perform(options("/api/state")
+            mvc.perform(options("/api/board")
                             .header(HttpHeaders.ORIGIN, "http://localhost:3000")
                             .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, method))
                     .andExpect(status().isOk())

@@ -91,25 +91,32 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [cleaningBusy, setCleaningBusy] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
   const [activeSection, setActiveSectionState] = useState<NavSection>('queue');
-  const [adminTab, setAdminTab] = useState<AdminTab>('rooms-hours');
+  const [adminTab, setAdminTabState] = useState<AdminTab>('rooms-hours');
   const [quickSetupSkipped, setQuickSetupSkipped] = useState(false);
 
   const studioId = auth.studio?.id;
 
-  // Enforce role gating whenever activeSection is set or role changes
+  // Enforce role gating: STAFF may open Studio Admin strictly to view Guest Screen Preview
   const setActiveSection = useCallback((section: NavSection) => {
     if (section === 'admin' && !authRef.current.isAdmin) {
-      setActiveSectionState('queue');
-      return;
+      setAdminTabState('guest-preview');
     }
     setActiveSectionState(section);
   }, []);
 
-  useEffect(() => {
-    if (!auth.isAdmin && activeSection === 'admin') {
-      setActiveSectionState('queue');
+  const setAdminTab = useCallback((tab: AdminTab) => {
+    if (!authRef.current.isAdmin) {
+      setAdminTabState('guest-preview');
+      return;
     }
-  }, [auth.isAdmin, activeSection]);
+    setAdminTabState(tab);
+  }, []);
+
+  useEffect(() => {
+    if (!auth.isAdmin && adminTab !== 'guest-preview') {
+      setAdminTabState('guest-preview');
+    }
+  }, [auth.isAdmin, adminTab]);
 
   useEffect(() => {
     if (!auth.isAuthed) {
@@ -120,17 +127,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setCleaningStatus(null);
       setCleaningBusy(false);
       setActiveSectionState('queue');
-      setAdminTab('rooms-hours');
+      setAdminTabState('rooms-hours');
       setConnectionStatus('online');
       return;
     }
+    setAdminTabState(auth.isAdmin ? 'rooms-hours' : 'guest-preview');
     try {
       const skipped = window.localStorage.getItem(skipKeyFor(studioId)) === '1';
       setQuickSetupSkipped(skipped);
     } catch {
       setQuickSetupSkipped(false);
     }
-  }, [auth.isAuthed, studioId]);
+  }, [auth.isAuthed, auth.isAdmin, studioId]);
 
   const refreshCleaning = useCallback(async () => {
     if (!authRef.current.isAuthed) return;
@@ -465,6 +473,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       activeSection,
       setActiveSection,
       adminTab,
+      setAdminTab,
       quickSetupSkipped,
       skipQuickSetup,
       resumeQuickSetup,

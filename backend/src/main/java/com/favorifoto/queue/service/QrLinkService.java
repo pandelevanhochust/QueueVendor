@@ -322,8 +322,13 @@ public class QrLinkService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR_LINK_NOT_FOUND",
                         "Không tìm thấy Liên kết QR này"));
         if (now.isAfter(qrLink.getExpiresAt())) {
-            throw new ApiException(HttpStatus.GONE, "QR_LINK_EXPIRED",
-                    "Liên kết QR đã hết hạn sau 3 giờ kể từ khi hoàn tất buổi chụp");
+            List<Session> bookingSessions = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(
+                    qrLink.getBookingId());
+            boolean hasActiveSession = bookingSessions.stream().anyMatch(s -> s.getStatus().isActive());
+            if (!hasActiveSession) {
+                throw new ApiException(HttpStatus.GONE, "QR_LINK_EXPIRED",
+                        "Liên kết QR đã hết hạn sau 3 giờ kể từ khi hoàn tất buổi chụp");
+            }
         }
         return qrLink;
     }

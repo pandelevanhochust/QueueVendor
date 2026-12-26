@@ -12,7 +12,6 @@ import type {
   Rating,
   SessionStatus,
 } from '@/lib/types';
-import { GuestScreenPreviewPanel } from '../admin/GuestScreenPreviewPanel';
 import { InlineAlert } from '../InlineAlert';
 import { BookingQrModal } from '../queue/BookingQrModal';
 
@@ -68,9 +67,6 @@ export function GuestsFeedbackSection() {
   const studio = useStudio();
 
   const today = studio.operatingDay?.dayDate || gmt7TodayIso();
-
-  // Staff access to Guest Screen Preview without top-bar clutter or extra primary nav tabs
-  const [staffPreviewOpen, setStaffPreviewOpen] = useState(false);
 
   // Filter form state
   const [fromDate, setFromDate] = useState<string>(today);
@@ -202,27 +198,9 @@ export function GuestsFeedbackSection() {
               : t('queue:guestsSection.subtitleStaff')}
           </p>
         </div>
-
-        {!auth.isAdmin ? (
-          <div className="guests-heading-actions">
-            <Button
-              className="touch-btn"
-              onClick={() => setStaffPreviewOpen((open) => !open)}
-              data-testid="staff-guest-preview-toggle"
-            >
-              {staffPreviewOpen
-                ? t('queue:guestsSection.backToDirectory')
-                : t('queue:guestsSection.openGuestPreview')}
-            </Button>
-          </div>
-        ) : null}
       </div>
 
-      {!auth.isAdmin && staffPreviewOpen ? (
-        <GuestScreenPreviewPanel showCustomizationSlot={false} />
-      ) : (
-        <>
-          {/* Filter card */}
+      {/* Filter card */}
           <section className="card admin-card" aria-labelledby="guests-filter-heading">
             <div className="cardhead guests-filter-head">
               <div>
@@ -579,10 +557,8 @@ export function GuestsFeedbackSection() {
                   </tbody>
                 </table>
               </div>
-            </section>
-          ) : null}
-        </>
-      )}
+        </section>
+      ) : null}
 
       {qrTarget ? (
         <BookingQrModal

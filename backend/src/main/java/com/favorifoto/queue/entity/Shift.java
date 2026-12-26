@@ -23,8 +23,11 @@ public class Shift {
     @Column(name = "operating_day_id", nullable = false)
     private Long operatingDayId;
 
-    @Column(name = "account_id", nullable = false)
+    @Column(name = "account_id")
     private Long accountId;
+
+    @Column(name = "staff_display_name", nullable = false, length = 120)
+    private String staffDisplayName = "";
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 8)
@@ -43,6 +46,8 @@ public class Shift {
     public void setOperatingDayId(Long operatingDayId) { this.operatingDayId = operatingDayId; }
     public Long getAccountId() { return accountId; }
     public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public String getStaffDisplayName() { return staffDisplayName; }
+    public void setStaffDisplayName(String staffDisplayName) { this.staffDisplayName = staffDisplayName == null ? "" : staffDisplayName; }
     public ShiftAction getAction() { return action; }
     public void setAction(ShiftAction action) { this.action = action; }
     public Long getRecordedById() { return recordedById; }

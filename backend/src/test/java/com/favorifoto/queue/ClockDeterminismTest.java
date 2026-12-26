@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.favorifoto.queue.config.ClockConfig;
 import jakarta.servlet.http.Cookie;
 import java.time.Clock;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.MockMvc;
 })
 class ClockDeterminismTest {
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper om;
     @Autowired MutableClock mutableClock;
 
     @TestConfiguration
@@ -81,16 +83,27 @@ class ClockDeterminismTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getCookie("favori_session");
 
-        String board = """
-                {"options":[{"room":"Studio 1","label":"A","slots":{"10:00":{"number":1,"name":"Lan","status":"waiting"}}}],
-                 "nextGuest":2,"checkedIn":[],"activeGuest":null}""";
-        mvc.perform(post("/api/state").cookie(owner).contentType(MediaType.APPLICATION_JSON).content(board))
-                .andExpect(status().isOk());
+        long roomId = om.readTree(mvc.perform(post("/api/rooms")
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Studio 1","description":"","backdropTheme":"Cream","defaultDurationMinutes":10}"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
 
-        long expectedStartMillis = mutableClock.millis();
-        mvc.perform(post("/api/board/rounds/1/start").cookie(owner))
+        long sessionId = om.readTree(mvc.perform(post("/api/board/bookings")
+                        .cookie(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"guestName":"Lan","staffNote":"","segments":[{"roomId":%d,"scheduledStart":"10:00","durationMinutes":10}]}"""
+                                .formatted(roomId)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString()).path("sessions").get(0).path("id").asLong();
+
+        String expectedStartIso = mutableClock.instant().toString();
+        mvc.perform(post("/api/board/sessions/" + sessionId + "/start").cookie(owner))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.state.options[0].slots['10:00'].startedAt").value(expectedStartMillis));
+                .andExpect(jsonPath("$.session.startedAt").value(expectedStartIso));
 
         // 5 failed logins trigger 429 RATE_LIMITED with params.minutes = 15
         for (int i = 0; i < 5; i++) {
@@ -115,7 +128,7 @@ class ClockDeterminismTest {
 
         // Advance clock past 12-hour session TTL: session expires deterministically
         mutableClock.advance(Duration.ofHours(13));
-        mvc.perform(get("/api/state").cookie(owner))
+        mvc.perform(get("/api/board").cookie(owner))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTH_REQUIRED"));
     }

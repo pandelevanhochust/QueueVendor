@@ -12,7 +12,6 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,25 +44,25 @@ public class OperatingDayService {
     /**
      * Resolves today's Operating Day in GMT+7 for the given Studio, lazily creating it on first access
      * after 00:00 GMT+7 with ticket #1 and revision 0.
+     * Serializes first-insert races via a PESSIMISTIC_WRITE lock on the parent Studio row so concurrent
+     * initial page-load calls (/api/operating-day/today, /api/board, /api/cleaning/status) never collide.
      */
     @Transactional
     public OperatingDay getOrCreateToday(long studioId) {
         LocalDate today = todayDate();
         return days.findByStudioIdAndDayDate(studioId, today).orElseGet(() -> {
-            Studio studio = studios.findById(studioId)
+            Studio studio = studios.lockById(studioId)
                     .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Studio"));
-            OperatingDay created = new OperatingDay();
-            created.setStudioId(studioId);
-            created.setDayDate(today);
-            created.setOpenTime(studio.getDefaultOpenTime());
-            created.setCloseTime(studio.getDefaultCloseTime());
-            created.setNextTicketNumber(1);
-            created.setRevision(0);
-            try {
+            return days.findByStudioIdAndDayDate(studioId, today).orElseGet(() -> {
+                OperatingDay created = new OperatingDay();
+                created.setStudioId(studioId);
+                created.setDayDate(today);
+                created.setOpenTime(studio.getDefaultOpenTime());
+                created.setCloseTime(studio.getDefaultCloseTime());
+                created.setNextTicketNumber(1);
+                created.setRevision(0);
                 return days.saveAndFlush(created);
-            } catch (DataIntegrityViolationException race) {
-                return days.findByStudioIdAndDayDate(studioId, today).orElseThrow(() -> race);
-            }
+            });
         });
     }
 
@@ -76,6 +75,12 @@ public class OperatingDayService {
         OperatingDay day = getOrCreateToday(studioId);
         return days.lockById(day.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Ngày hoạt động"));
+    }
+
+    /** Acquires a PESSIMISTIC_WRITE lock on today's Operating Day if it already exists. */
+    @Transactional
+    public void lockTodayIfPresent(long studioId) {
+        days.lockByStudioIdAndDayDate(studioId, todayDate());
     }
 
     /** Bumps today's Operating Day revision if lazily created, so board polls pick up Room changes immediately. */

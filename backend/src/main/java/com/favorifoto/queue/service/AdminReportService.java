@@ -432,28 +432,38 @@ public class AdminReportService {
             }
         }
 
-        // Real Staff shift hours computed from IN/OUT pairs per (operatingDayId, accountId)
-        Map<Long, StaffShiftAgg> staffAggByAccount = new HashMap<>();
-        Map<Long, Map<Long, List<Shift>>> shiftsByDayAndAccount = new HashMap<>();
+        // Real Staff shift hours computed from IN/OUT pairs per (operatingDayId, staffKey)
+        // Preserves shift history after an Account is deleted via staffDisplayName snapshot.
+        Map<String, StaffShiftAgg> staffAggByKey = new HashMap<>();
+        Map<Long, Map<String, List<Shift>>> shiftsByDayAndKey = new HashMap<>();
         for (Shift sh : data.shifts) {
-            shiftsByDayAndAccount
+            shiftsByDayAndKey
                     .computeIfAbsent(sh.getOperatingDayId(), k -> new HashMap<>())
-                    .computeIfAbsent(sh.getAccountId(), k -> new ArrayList<>())
+                    .computeIfAbsent(shiftStaffKey(sh), k -> new ArrayList<>())
                     .add(sh);
         }
 
-        for (Map.Entry<Long, Map<Long, List<Shift>>> dayEntry : shiftsByDayAndAccount.entrySet()) {
+        for (Map.Entry<Long, Map<String, List<Shift>>> dayEntry : shiftsByDayAndKey.entrySet()) {
             OperatingDay day = data.dayById.get(dayEntry.getKey());
             boolean isToday = day != null && day.getDayDate().equals(range.today());
             DayMetrics dm = dayMetricsById.get(dayEntry.getKey());
 
-            for (Map.Entry<Long, List<Shift>> accEntry : dayEntry.getValue().entrySet()) {
-                long accId = accEntry.getKey();
+            for (Map.Entry<String, List<Shift>> accEntry : dayEntry.getValue().entrySet()) {
+                String staffKey = accEntry.getKey();
                 List<Shift> events = accEntry.getValue();
                 events.sort(Comparator.comparing(Shift::getRecordedAt).thenComparingLong(Shift::getId));
 
-                StaffShiftAgg agg = staffAggByAccount.computeIfAbsent(
-                        accId, id -> new StaffShiftAgg(id, data.accountById.get(id)));
+                Shift sample = events.get(0);
+                Long accId = sample.getAccountId();
+                Account account = accId != null ? data.accountById.get(accId) : null;
+                String snapshotName = events.stream()
+                        .map(Shift::getStaffDisplayName)
+                        .filter(n -> n != null && !n.isBlank())
+                        .findFirst()
+                        .orElse(null);
+
+                StaffShiftAgg agg = staffAggByKey.computeIfAbsent(
+                        staffKey, k -> new StaffShiftAgg(accId, account, snapshotName));
                 agg.shiftEventsCount += events.size();
 
                 Instant openIn = null;
@@ -476,14 +486,14 @@ public class AdminReportService {
                     }
                 }
 
-                if (openIn != null && isToday && !range.now().isBefore(openIn)) {
+                if (openIn != null && isToday && account != null && !range.now().isBefore(openIn)) {
                     daySeconds += Duration.between(openIn, range.now()).getSeconds();
                 }
 
                 if (hadInThisDay && day != null) {
                     agg.daysWorked.add(day.getDayDate());
                 }
-                if (isToday && lastEvent != null && lastEvent.getAction() == ShiftAction.IN) {
+                if (isToday && account != null && lastEvent != null && lastEvent.getAction() == ShiftAction.IN) {
                     agg.currentlyOnDuty = true;
                 }
 
@@ -494,7 +504,7 @@ public class AdminReportService {
             }
         }
 
-        List<StaffShiftAgg> staffAggs = new ArrayList<>(staffAggByAccount.values());
+        List<StaffShiftAgg> staffAggs = new ArrayList<>(staffAggByKey.values());
         staffAggs.sort(Comparator
                 .comparingLong((StaffShiftAgg a) -> a.workedSeconds).reversed()
                 .thenComparing(a -> a.displayName, String.CASE_INSENSITIVE_ORDER));
@@ -667,8 +677,16 @@ public class AdminReportService {
         }
     }
 
+    private static String shiftStaffKey(Shift sh) {
+        if (sh.getAccountId() != null) {
+            return "acc:" + sh.getAccountId();
+        }
+        String name = sh.getStaffDisplayName() != null ? sh.getStaffDisplayName().trim() : "";
+        return "former:" + name.toLowerCase(Locale.ROOT);
+    }
+
     private static final class StaffShiftAgg {
-        final long accountId;
+        final Long accountId;
         final String displayName;
         final String role;
         final boolean active;
@@ -677,9 +695,15 @@ public class AdminReportService {
         long workedSeconds;
         boolean currentlyOnDuty;
 
-        StaffShiftAgg(long accountId, Account account) {
+        StaffShiftAgg(Long accountId, Account account, String snapshotDisplayName) {
             this.accountId = accountId;
-            this.displayName = account != null ? account.getDisplayName() : ("Account #" + accountId);
+            if (account != null) {
+                this.displayName = account.getDisplayName();
+            } else if (snapshotDisplayName != null && !snapshotDisplayName.isBlank()) {
+                this.displayName = snapshotDisplayName;
+            } else {
+                this.displayName = accountId != null ? ("Account #" + accountId) : "Former Staff";
+            }
             this.role = account != null ? account.getRole().name() : "STAFF";
             this.active = account != null && account.isActive();
         }

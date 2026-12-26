@@ -277,7 +277,7 @@ export function QueueTimeline({
           <div className="sub">{t('queue:timeline.subtitle')}</div>
         </div>
         <div className="timeline-toolbar">
-          <div className="timeline-legend" aria-label="Status legend">
+          <div className="timeline-legend" aria-label={t('queue:timeline.legendAria')}>
             <span className="status-badge status-badge--waiting">
               <span aria-hidden="true">◷</span> {t('queue:statuses.waiting')}
             </span>
