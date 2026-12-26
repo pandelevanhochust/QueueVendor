@@ -51,6 +51,7 @@
   "INVALID_CLEANING_INTERVAL": "Cleaning interval must be between {{min}} and {{max}} minutes.",
   "CLEANING_CHECKLIST_REQUIRED": "Please include at least one Cleaning Task checklist item.",
   "CLEANING_NOT_DUE": "No Cleaning Task is currently due to snooze.",
+  "INVALID_DATE_RANGE": "Start date must be on or before end date (YYYY-MM-DD).",
   "NETWORK_ERROR": "Unable to reach the server. Please check your connection and retry.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again shortly.",
   "UNKNOWN_ERROR": "An unexpected error occurred. Please try again."
