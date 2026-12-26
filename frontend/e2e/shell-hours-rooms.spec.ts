@@ -393,7 +393,7 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     expect(adminSerious, JSON.stringify(adminSerious, null, 2)).toEqual([]);
   });
 
-  test('Staff role hides Studio Admin and mobile viewport renders >=44px bottom tab bar passing WCAG 2.1 AA', async ({
+  test('Staff role exposes only Guest Screen Preview inside Studio Admin and mobile viewport renders >=44px bottom tab bar passing WCAG 2.1 AA', async ({
     page,
     viewport,
   }) => {
@@ -521,13 +521,12 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await expect(visibleNav.getByRole('button', { name: 'Queue Board' })).toBeVisible();
     await expect(visibleNav.getByRole('button', { name: 'Shifts & Cleaning' })).toBeVisible();
     await expect(visibleNav.getByRole('button', { name: 'Guests & Feedback' })).toBeVisible();
-    // Role-gated: Staff never sees Studio Admin
-    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toHaveCount(0);
+    await expect(visibleNav.getByRole('button', { name: 'Studio Admin' })).toBeVisible();
 
     // Check touch targets on visible navigation buttons (>= 44px height & width)
     const navButtons = visibleNav.getByRole('button');
     const count = await navButtons.count();
-    expect(count).toBe(3);
+    expect(count).toBe(4);
     for (let i = 0; i < count; i++) {
       const box = await navButtons.nth(i).boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -543,7 +542,15 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
       await expect(page.locator('.mobile-bottom-nav')).toBeHidden();
     }
 
-    // Navigate through Shifts & Cleaning and Guests & Feedback placeholders cleanly
+    // Role-gated: Staff opening Studio Admin sees ONLY Guest Screen Preview tab (admin tabs hidden)
+    await visibleNav.getByRole('button', { name: 'Studio Admin' }).click();
+    await expect(page.getByRole('tab', { name: 'Guest Screen Preview' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Rooms & Hours' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Team' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Daily Reports' })).toHaveCount(0);
+    await expect(page.getByTestId('studio-danger-zone')).toHaveCount(0);
+
+    // Navigate through Shifts & Cleaning and Guests & Feedback cleanly
     await visibleNav.getByRole('button', { name: 'Shifts & Cleaning' }).click();
     await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
     await expect(page.getByText('08:30 SA')).toHaveCount(0);

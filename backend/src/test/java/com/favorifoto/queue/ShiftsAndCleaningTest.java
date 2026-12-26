@@ -359,13 +359,16 @@ class ShiftsAndCleaningTest {
                 .andExpect(jsonPath("$.snoozedUntilTime").value("10:25"))
                 .andExpect(jsonPath("$.nextDueTime").value("10:25"));
 
-        // At 10:15 GMT+7, Owner Admin also sees SNOOZED (not due)
+        // At 10:15 GMT+7, Owner Admin also sees SNOOZED (not due) and double-snooze is rejected with 409 CLEANING_NOT_DUE
         clock.set(Instant.parse("2026-12-27T03:15:00Z"));
         mvc.perform(get("/api/cleaning/status").cookie(ownerA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SNOOZED"))
                 .andExpect(jsonPath("$.isDue").value(false))
                 .andExpect(jsonPath("$.snoozedUntilTime").value("10:25"));
+        mvc.perform(json(post("/api/cleaning/snooze").cookie(ownerA), "{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLEANING_NOT_DUE"));
 
         // At 10:25 GMT+7 (20 min snooze elapsed), task becomes DUE again
         clock.set(Instant.parse("2026-12-27T03:25:00Z"));

@@ -7,7 +7,7 @@
   "clockOut": "Clock out",
   "attendance": {
     "title": "Staff Shifts",
-    "subtitle": "Authoritative GMT+7 attendance for today's Operating Day.",
+    "subtitle": "Authoritative GMT+7 shift records for today's Operating Day.",
     "myShiftTitle": "Your shift",
     "onDutySince": "On duty since {{time}} GMT+7",
     "offDuty": "Currently off duty",
@@ -25,7 +25,7 @@
     "assistClockOutSuccess": "Clocked out {{name}} at {{time}} GMT+7",
     "onDutyHeading": "Currently on duty",
     "emptyOnDuty": "No staff members are currently clocked in.",
-    "checkedInAt": "Checked in {{time}} GMT+7",
+    "checkedInAt": "Clocked in {{time}} GMT+7",
     "recordedBy": "Recorded by {{name}}",
     "logHeading": "Today's shift log",
     "logEmpty": "No shift clock-in/out events recorded yet today.",

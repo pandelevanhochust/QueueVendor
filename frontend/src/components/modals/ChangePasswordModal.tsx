@@ -4,16 +4,18 @@ import { Button, Input } from 'antd';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
-import { useQueue } from '@/context/QueueContext';
 import { useNotify } from '@/lib/notify';
 import { Frame } from '../Frame';
 import { InlineAlert } from '../InlineAlert';
 
+interface ChangePasswordModalProps {
+  onClose: () => void;
+}
+
 /** In-app self password change available to Owner Admin, Co-Admin, and Staff. */
-export function ChangePasswordModal() {
+export function ChangePasswordModal({ onClose }: ChangePasswordModalProps) {
   const { t } = useTranslation('auth');
   const auth = useAuth();
-  const q = useQueue();
   const notify = useNotify();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -50,11 +52,11 @@ export function ChangePasswordModal() {
       return;
     }
     notify.success(t('password.updated'));
-    q.closeModal();
+    onClose();
   };
 
   return (
-    <Frame title={t('password.title')} subtitle={t('password.subtitle')} onClose={q.closeModal}>
+    <Frame title={t('password.title')} subtitle={t('password.subtitle')} onClose={onClose}>
       {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="auth-form">
         <div className="auth-field">

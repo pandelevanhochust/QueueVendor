@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Authenticated Staff/Admin endpoint for persistent reusable Booking QR Links.
  */
 @RestController
-@Tag(name = "Guest")
+@Tag(name = "Guest QR")
 public class QrLinkController {
     private final QrLinkService qrLinks;
     private final Auth auth;

@@ -121,6 +121,8 @@ public class RoomService {
     @Transactional
     public Map<String, Object> archive(long studioId, long roomId) {
         Room room = findOwned(studioId, roomId);
+        // Lock today's OperatingDay before checking active Sessions to prevent concurrent booking TOCTOU races.
+        operatingDays.lockTodayIfPresent(studioId);
         LocalDate today = operatingDays.todayDate();
         if (sessionGuard.hasActiveSessionsToday(studioId, roomId, today)) {
             throw new ApiException(HttpStatus.CONFLICT, "ROOM_HAS_ACTIVE_SESSIONS",
@@ -144,6 +146,8 @@ public class RoomService {
     @Transactional
     public void delete(long studioId, long roomId) {
         Room room = findOwned(studioId, roomId);
+        // Lock today's OperatingDay before checking Session references to prevent concurrent booking TOCTOU races.
+        operatingDays.lockTodayIfPresent(studioId);
         LocalDate today = operatingDays.todayDate();
         if (sessionGuard.hasHistoricalSessions(studioId, roomId)
                 || sessionGuard.hasActiveSessionsToday(studioId, roomId, today)) {

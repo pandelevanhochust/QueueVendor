@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -514,5 +515,73 @@ class GuestsReportsTest {
         // Embedded comma, quote, and newline properly RFC-4180 quoted
         assertTrue(csv.contains("\"Ghi chú, có \"\"dấu ngoặc\"\"\nvà xuống dòng\""),
                 "Embedded comma/quote/newline must be RFC-4180 quoted. Actual CSV:\n" + csv);
+    }
+
+    @Test
+    void dailyReportsAndShiftLog_preserveShiftHistoryAfterStaffAccountsAreDeleted() throws Exception {
+        // 2026-12-23 09:00 GMT+7
+        clock.set(Instant.parse("2026-12-23T02:00:00Z"));
+
+        Cookie owner = signUpStudio("Favori History Studio", "Chủ Studio", "owner-hist@favori.vn");
+        long linhId = createTeamAccount(owner, "linh.former", "Linh Former", "STAFF", "staff123");
+        long minhId = createTeamAccount(owner, "minh.former", "Minh Former", "STAFF", "staff123");
+
+        // Linh clocks IN 09:00 -> OUT 11:30 (150m = 2.5h); Minh clocks IN 10:00 -> OUT 11:00 (60m = 1.0h)
+        mvc.perform(json(post("/api/shifts").cookie(owner),
+                        """
+                        {"accountId":%d,"action":"IN"}""".formatted(linhId)))
+                .andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(60)); // 10:00
+        mvc.perform(json(post("/api/shifts").cookie(owner),
+                        """
+                        {"accountId":%d,"action":"IN"}""".formatted(minhId)))
+                .andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(60)); // 11:00
+        mvc.perform(json(post("/api/shifts").cookie(owner),
+                        """
+                        {"accountId":%d,"action":"OUT"}""".formatted(minhId)))
+                .andExpect(status().isOk());
+
+        clock.advance(Duration.ofMinutes(30)); // 11:30
+        mvc.perform(json(post("/api/shifts").cookie(owner),
+                        """
+                        {"accountId":%d,"action":"OUT"}""".formatted(linhId)))
+                .andExpect(status().isOk());
+
+        // Permanently delete BOTH Staff accounts
+        mvc.perform(delete("/api/team/accounts/" + linhId).cookie(owner)).andExpect(status().isOk());
+        mvc.perform(delete("/api/team/accounts/" + minhId).cookie(owner)).andExpect(status().isOk());
+
+        // Today's shift log preserves all 4 events with snapshotted display names
+        mvc.perform(get("/api/shifts/today").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.onDutyCount").value(0))
+                .andExpect(jsonPath("$.events", hasSize(4)))
+                .andExpect(jsonPath("$.events[0].accountName").value("Linh Former"))
+                .andExpect(jsonPath("$.events[1].accountName").value("Minh Former"));
+
+        // Daily Reports preserve BOTH former staff members' hours separately without erasure or collision
+        mvc.perform(get("/api/admin/reports?from=2026-12-23&to=2026-12-23").cookie(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.staffShifts", hasSize(2)))
+                .andExpect(jsonPath("$.staffShifts[0].displayName").value("Linh Former"))
+                .andExpect(jsonPath("$.staffShifts[0].active").value(false))
+                .andExpect(jsonPath("$.staffShifts[0].workedMinutes").value(150))
+                .andExpect(jsonPath("$.staffShifts[0].workedHours").value(2.5))
+                .andExpect(jsonPath("$.staffShifts[1].displayName").value("Minh Former"))
+                .andExpect(jsonPath("$.staffShifts[1].active").value(false))
+                .andExpect(jsonPath("$.staffShifts[1].workedMinutes").value(60))
+                .andExpect(jsonPath("$.staffShifts[1].workedHours").value(1.0));
+
+        // CSV export also preserves both former staff members
+        String csv = new String(
+                mvc.perform(get("/api/admin/reports/export.csv?from=2026-12-23&to=2026-12-23").cookie(owner))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsByteArray(),
+                StandardCharsets.UTF_8);
+        assertTrue(csv.contains("Linh Former"), "CSV must preserve deleted staff Linh Former");
+        assertTrue(csv.contains("Minh Former"), "CSV must preserve deleted staff Minh Former");
     }
 }

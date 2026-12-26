@@ -101,6 +101,7 @@ public class ShiftService {
         created.setStudioId(caller.studioId());
         created.setOperatingDayId(lockedDay.getId());
         created.setAccountId(target.getId());
+        created.setStaffDisplayName(target.getDisplayName());
         created.setAction(action);
         created.setRecordedById(caller.accountId());
         created.setRecordedAt(now);
@@ -150,6 +151,9 @@ public class ShiftService {
         Map<Long, Long> workedSecondsByAccount = new HashMap<>();
 
         for (Shift s : dayShifts) {
+            if (s.getAccountId() == null) {
+                continue;
+            }
             latestByAccount.put(s.getAccountId(), s);
             if (s.getAction() == ShiftAction.IN) {
                 openInAt.putIfAbsent(s.getAccountId(), s.getRecordedAt());
@@ -258,12 +262,17 @@ public class ShiftService {
     }
 
     private static Map<String, Object> toEventView(Shift s, Map<Long, Account> accountById) {
-        Account acc = accountById.get(s.getAccountId());
+        Account acc = s.getAccountId() != null ? accountById.get(s.getAccountId()) : null;
+        String accountName = acc != null
+                ? acc.getDisplayName()
+                : (s.getStaffDisplayName() != null && !s.getStaffDisplayName().isBlank()
+                        ? s.getStaffDisplayName()
+                        : null);
         Account recorder = s.getRecordedById() != null ? accountById.get(s.getRecordedById()) : null;
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", s.getId());
         row.put("accountId", s.getAccountId());
-        row.put("accountName", acc != null ? acc.getDisplayName() : null);
+        row.put("accountName", accountName);
         row.put("action", s.getAction().name());
         row.put("recordedById", s.getRecordedById());
         row.put("recordedByName", recorder != null ? recorder.getDisplayName() : null);

@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useBoard } from '@/context/BoardContext';
-import { useQueue } from '@/context/QueueContext';
 import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
 import type { NavSection } from '@/lib/types';
 import { InlineAlert } from './InlineAlert';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { ChangePasswordModal } from './modals/ChangePasswordModal';
 import { GuestsFeedbackSection } from './sections/GuestsFeedbackSection';
 import { QueueBoardSection } from './sections/QueueBoardSection';
 import { ShiftsCleaningSection } from './sections/ShiftsCleaningSection';
@@ -26,12 +26,12 @@ export function AppShell() {
   const { t } = useTranslation(['common', 'admin', 'auth', 'shifts']);
   const auth = useAuth();
   const board = useBoard();
-  const q = useQueue();
   const studio = useStudio();
   const notify = useNotify();
 
   const [collapsed, setCollapsed] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,9 +69,7 @@ export function AppShell() {
     { id: 'queue', icon: '▦', label: t('common:nav.queueBoard') },
     { id: 'shifts', icon: '◷', label: t('common:nav.shiftsCleaning') },
     { id: 'guests', icon: '♧', label: t('common:nav.guestsFeedback') },
-    ...(auth.isAdmin
-      ? [{ id: 'admin' as const, icon: '▤', label: t('common:nav.studioAdmin') }]
-      : []),
+    { id: 'admin', icon: '▤', label: t('common:nav.studioAdmin') },
   ];
 
   const handleSignOut = async () => {
@@ -238,7 +236,7 @@ export function AppShell() {
                     className="account-menu-item"
                     onClick={() => {
                       setAccountMenuOpen(false);
-                      q.openModal({ type: 'changePassword' });
+                      setChangePasswordOpen(true);
                     }}
                   >
                     {t('admin:actions.changePassword')}
@@ -340,9 +338,13 @@ export function AppShell() {
           {studio.activeSection === 'queue' && <QueueBoardSection />}
           {studio.activeSection === 'shifts' && <ShiftsCleaningSection />}
           {studio.activeSection === 'guests' && <GuestsFeedbackSection />}
-          {studio.activeSection === 'admin' && auth.isAdmin && <StudioAdminSection />}
+          {studio.activeSection === 'admin' && <StudioAdminSection />}
         </main>
       </div>
+
+      {changePasswordOpen ? (
+        <ChangePasswordModal onClose={() => setChangePasswordOpen(false)} />
+      ) : null}
 
       {/* Accessible mobile bottom tab bar (< 768px, >= 44x44px touch targets) */}
       <nav className="mobile-bottom-nav" aria-label={t('common:nav.mobileNav')}>

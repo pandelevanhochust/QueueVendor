@@ -4,6 +4,13 @@ import com.favorifoto.queue.entity.Account;
 import com.favorifoto.queue.entity.AccountRole;
 import com.favorifoto.queue.entity.Studio;
 import com.favorifoto.queue.repo.AccountRepository;
+import com.favorifoto.queue.repo.BookingRepository;
+import com.favorifoto.queue.repo.CleaningTaskRepository;
+import com.favorifoto.queue.repo.OperatingDayRepository;
+import com.favorifoto.queue.repo.QrLinkRepository;
+import com.favorifoto.queue.repo.RoomRepository;
+import com.favorifoto.queue.repo.SessionRepository;
+import com.favorifoto.queue.repo.ShiftRepository;
 import com.favorifoto.queue.repo.StudioRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -48,14 +55,39 @@ public class AuthService {
     private final StudioRepository studios;
     private final AccountRepository accounts;
     private final SessionStore sessions;
+    private final QrLinkRepository qrLinks;
+    private final SessionRepository queueSessions;
+    private final BookingRepository bookings;
+    private final ShiftRepository shifts;
+    private final CleaningTaskRepository cleaningTasks;
+    private final OperatingDayRepository operatingDays;
+    private final RoomRepository rooms;
     private final Clock clock;
     private final Duration ttl;
 
-    public AuthService(StudioRepository studios, AccountRepository accounts, SessionStore sessions,
-                       Clock clock, @Value("${app.session-hours:12}") long ttlHours) {
+    public AuthService(
+            StudioRepository studios,
+            AccountRepository accounts,
+            SessionStore sessions,
+            QrLinkRepository qrLinks,
+            SessionRepository queueSessions,
+            BookingRepository bookings,
+            ShiftRepository shifts,
+            CleaningTaskRepository cleaningTasks,
+            OperatingDayRepository operatingDays,
+            RoomRepository rooms,
+            Clock clock,
+            @Value("${app.session-hours:12}") long ttlHours) {
         this.studios = studios;
         this.accounts = accounts;
         this.sessions = sessions;
+        this.qrLinks = qrLinks;
+        this.queueSessions = queueSessions;
+        this.bookings = bookings;
+        this.shifts = shifts;
+        this.cleaningTasks = cleaningTasks;
+        this.operatingDays = operatingDays;
+        this.rooms = rooms;
         this.clock = clock;
         this.ttl = Duration.ofHours(ttlHours);
     }
@@ -197,8 +229,20 @@ public class AuthService {
             throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Chỉ Chủ quản trị mới có quyền xóa Studio");
         }
-        sessions.deleteForStudio(owner.studioId());
-        studios.deleteById(owner.studioId());
+        long studioId = owner.studioId();
+        // Delete child rows in explicit dependency order (portable across H2 and PostgreSQL;
+        // avoids session.room_id FK violation when deleting Studio + Rooms together).
+        qrLinks.deleteByStudioId(studioId);
+        queueSessions.deleteByStudioId(studioId);
+        bookings.deleteByStudioId(studioId);
+        shifts.deleteByStudioId(studioId);
+        cleaningTasks.deleteByStudioId(studioId);
+        operatingDays.deleteByStudioId(studioId);
+        rooms.deleteByStudioId(studioId);
+        sessions.deleteForStudio(studioId);
+        accounts.clearCreatedByForStudio(studioId);
+        accounts.deleteByStudioId(studioId);
+        studios.deleteById(studioId);
     }
 
     public static void validatePassword(String password, int minLength) {

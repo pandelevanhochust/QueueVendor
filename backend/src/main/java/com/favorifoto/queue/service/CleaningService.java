@@ -61,7 +61,8 @@ public class CleaningService {
     public Map<String, Object> getStatus(AuthPrincipal caller) {
         Studio studio = requireStudio(caller.studioId());
         OperatingDay today = operatingDays.getOrCreateToday(caller.studioId());
-        return evaluateAndBuild(studio, today, null, false);
+        OperatingDay lockedDay = days.lockById(today.getId()).orElse(today);
+        return evaluateAndBuild(studio, lockedDay, null);
     }
 
     @Transactional
@@ -87,7 +88,7 @@ public class CleaningService {
         List<String> currentChecklist = StudioSettingsService.parseChecklistOrDefault(studio.getCleaningChecklistJson());
 
         CleaningTask active = ensureActiveTaskIfDue(studio, lockedDay, dayTasks, currentChecklist, now, openInstant, closeInstant);
-        if (active == null) {
+        if (active == null || active.getStatus() != CleaningTaskStatus.DUE) {
             throw new ApiException(
                     HttpStatus.CONFLICT,
                     "CLEANING_NOT_DUE",
@@ -101,7 +102,7 @@ public class CleaningService {
         lockedDay.bumpRevision();
         days.save(lockedDay);
 
-        return evaluateAndBuild(studio, lockedDay, true, false);
+        return evaluateAndBuild(studio, lockedDay, true);
     }
 
     @Transactional
@@ -115,7 +116,7 @@ public class CleaningService {
         if (taskId != null) {
             Optional<CleaningTask> explicit = tasks.findByIdAndStudioId(taskId, studio.getId());
             if (explicit.isPresent() && explicit.get().getStatus() == CleaningTaskStatus.DONE) {
-                return evaluateAndBuild(studio, lockedDay, false, false);
+                return evaluateAndBuild(studio, lockedDay, false);
             }
         }
 
@@ -147,7 +148,7 @@ public class CleaningService {
         lockedDay.bumpRevision();
         days.save(lockedDay);
 
-        return evaluateAndBuild(studio, lockedDay, true, false);
+        return evaluateAndBuild(studio, lockedDay, true);
     }
 
     private Studio requireStudio(long studioId) {
@@ -158,8 +159,7 @@ public class CleaningService {
     private Map<String, Object> evaluateAndBuild(
             Studio studio,
             OperatingDay day,
-            Boolean changed,
-            boolean skipLazyCreate) {
+            Boolean changed) {
         Instant now = clock.instant();
         Instant openInstant = toStudioInstant(day, day.getOpenTime());
         Instant closeInstant = toStudioInstant(day, day.getCloseTime());
@@ -181,7 +181,7 @@ public class CleaningService {
         }
 
         // Lazily create DUE task if interval has elapsed during operating hours
-        if (withinHours && active == null && !skipLazyCreate) {
+        if (withinHours && active == null) {
             CleaningTask created = ensureActiveTaskIfDue(studio, day, dayTasks, currentChecklist, now, openInstant, closeInstant);
             if (created != null) {
                 active = created;

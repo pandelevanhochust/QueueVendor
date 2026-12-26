@@ -116,11 +116,15 @@ export function DailyReportsPanel() {
       return;
     }
     setRangeError(null);
+    const exportFrom = fromDate || appliedFrom;
+    const exportTo = toDate || appliedTo;
+    if (exportFrom !== appliedFrom) setAppliedFrom(exportFrom);
+    if (exportTo !== appliedTo) setAppliedTo(exportTo);
     setExporting(true);
     try {
       const qs = new URLSearchParams();
-      if (appliedFrom) qs.set('from', appliedFrom);
-      if (appliedTo) qs.set('to', appliedTo);
+      if (exportFrom) qs.set('from', exportFrom);
+      if (exportTo) qs.set('to', exportTo);
       const res = await fetch(`/api/admin/reports/export.csv?${qs.toString()}`, {
         method: 'GET',
         credentials: 'same-origin',
@@ -142,9 +146,9 @@ export function DailyReportsPanel() {
       }
       const blob = await res.blob();
       const fallbackName =
-        appliedFrom === appliedTo
-          ? `favori-report-${appliedFrom}.csv`
-          : `favori-report-${appliedFrom}_to_${appliedTo}.csv`;
+        exportFrom === exportTo
+          ? `favori-report-${exportFrom}.csv`
+          : `favori-report-${exportFrom}_to_${exportTo}.csv`;
       const filename = parseFilename(res.headers.get('content-disposition'), fallbackName);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -526,8 +530,11 @@ export function DailyReportsPanel() {
                       </tr>
                     </thead>
                     <tbody>
-                      {report.staffShifts.map((member) => (
-                        <tr key={member.accountId} data-testid={`report-shift-row-${member.accountId}`}>
+                      {report.staffShifts.map((member, idx) => (
+                        <tr
+                          key={member.accountId ?? `former-${member.displayName}-${idx}`}
+                          data-testid={`report-shift-row-${member.accountId ?? idx}`}
+                        >
                           <td>
                             <div className="report-staff-name">
                               <strong>{member.displayName}</strong>

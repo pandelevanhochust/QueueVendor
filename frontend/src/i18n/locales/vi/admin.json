@@ -17,6 +17,7 @@
     "guestPreview": "Xem trước màn hình Khách"
   },
   "subtitle": "Cấu hình Phòng, Giờ hoạt động, tài khoản đội ngũ, báo cáo và Xem trước màn hình Khách cho {{studio}}.",
+  "subtitleStaff": "Xem trước trải nghiệm màn hình Liên kết QR dành cho Khách tại {{studio}}.",
   "roomsHours": {
     "hoursTitle": "Giờ hoạt động của Studio",
     "hoursSubtitle": "Khung giờ 24h theo GMT+7 áp dụng cho mỗi Ngày hoạt động. Hệ thống tự động sang ngày mới lúc 00:00 GMT+7.",
@@ -67,13 +68,18 @@
     "teamIntro": "Bạn có thể tạo ngay tài khoản Nhân viên hoặc Đồng quản trị đầu tiên, hoặc hoàn tất để mở Bảng hàng chờ.",
     "teamAdded": "Đã thêm {{name}} vào đội ngũ. Bạn có thể thêm tiếp hoặc hoàn tất."
   },
-  "placeholders": {
-    "reportsTitle": "Báo cáo ngày",
-    "reportsDesc": "Thống kê Lượt đặt, ca chụp hoàn tất/hủy/không đến, hiệu suất Phòng, đánh giá Khách và giờ làm Nhân viên kèm xuất CSV một chạm.",
-    "guestPreviewTitle": "Xem trước màn hình Khách",
-    "guestPreviewDesc": "Kiểm tra trực tiếp giao diện Liên kết QR dành cho Khách. Các tùy chọn tùy biến thương hiệu, lời chào và khảo sát sẽ hiển thị ngay bên cạnh.",
-    "customizationSlotTitle": "Tùy biến giao diện Khách",
-    "customizationSlotDesc": "Cấu hình màu sắc, logo Studio và nội dung lời chào sẽ được bổ sung trong bản nâng cấp tiếp theo."
+  "dangerZone": {
+    "title": "Khu vực nguy hiểm",
+    "subtitle": "Chỉ dành cho Chủ quản trị. Thao tác vĩnh viễn không thể hoàn tác.",
+    "deleteStudioTitle": "Xóa vĩnh viễn Studio",
+    "deleteStudioDesc": "Xóa vĩnh viễn {{studio}} cùng toàn bộ Phòng, Ngày hoạt động, Lượt đặt, Ca chụp, Liên kết QR, Ca làm, Nhiệm vụ dọn dẹp và tài khoản đội ngũ.",
+    "deleteStudioBtn": "Xóa Studio",
+    "modalTitle": "Xóa vĩnh viễn \"{{studio}}\"?",
+    "modalWarning": "Thao tác này sẽ xóa toàn bộ dữ liệu của {{studio}} và đăng xuất ngay mọi thành viên trong đội ngũ.",
+    "confirmLabel": "Nhập chính xác \"{{studio}}\" để xác nhận",
+    "confirmMismatch": "Vui lòng nhập chính xác \"{{studio}}\" để xác nhận xóa.",
+    "modalConfirmBtn": "Xóa vĩnh viễn Studio",
+    "deletedToast": "Đã xóa Studio \"{{studio}}\"."
   },
   "reports": {
     "title": "Báo cáo ngày",

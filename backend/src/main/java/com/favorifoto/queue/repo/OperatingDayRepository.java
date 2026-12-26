@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,8 @@ public interface OperatingDayRepository extends JpaRepository<OperatingDay, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from OperatingDay d where d.studioId = :studioId and d.dayDate = :dayDate")
     Optional<OperatingDay> lockByStudioIdAndDayDate(@Param("studioId") Long studioId, @Param("dayDate") LocalDate dayDate);
+
+    @Modifying
+    @Query("delete from OperatingDay d where d.studioId = :studioId")
+    int deleteByStudioId(@Param("studioId") long studioId);
 }
