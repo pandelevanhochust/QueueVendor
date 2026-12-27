@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Shifts & Cleaning")
+@Tag(name = "Shifts & Tasks")
 public class ShiftController {
     private final ShiftService shifts;
     private final Auth auth;

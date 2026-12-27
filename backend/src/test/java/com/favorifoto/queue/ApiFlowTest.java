@@ -48,12 +48,14 @@ class ApiFlowTest {
         mvc.perform(json(post("/api/attendance"), "{\"name\":\"x\",\"action\":\"in\"}")).andExpect(status().isNotFound());
         mvc.perform(json(post("/api/guest-link"), "{\"number\":1}")).andExpect(status().isNotFound());
         mvc.perform(post("/api/board/rounds/1/start")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/cleaning/status")).andExpect(status().isNotFound());
 
         // --- All v2 authenticated routes reject unauthenticated callers
         mvc.perform(get("/api/board")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/rooms")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/shifts/today")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/cleaning/status")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/task")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/task/tags")).andExpect(status().isUnauthorized());
 
         // --- Studio Owner Admin signs up, creates Room + Staff account
         Cookie owner = mvc.perform(json(post("/api/auth/signup"),
@@ -167,7 +169,9 @@ class ApiFlowTest {
                 .andExpect(jsonPath("$.paths['/api/board/bookings/{bookingId}/qr']").exists())
                 .andExpect(jsonPath("$.paths['/api/guest/{token}']").exists())
                 .andExpect(jsonPath("$.paths['/api/shifts/today']").exists())
-                .andExpect(jsonPath("$.paths['/api/cleaning/status']").exists())
+                .andExpect(jsonPath("$.paths['/api/task']").exists())
+                .andExpect(jsonPath("$.paths['/api/task/tags']").exists())
+                .andExpect(jsonPath("$.paths['/api/cleaning/status']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/api/guests']").exists())
                 .andExpect(jsonPath("$.paths['/api/admin/reports']").exists())
                 .andExpect(jsonPath("$.paths['/health']").exists())

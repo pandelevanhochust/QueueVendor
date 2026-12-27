@@ -3,15 +3,18 @@ package com.favorifoto.queue.service;
 import com.favorifoto.queue.entity.Account;
 import com.favorifoto.queue.entity.AccountRole;
 import com.favorifoto.queue.entity.Studio;
+import com.favorifoto.queue.entity.TaskTag;
 import com.favorifoto.queue.repo.AccountRepository;
 import com.favorifoto.queue.repo.BookingRepository;
-import com.favorifoto.queue.repo.CleaningTaskRepository;
 import com.favorifoto.queue.repo.OperatingDayRepository;
 import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.ShiftRepository;
 import com.favorifoto.queue.repo.StudioRepository;
+import com.favorifoto.queue.repo.StudioTaskCompletionRepository;
+import com.favorifoto.queue.repo.StudioTaskRepository;
+import com.favorifoto.queue.repo.TaskTagRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -59,7 +62,9 @@ public class AuthService {
     private final SessionRepository queueSessions;
     private final BookingRepository bookings;
     private final ShiftRepository shifts;
-    private final CleaningTaskRepository cleaningTasks;
+    private final StudioTaskCompletionRepository taskCompletions;
+    private final StudioTaskRepository studioTasks;
+    private final TaskTagRepository taskTags;
     private final OperatingDayRepository operatingDays;
     private final RoomRepository rooms;
     private final Clock clock;
@@ -73,7 +78,9 @@ public class AuthService {
             SessionRepository queueSessions,
             BookingRepository bookings,
             ShiftRepository shifts,
-            CleaningTaskRepository cleaningTasks,
+            StudioTaskCompletionRepository taskCompletions,
+            StudioTaskRepository studioTasks,
+            TaskTagRepository taskTags,
             OperatingDayRepository operatingDays,
             RoomRepository rooms,
             Clock clock,
@@ -85,7 +92,9 @@ public class AuthService {
         this.queueSessions = queueSessions;
         this.bookings = bookings;
         this.shifts = shifts;
-        this.cleaningTasks = cleaningTasks;
+        this.taskCompletions = taskCompletions;
+        this.studioTasks = studioTasks;
+        this.taskTags = taskTags;
         this.operatingDays = operatingDays;
         this.rooms = rooms;
         this.clock = clock;
@@ -149,9 +158,17 @@ public class AuthService {
         studio.setName(studioName);
         studio.setDefaultOpenTime(LocalTime.of(9, 0));
         studio.setDefaultCloseTime(LocalTime.of(21, 0));
-        studio.setCleaningIntervalMinutes(120);
+        studio.setDefaultTagsSeeded(true);
         studio.setCreatedAt(now);
         studio = studios.saveAndFlush(studio);
+
+        // Seed default colored "Cleaning" Task Tag once per Studio (removable by Admin/Co-Admin)
+        TaskTag defaultCleaningTag = new TaskTag();
+        defaultCleaningTag.setStudioId(studio.getId());
+        defaultCleaningTag.setName(TaskTagService.DEFAULT_CLEANING_TAG_NAME);
+        defaultCleaningTag.setColor(TaskTagService.DEFAULT_CLEANING_TAG_COLOR);
+        defaultCleaningTag.setCreatedAt(now);
+        taskTags.saveAndFlush(defaultCleaningTag);
 
         Account owner = new Account();
         owner.setStudioId(studio.getId());
@@ -236,7 +253,9 @@ public class AuthService {
         queueSessions.deleteByStudioId(studioId);
         bookings.deleteByStudioId(studioId);
         shifts.deleteByStudioId(studioId);
-        cleaningTasks.deleteByStudioId(studioId);
+        taskCompletions.deleteByStudioId(studioId);
+        studioTasks.deleteByStudioId(studioId);
+        taskTags.deleteByStudioId(studioId);
         operatingDays.deleteByStudioId(studioId);
         rooms.deleteByStudioId(studioId);
         sessions.deleteForStudio(studioId);

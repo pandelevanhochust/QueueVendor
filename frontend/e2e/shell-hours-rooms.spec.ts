@@ -148,11 +148,11 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         }),
       }),
     );
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+        body: JSON.stringify({ tags: [], assignableStaff: [], tasks: [], myDueTasks: [], hasMyDue: false, history: [] }),
       }),
     );
 
@@ -352,11 +352,11 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
       }
       return route.continue();
     });
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+        body: JSON.stringify({ tags: [], assignableStaff: [], tasks: [], myDueTasks: [], hasMyDue: false, history: [] }),
       }),
     );
 
@@ -531,15 +531,16 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
         }),
       }),
     );
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          status: 'UPCOMING',
-          isDue: false,
-          intervalMinutes: 120,
-          checklist: [],
+          tags: [],
+          assignableStaff: [],
+          tasks: [],
+          myDueTasks: [],
+          hasMyDue: false,
           history: [],
         }),
       }),
@@ -578,7 +579,7 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
 
     const visibleNav = page.locator('nav:visible');
     await expect(visibleNav.getByRole('link', { name: 'Queue Board' })).toBeVisible();
-    await expect(visibleNav.getByRole('link', { name: 'Shifts & Cleaning' })).toBeVisible();
+    await expect(visibleNav.getByRole('link', { name: 'Shifts & Tasks' })).toBeVisible();
     await expect(visibleNav.getByRole('link', { name: 'Guests & Feedback' })).toBeVisible();
     await expect(visibleNav.getByRole('link', { name: 'Studio Admin' })).toBeVisible();
 
@@ -610,10 +611,10 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await expect(page.getByRole('tab', { name: 'Daily Reports' })).toHaveCount(0);
     await expect(page.getByTestId('studio-danger-zone')).toHaveCount(0);
 
-    // Navigate through Shifts & Cleaning and Guests & Feedback via real Next.js App Router URLs
-    await visibleNav.getByRole('link', { name: 'Shifts & Cleaning' }).click();
+    // Navigate through Shifts & Tasks and Guests & Feedback via real Next.js App Router URLs
+    await visibleNav.getByRole('link', { name: 'Shifts & Tasks' }).click();
     await expect(page).toHaveURL(/\/shifts$/);
-    await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shifts & Tasks' })).toBeVisible();
     await expect(page.getByText('08:30 SA')).toHaveCount(0);
 
     await visibleNav.getByRole('link', { name: 'Guests & Feedback' }).click();
@@ -626,7 +627,7 @@ test.describe('Ticket 03: 4-Section Responsive Shell, Operating Hours, Flat Room
     await expect(page.getByRole('heading', { name: 'Guests & Feedback' })).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/shifts$/);
-    await expect(page.getByRole('heading', { name: 'Shifts & Cleaning' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shifts & Tasks' })).toBeVisible();
 
     const navAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

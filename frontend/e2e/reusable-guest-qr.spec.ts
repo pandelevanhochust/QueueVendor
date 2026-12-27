@@ -98,7 +98,7 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
       }),
     );
 
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -111,15 +111,11 @@ test.describe('Ticket 06: Reusable Booking QR Link & Mobile-First Live Guest Que
           openTime: '09:00',
           closeTime: '21:00',
           withinOperatingHours: true,
-          intervalMinutes: 120,
-          checklist: ['Wipe mirrors'],
-          status: 'UPCOMING',
-          isDue: false,
-          nextDueAt: '2026-12-25T05:00:00Z',
-          nextDueTime: '12:00',
-          snoozedUntil: null,
-          snoozedUntilTime: null,
-          activeTask: null,
+          tags: [],
+          assignableStaff: [],
+          tasks: [],
+          myDueTasks: [],
+          hasMyDue: false,
           history: [],
         }),
       }),

@@ -123,11 +123,11 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+        body: JSON.stringify({ tags: [], assignableStaff: [], tasks: [], myDueTasks: [], hasMyDue: false, history: [] }),
       }),
     );
 
@@ -226,11 +226,11 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
-    await page.route('**/api/cleaning/status', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+        body: JSON.stringify({ tags: [], assignableStaff: [], tasks: [], myDueTasks: [], hasMyDue: false, history: [] }),
       }),
     );
     await page.route('**/api/team/accounts', async (route) => {
@@ -414,12 +414,12 @@ test.describe('Multi-Studio Sign-Up, Unified Login, Session Expiry & Team Hierar
         body: JSON.stringify(MOCK_STUDIO_SETTINGS),
       }),
     );
-    await page.route('**/api/cleaning/status', (route) => {
+    await page.route('**/api/task**', (route) => {
       if (!expireSession) {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ status: 'UPCOMING', isDue: false, checklist: [], history: [] }),
+          body: JSON.stringify({ tags: [], assignableStaff: [], tasks: [], myDueTasks: [], hasMyDue: false, history: [] }),
         });
       }
       return route.fulfill({

@@ -72,7 +72,7 @@
     "title": "Danger Zone",
     "subtitle": "Owner Admin only. Permanent actions cannot be undone.",
     "deleteStudioTitle": "Delete Studio permanently",
-    "deleteStudioDesc": "Permanently deletes {{studio}}, including all Rooms, Operating Days, Bookings, Sessions, QR Links, Shifts, Cleaning Tasks, and team accounts.",
+    "deleteStudioDesc": "Permanently deletes {{studio}}, including all Rooms, Operating Days, Bookings, Sessions, QR Links, Shifts, Studio Tasks, Task Tags, and team accounts.",
     "deleteStudioBtn": "Delete Studio",
     "modalTitle": "Delete \"{{studio}}\" permanently?",
     "modalWarning": "This permanently erases {{studio}} and all Studio data, immediately signing out every team member.",

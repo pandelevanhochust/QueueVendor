@@ -23,9 +23,6 @@ export interface StudioSettings {
   name: string;
   defaultOpenTime: string;
   defaultCloseTime: string;
-  cleaningEnabled?: boolean;
-  cleaningIntervalMinutes: number;
-  cleaningChecklist?: string[];
 }
 
 export type ShiftAction = 'IN' | 'OUT';
@@ -85,33 +82,83 @@ export interface TodayShifts {
   myStatus: MyShiftStatus;
 }
 
-export type CleaningStatusCode = 'DUE' | 'SNOOZED' | 'UPCOMING' | 'OUTSIDE_HOURS' | 'DISABLED';
+export type TaskReminderState =
+  | 'OFF'
+  | 'UPCOMING'
+  | 'DUE'
+  | 'SNOOZED'
+  | 'OUTSIDE_HOURS'
+  | 'DONE';
 
-export interface ActiveCleaningTask {
+export type StudioTaskStatus = 'OPEN' | 'DONE';
+
+export interface TaskTag {
   id: number;
-  status: 'DUE' | 'SNOOZED';
-  dueAt: string;
-  dueTime: string;
+  name: string;
+  color: string;
+  createdAt?: string | null;
+}
+
+export interface TaskChecklistItem {
+  id: string;
+  label: string;
+  checked: boolean;
+}
+
+export interface AssignableStaffMember {
+  id: number;
+  displayName: string;
+  loginId: string;
+  role: AccountRole;
+}
+
+export interface StudioTaskItem {
+  id: number;
+  operatingDayId: number;
+  title: string;
+  tagId: number | null;
+  tagName: string | null;
+  tagColor: string | null;
+  assignedAccountId: number | null;
+  assignedDisplayName: string | null;
+  dueTime: string | null;
+  effectiveDueTime: string;
+  isOverdue: boolean;
+  reminderEnabled: boolean;
+  reminderIntervalMinutes: number | null;
+  reminderState: TaskReminderState;
+  isDue: boolean;
+  isDueForMe: boolean;
+  nextRemindAt: string | null;
+  nextRemindTime: string | null;
   snoozedUntil: string | null;
   snoozedUntilTime: string | null;
-  checklist: string[];
+  checklist: TaskChecklistItem[];
+  completedItemsCount: number;
+  totalItemsCount: number;
+  status: StudioTaskStatus;
+  canAct: boolean;
+  createdById: number | null;
+  createdAt: string | null;
 }
 
-export interface CleaningHistoryItem {
+export interface TaskCompletionItem {
   id: number;
-  status: 'DONE';
-  dueAt: string;
-  dueTime: string;
+  taskId: number | null;
+  taskTitle: string;
+  tagName: string | null;
+  tagColor: string | null;
+  checklist: string[];
   completedById: number | null;
   completedByName: string | null;
-  completedAt: string | null;
-  completedTime: string | null;
-  checklist: string[];
+  completedAt: string;
+  completedTime: string;
 }
 
-export interface CleaningStatus {
+export interface TaskBoardPayload {
   ok?: boolean;
   changed?: boolean;
+  task?: StudioTaskItem;
   operatingDayId: number;
   dayDate: string;
   timezone: string;
@@ -120,17 +167,12 @@ export interface CleaningStatus {
   openTime: string;
   closeTime: string;
   withinOperatingHours: boolean;
-  enabled?: boolean;
-  intervalMinutes: number;
-  checklist: string[];
-  status: CleaningStatusCode;
-  isDue: boolean;
-  nextDueAt: string | null;
-  nextDueTime: string | null;
-  snoozedUntil: string | null;
-  snoozedUntilTime: string | null;
-  activeTask: ActiveCleaningTask | null;
-  history: CleaningHistoryItem[];
+  tags: TaskTag[];
+  assignableStaff: AssignableStaffMember[];
+  tasks: StudioTaskItem[];
+  myDueTasks: StudioTaskItem[];
+  hasMyDue: boolean;
+  history: TaskCompletionItem[];
 }
 
 export interface OperatingDay {

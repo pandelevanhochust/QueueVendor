@@ -45,7 +45,7 @@ public class OperatingDayService {
      * Resolves today's Operating Day in GMT+7 for the given Studio, lazily creating it on first access
      * after 00:00 GMT+7 with ticket #1 and revision 0.
      * Serializes first-insert races via a PESSIMISTIC_WRITE lock on the parent Studio row so concurrent
-     * initial page-load calls (/api/operating-day/today, /api/board, /api/cleaning/status) never collide.
+     * initial page-load calls (/api/operating-day/today, /api/board, /api/task) never collide.
      */
     @Transactional
     public OperatingDay getOrCreateToday(long studioId) {

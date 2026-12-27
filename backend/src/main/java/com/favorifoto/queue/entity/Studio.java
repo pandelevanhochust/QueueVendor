@@ -25,14 +25,8 @@ public class Studio {
     @Column(name = "default_close_time", nullable = false)
     private LocalTime defaultCloseTime = LocalTime.of(21, 0);
 
-    @Column(name = "cleaning_enabled", nullable = false)
-    private boolean cleaningEnabled = false;
-
-    @Column(name = "cleaning_interval_minutes", nullable = false)
-    private int cleaningIntervalMinutes = 120;
-
-    @Column(name = "cleaning_checklist_json", length = 1_000_000)
-    private String cleaningChecklistJson;
+    @Column(name = "default_tags_seeded", nullable = false)
+    private boolean defaultTagsSeeded = false;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -44,12 +38,8 @@ public class Studio {
     public void setDefaultOpenTime(LocalTime defaultOpenTime) { this.defaultOpenTime = defaultOpenTime; }
     public LocalTime getDefaultCloseTime() { return defaultCloseTime; }
     public void setDefaultCloseTime(LocalTime defaultCloseTime) { this.defaultCloseTime = defaultCloseTime; }
-    public boolean isCleaningEnabled() { return cleaningEnabled; }
-    public void setCleaningEnabled(boolean cleaningEnabled) { this.cleaningEnabled = cleaningEnabled; }
-    public int getCleaningIntervalMinutes() { return cleaningIntervalMinutes; }
-    public void setCleaningIntervalMinutes(int cleaningIntervalMinutes) { this.cleaningIntervalMinutes = cleaningIntervalMinutes; }
-    public String getCleaningChecklistJson() { return cleaningChecklistJson; }
-    public void setCleaningChecklistJson(String cleaningChecklistJson) { this.cleaningChecklistJson = cleaningChecklistJson; }
+    public boolean isDefaultTagsSeeded() { return defaultTagsSeeded; }
+    public void setDefaultTagsSeeded(boolean defaultTagsSeeded) { this.defaultTagsSeeded = defaultTagsSeeded; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

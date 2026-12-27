@@ -78,6 +78,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
   ];
 
+  const myDueTasks = studio.taskBoard?.myDueTasks ?? [];
+  const primaryDueTask = myDueTasks[0] ?? null;
+
   const handleSignOut = async () => {
     setAccountMenuOpen(false);
     await auth.logout();
@@ -85,15 +88,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const handleBannerMarkDone = async () => {
-    const taskId = studio.cleaningStatus?.activeTask?.id;
-    const res = await studio.completeCleaning({ taskId });
+    if (!primaryDueTask) return;
+    const res = await studio.completeTask(primaryDueTask.id);
     if (!res.ok) {
       notify.error(res.error || t('common:status.error'));
       return;
     }
     const latest = res.data?.history?.[0];
     notify.success(
-      t('shifts:cleaning.doneSuccess', {
+      t('shifts:tasks.doneSuccess', {
+        title: primaryDueTask.title,
         name: latest?.completedByName || displayName,
         time: latest?.completedTime || '',
       }),
@@ -101,21 +105,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   const handleBannerSnooze = async () => {
-    const res = await studio.snoozeCleaning();
+    if (!primaryDueTask) return;
+    const res = await studio.snoozeTask(primaryDueTask.id);
     if (!res.ok) {
       notify.error(res.error || t('common:status.error'));
       return;
     }
+    const updated = res.data?.task;
     notify.info(
-      t('shifts:cleaning.snoozeSuccess', {
-        time: res.data?.snoozedUntilTime || '',
+      t('shifts:tasks.snoozeSuccess', {
+        title: primaryDueTask.title,
+        time: updated?.snoozedUntilTime || '',
       }),
     );
   };
-
-  const cleaningDue = Boolean(
-    studio.cleaningStatus?.enabled !== false && studio.cleaningStatus?.isDue,
-  );
 
   return (
     <div className={`shell-layout ${collapsed ? 'is-collapsed' : ''}`}>
@@ -193,15 +196,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="topbar-right">
-            {cleaningDue ? (
+            {myDueTasks.length > 0 ? (
               <button
                 type="button"
                 className="cleaning-topbar-badge"
-                data-testid="cleaning-header-badge"
+                data-testid="task-header-badge"
                 onClick={() => studio.setActiveSection('shifts')}
               >
                 <span aria-hidden="true">✦</span>
-                <span>{t('shifts:cleaning.dueBadge')}</span>
+                <span>{t('shifts:tasks.dueBadge', { count: myDueTasks.length })}</span>
               </button>
             ) : null}
 
@@ -280,32 +283,44 @@ export function AppShell({ children }: { children: ReactNode }) {
             </InlineAlert>
           ) : null}
 
-          {cleaningDue && studio.cleaningStatus ? (
+          {primaryDueTask ? (
             <section
               className="cleaning-due-banner"
               role="region"
-              aria-label={t('shifts:cleaning.title')}
-              data-testid="cleaning-due-banner"
+              aria-label={t('shifts:tasks.title')}
+              data-testid="task-due-banner"
             >
               <div className="cleaning-due-banner-copy">
                 <div className="cleaning-due-banner-title-row">
                   <span className="status-pill status-pill--warning">
-                    <span aria-hidden="true">✦</span> {t('shifts:cleaning.statusDue')}
+                    <span aria-hidden="true">✦</span> {t('shifts:tasks.statusDue')}
                   </span>
-                  <strong>{t('shifts:cleaning.dueBanner')}</strong>
-                  {studio.cleaningStatus.activeTask?.dueTime ? (
+                  {primaryDueTask.tagName ? (
+                    <span
+                      className="task-tag-pill"
+                      style={{ borderColor: primaryDueTask.tagColor || '#2f6b47' }}
+                    >
+                      <span
+                        className="task-tag-dot"
+                        aria-hidden="true"
+                        style={{ backgroundColor: primaryDueTask.tagColor || '#2f6b47' }}
+                      />
+                      <span>{primaryDueTask.tagName}</span>
+                    </span>
+                  ) : null}
+                  <strong>{primaryDueTask.title}</strong>
+                  {myDueTasks.length > 1 ? (
                     <span className="cleaning-due-time">
-                      {t('shifts:cleaning.dueSince', {
-                        time: studio.cleaningStatus.activeTask.dueTime,
-                      })}
+                      {t('shifts:tasks.dueBannerMore', { count: myDueTasks.length - 1 })}
                     </span>
                   ) : null}
                 </div>
-                {studio.cleaningStatus.checklist.length > 0 ? (
+                {primaryDueTask.checklist.length > 0 ? (
                   <ul className="cleaning-preview-chips">
-                    {studio.cleaningStatus.checklist.map((item) => (
-                      <li key={item} className="cleaning-preview-chip">
-                        {item}
+                    {primaryDueTask.checklist.map((item) => (
+                      <li key={item.id} className="cleaning-preview-chip">
+                        {item.checked ? '✓ ' : ''}
+                        {item.label}
                       </li>
                     ))}
                   </ul>
@@ -318,25 +333,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                     className="touch-btn-sm"
                     onClick={() => studio.setActiveSection('shifts')}
                   >
-                    {t('shifts:cleaning.viewChecklist')}
+                    {t('shifts:tasks.viewTasks')}
                   </Button>
                 ) : null}
                 <Button
                   className="touch-btn-sm"
-                  disabled={studio.cleaningBusy}
+                  disabled={studio.taskBusy}
                   onClick={() => void handleBannerSnooze()}
                 >
-                  {t('shifts:cleaning.snooze20')}
+                  {t('shifts:tasks.snooze20')}
                 </Button>
                 <Button
                   type="primary"
                   className="touch-btn-sm"
-                  disabled={studio.cleaningBusy}
-                  aria-busy={studio.cleaningBusy}
-                  loading={studio.cleaningBusy ? { delay: 150 } : false}
+                  disabled={studio.taskBusy}
+                  aria-busy={studio.taskBusy}
+                  loading={studio.taskBusy ? { delay: 150 } : false}
                   onClick={() => void handleBannerMarkDone()}
                 >
-                  {t('shifts:cleaning.markDone')}
+                  {t('shifts:tasks.markDone')}
                 </Button>
               </div>
             </section>

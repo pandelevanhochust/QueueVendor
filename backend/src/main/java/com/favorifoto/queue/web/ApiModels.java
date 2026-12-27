@@ -77,16 +77,12 @@ final class ApiModels {
             @Schema(example = "1") long id,
             @Schema(example = "Favori Studio Q1") String name,
             @Schema(example = "09:00") String defaultOpenTime,
-            @Schema(example = "21:00") String defaultCloseTime,
-            @Schema(example = "120") int cleaningIntervalMinutes,
-            List<String> cleaningChecklist) {}
+            @Schema(example = "21:00") String defaultCloseTime) {}
 
     record UpdateStudioSettingsRequest(
             @Schema(nullable = true, example = "Favori Studio Q1") String name,
             @Schema(nullable = true, example = "08:30") String defaultOpenTime,
-            @Schema(nullable = true, example = "22:00") String defaultCloseTime,
-            @Schema(nullable = true, example = "90") Integer cleaningIntervalMinutes,
-            @Schema(nullable = true) List<String> cleaningChecklist) {}
+            @Schema(nullable = true, example = "22:00") String defaultCloseTime) {}
 
     record OperatingDayView(
             @Schema(example = "1") long id,
@@ -230,7 +226,7 @@ final class ApiModels {
             @Schema(example = "2") long revision,
             @Schema(example = "2026-12-25T03:00:00Z") String serverNow) {}
 
-    // ---- shifts & shared cleaning tasks ----------------------------------------------------------------
+    // ---- shifts, studio tasks & task tags --------------------------------------------------------------
 
     record RecordShiftRequest(
             @Schema(description = "Ignored for STAFF (always self); optional for OWNER_ADMIN / CO_ADMIN", nullable = true, example = "5") Long accountId,
@@ -284,31 +280,77 @@ final class ApiModels {
             List<ShiftEventView> events,
             MyShiftStatusView myStatus) {}
 
-    record CompleteCleaningRequest(
-            @Schema(nullable = true, example = "7") Long taskId,
-            @Schema(nullable = true) List<String> completedItems) {}
-
-    record ActiveCleaningTaskView(
+    record TaskTagView(
             long id,
-            @Schema(allowableValues = {"DUE", "SNOOZED"}) String status,
-            String dueAt,
-            String dueTime,
+            @Schema(example = "Cleaning") String name,
+            @Schema(example = "#2f6b47") String color,
+            String createdAt) {}
+
+    record TaskChecklistItemView(
+            String id,
+            String label,
+            boolean checked) {}
+
+    record CreateTaskRequest(
+            @Schema(example = "Morning Studio Reset") String title,
+            @Schema(nullable = true, example = "1") Long tagId,
+            @Schema(nullable = true, example = "5") Long assignedAccountId,
+            @Schema(nullable = true, example = "18:00") String dueTime,
+            @Schema(example = "false") Boolean reminderEnabled,
+            @Schema(nullable = true, example = "60") Integer reminderIntervalMinutes,
+            @Schema(nullable = true) List<String> checklist) {}
+
+    record UpdateTaskRequest(
+            @Schema(nullable = true, example = "Afternoon Studio Reset") String title,
+            @Schema(nullable = true, example = "1") Long tagId,
+            @Schema(nullable = true, example = "5") Long assignedAccountId,
+            @Schema(nullable = true, example = "18:00") String dueTime,
+            @Schema(nullable = true, example = "true") Boolean reminderEnabled,
+            @Schema(nullable = true, example = "120") Integer reminderIntervalMinutes,
+            @Schema(nullable = true) List<TaskChecklistItemView> checklist) {}
+
+    record StudioTaskView(
+            long id,
+            long operatingDayId,
+            String title,
+            @Schema(nullable = true) Long tagId,
+            @Schema(nullable = true) String tagName,
+            @Schema(nullable = true) String tagColor,
+            @Schema(nullable = true) Long assignedAccountId,
+            @Schema(nullable = true) String assignedDisplayName,
+            @Schema(nullable = true) String dueTime,
+            String effectiveDueTime,
+            boolean isOverdue,
+            boolean reminderEnabled,
+            @Schema(nullable = true) Integer reminderIntervalMinutes,
+            @Schema(allowableValues = {"OFF", "UPCOMING", "DUE", "SNOOZED", "OUTSIDE_HOURS", "DONE"}) String reminderState,
+            boolean isDue,
+            boolean isDueForMe,
+            @Schema(nullable = true) String nextRemindAt,
+            @Schema(nullable = true) String nextRemindTime,
             @Schema(nullable = true) String snoozedUntil,
             @Schema(nullable = true) String snoozedUntilTime,
-            List<String> checklist) {}
+            List<TaskChecklistItemView> checklist,
+            int completedItemsCount,
+            int totalItemsCount,
+            @Schema(allowableValues = {"OPEN", "DONE"}) String status,
+            boolean canAct,
+            @Schema(nullable = true) Long createdById,
+            String createdAt) {}
 
-    record CleaningHistoryItemView(
+    record TaskCompletionItemView(
             long id,
-            String status,
-            String dueAt,
-            String dueTime,
-            Long completedById,
-            String completedByName,
+            @Schema(nullable = true) Long taskId,
+            String taskTitle,
+            @Schema(nullable = true) String tagName,
+            @Schema(nullable = true) String tagColor,
+            List<String> checklist,
+            @Schema(nullable = true) Long completedById,
+            @Schema(nullable = true) String completedByName,
             String completedAt,
-            String completedTime,
-            List<String> checklist) {}
+            String completedTime) {}
 
-    record CleaningStatusView(
+    record TaskBoardView(
             long operatingDayId,
             String dayDate,
             String timezone,
@@ -317,16 +359,11 @@ final class ApiModels {
             String openTime,
             String closeTime,
             boolean withinOperatingHours,
-            int intervalMinutes,
-            List<String> checklist,
-            @Schema(allowableValues = {"DUE", "SNOOZED", "UPCOMING", "OUTSIDE_HOURS"}) String status,
-            boolean isDue,
-            @Schema(nullable = true) String nextDueAt,
-            @Schema(nullable = true) String nextDueTime,
-            @Schema(nullable = true) String snoozedUntil,
-            @Schema(nullable = true) String snoozedUntilTime,
-            @Schema(nullable = true) ActiveCleaningTaskView activeTask,
-            List<CleaningHistoryItemView> history) {}
+            List<TaskTagView> tags,
+            List<StudioTaskView> tasks,
+            List<StudioTaskView> myDueTasks,
+            boolean hasMyDue,
+            List<TaskCompletionItemView> history) {}
 
     // ---- guests ---------------------------------------------------------------------------------------
 

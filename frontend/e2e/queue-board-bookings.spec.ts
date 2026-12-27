@@ -169,7 +169,7 @@ test.describe('Ticket 04: Queue Board, Chained Multi-Room Bookings, Keyboard Nav
         body: JSON.stringify({ options: [], nextGuest: 1, checkedIn: [], activeGuest: null, revision: 1 }),
       }),
     );
-    await page.route('**/api/cleaning/status**', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -182,15 +182,11 @@ test.describe('Ticket 04: Queue Board, Chained Multi-Room Bookings, Keyboard Nav
           openTime: '09:00',
           closeTime: '13:00',
           withinOperatingHours: true,
-          intervalMinutes: 120,
-          checklist: [],
-          status: 'UPCOMING',
-          isDue: false,
-          nextDueAt: null,
-          nextDueTime: null,
-          snoozedUntil: null,
-          snoozedUntilTime: null,
-          activeTask: null,
+          tags: [],
+          assignableStaff: [],
+          tasks: [],
+          myDueTasks: [],
+          hasMyDue: false,
           history: [],
         }),
       }),
@@ -506,7 +502,7 @@ test.describe('Ticket 04: Queue Board, Chained Multi-Room Bookings, Keyboard Nav
         body: JSON.stringify({ options: [], nextGuest: 1, checkedIn: [], activeGuest: null, revision: 1 }),
       }),
     );
-    await page.route('**/api/cleaning/status**', (route) =>
+    await page.route('**/api/task**', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -519,15 +515,11 @@ test.describe('Ticket 04: Queue Board, Chained Multi-Room Bookings, Keyboard Nav
           openTime: '09:00',
           closeTime: '13:00',
           withinOperatingHours: true,
-          intervalMinutes: 120,
-          checklist: [],
-          status: 'UPCOMING',
-          isDue: false,
-          nextDueAt: null,
-          nextDueTime: null,
-          snoozedUntil: null,
-          snoozedUntilTime: null,
-          activeTask: null,
+          tags: [],
+          assignableStaff: [],
+          tasks: [],
+          myDueTasks: [],
+          hasMyDue: false,
           history: [],
         }),
       }),

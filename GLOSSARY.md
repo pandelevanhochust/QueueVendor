@@ -1,13 +1,13 @@
 # Favori Foto
 
-Multi-studio queue and operations platform where each photo studio manages its own rooms, bookings, turns, shifts, and cleaning schedules while guests follow their queue status from a QR link.
+Multi-studio queue and operations platform where each photo studio manages its own rooms, bookings, turns, shifts, and staff tasks while guests follow their queue status from a QR link.
 
 ## Language
 
 ### Organization & People
 
 **Studio**:
-An isolated business workspace created at sign-up that owns its own **Rooms**, **Operating Days**, **Bookings**, **Shifts**, **Cleaning Tasks**, and team accounts.
+An isolated business workspace created at sign-up that owns its own **Rooms**, **Operating Days**, **Bookings**, **Shifts**, **Tasks**, **Task Tags**, and team accounts.
 _Avoid_: Tenant, workspace, company, account
 
 **Owner Admin**:
@@ -56,6 +56,10 @@ _Avoid_: Guest token, ticket URL
 A **Staff** member's clock-in and clock-out attendance record on an **Operating Day**.
 _Avoid_: Attendance, check-in
 
-**Cleaning Task**:
-A recurring **Studio** upkeep checklist scheduled at a configurable interval during an **Operating Day**, tracked across devices as due, snoozed, or completed by **Staff**.
-_Avoid_: Cleaning reminder, chore popup
+**Task**:
+An operational checklist assigned by an **Owner Admin** or **Co-Admin** to a **Staff** member (or all **Staff**) on an **Operating Day**, categorized by at most one **Task Tag**, with persistable todo items, an optional due time or end-of-day deadline, and an optional recurring reminder interval.
+_Avoid_: Cleaning task, cleaning reminder, chore popup
+
+**Task Tag**:
+A **Studio**-scoped colored label (starting with a removable default `Cleaning` tag) used to categorize **Tasks**, with at most one **Task Tag** per **Task**.
+_Avoid_: Category, badge, cleaning type

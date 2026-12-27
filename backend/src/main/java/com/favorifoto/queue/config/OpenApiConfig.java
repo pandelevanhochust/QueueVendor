@@ -41,7 +41,7 @@ public class OpenApiConfig {
                         new Tag().name("Rooms").description("Flat Studio Rooms management (create, edit, reorder, archive, restore, delete)"),
                         new Tag().name("Queue Board").description("Live Queue Board, chained Bookings, and Session lifecycle operations"),
                         new Tag().name("Guest QR").description("Reusable Booking QR Links and public Guest queue status"),
-                        new Tag().name("Shifts & Cleaning").description("GMT+7 Staff Shifts and shared persisted Cleaning Tasks"),
+                        new Tag().name("Shifts & Tasks").description("GMT+7 Staff Shifts, assignable Studio Tasks, and colored Task Tags"),
                         new Tag().name("Guests & Reports").description("Unified Guests & Feedback directory and Admin Daily Reports with CSV export"),
                         new Tag().name("System").description("Health check")));
     }

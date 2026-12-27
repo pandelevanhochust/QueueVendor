@@ -247,7 +247,7 @@ async function installStudioMocks(
     }),
   );
 
-  await page.route('**/api/cleaning/status', (route) =>
+  await page.route('**/api/task**', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -260,15 +260,11 @@ async function installStudioMocks(
         openTime: '09:00',
         closeTime: '21:00',
         withinOperatingHours: true,
-        intervalMinutes: 120,
-        checklist: STUDIO_SETTINGS.cleaningChecklist,
-        status: 'UPCOMING',
-        isDue: false,
-        nextDueAt: '2026-12-26T05:00:00Z',
-        nextDueTime: '12:00',
-        snoozedUntil: null,
-        snoozedUntilTime: null,
-        activeTask: null,
+        tags: [{ id: 1, name: 'Cleaning', color: '#2f6b47', createdAt: '2026-12-26T02:00:00Z' }],
+        assignableStaff: [],
+        tasks: [],
+        myDueTasks: [],
+        hasMyDue: false,
         history: [],
       }),
     }),
@@ -675,9 +671,9 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await assertNoSeriousAxeViolations(page, 'Queue Board (VI)');
 
-    await visibleNav.getByRole('link', { name: 'Ca làm & Dọn dẹp' }).click();
-    await expect(page.getByRole('heading', { name: 'Ca làm & Dọn dẹp' })).toBeVisible();
-    await assertNoSeriousAxeViolations(page, 'Shifts & Cleaning (VI)');
+    await visibleNav.getByRole('link', { name: 'Ca làm & Công việc' }).click();
+    await expect(page.getByRole('heading', { name: 'Ca làm & Công việc' })).toBeVisible();
+    await assertNoSeriousAxeViolations(page, 'Shifts & Tasks (VI)');
 
     await visibleNav.getByRole('link', { name: 'Khách & Phản hồi' }).click();
     await expect(page.getByTestId('guest-row-502')).toBeVisible();
@@ -707,7 +703,7 @@ test.describe('Ticket 08: Guests Directory, Daily Reports, Guest Screen Preview 
     await visibleNav.getByRole('link', { name: 'Queue Board' }).click();
     await assertNoSeriousAxeViolations(page, 'Queue Board (EN)');
 
-    await visibleNav.getByRole('link', { name: 'Shifts & Cleaning' }).click();
-    await assertNoSeriousAxeViolations(page, 'Shifts & Cleaning (EN)');
+    await visibleNav.getByRole('link', { name: 'Shifts & Tasks' }).click();
+    await assertNoSeriousAxeViolations(page, 'Shifts & Tasks (EN)');
   });
 });

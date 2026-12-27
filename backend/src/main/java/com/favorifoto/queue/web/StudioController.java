@@ -12,8 +12,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -64,29 +62,7 @@ public class StudioController {
         String name = text(body, "name");
         String openTime = text(body, "defaultOpenTime");
         String closeTime = text(body, "defaultCloseTime");
-        Boolean cleaningEnabled = body != null && body.has("cleaningEnabled")
-                && body.get("cleaningEnabled").isBoolean()
-                ? body.get("cleaningEnabled").asBoolean()
-                : null;
-        Integer cleaningIntervalMinutes = body != null && body.has("cleaningIntervalMinutes")
-                && body.get("cleaningIntervalMinutes").canConvertToInt()
-                ? body.get("cleaningIntervalMinutes").asInt()
-                : null;
-        List<String> cleaningChecklist = null;
-        if (body != null && body.has("cleaningChecklist") && body.get("cleaningChecklist").isArray()) {
-            cleaningChecklist = new ArrayList<>();
-            for (JsonNode n : body.get("cleaningChecklist")) {
-                if (!n.isNull()) cleaningChecklist.add(n.asText());
-            }
-        }
-        return settings.updateSettings(
-                caller.studioId(),
-                name,
-                openTime,
-                closeTime,
-                cleaningEnabled,
-                cleaningIntervalMinutes,
-                cleaningChecklist);
+        return settings.updateSettings(caller.studioId(), name, openTime, closeTime);
     }
 
     @Operation(summary = "Get or lazily create today's GMT+7 Operating Day (rolls over automatically at 00:00 GMT+7 resetting tickets to #1)", security = @SecurityRequirement(name = "sessionCookie"))

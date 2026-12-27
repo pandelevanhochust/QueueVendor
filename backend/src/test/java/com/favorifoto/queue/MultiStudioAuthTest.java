@@ -461,7 +461,7 @@ class MultiStudioAuthTest {
     }
 
     @Test
-    void deleteStudioSucceedsWhenStudioHasRoomsBookingsSessionsQrLinksShiftsAndCleaningTasks() throws Exception {
+    void deleteStudioSucceedsWhenStudioHasRoomsBookingsSessionsQrLinksShiftsTasksAndTags() throws Exception {
         // Sign up Studio C with full operational records + Studio D to verify tenant isolation on delete
         Cookie ownerC = mvc.perform(json(post("/api/auth/signup"),
                         """
@@ -499,7 +499,18 @@ class MultiStudioAuthTest {
                 .path("token").asText();
 
         mvc.perform(json(post("/api/shifts").cookie(staffC), "{\"action\":\"IN\"}")).andExpect(status().isOk());
-        mvc.perform(json(post("/api/cleaning/complete").cookie(staffC), "{}")).andExpect(status().isOk());
+        long customTagC = om.readTree(mvc.perform(json(post("/api/task/tags").cookie(ownerC),
+                        """
+                        {"name":"Props","color":"#8b5e34"}"""))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("id").asLong();
+        long taskC = om.readTree(mvc.perform(json(post("/api/task").cookie(ownerC),
+                        """
+                        {"title":"Evening Reset","tagId":%d,"reminderEnabled":false,"checklist":["Sweep floor"]}"""
+                                .formatted(customTagC)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
+                .path("task").path("id").asLong();
+        mvc.perform(post("/api/task/" + taskC + "/complete").cookie(staffC)).andExpect(status().isOk());
 
         // Create a Room in Studio D to prove Studio D is unaffected
         mvc.perform(json(post("/api/rooms").cookie(ownerD),

@@ -14,11 +14,13 @@ import {
 import { api, translateApiError } from '@/lib/api';
 import type {
   AdminTab,
-  CleaningStatus,
   NavSection,
   OperatingDay,
   StudioRoom,
   StudioSettings,
+  TaskBoardPayload,
+  TaskChecklistItem,
+  TaskTag,
 } from '@/lib/types';
 import { useAuth } from './AuthContext';
 
@@ -28,6 +30,26 @@ export interface RoomInput {
   backdropTheme?: string;
   defaultDurationMinutes?: number;
   displayOrder?: number;
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  tagId?: number | null;
+  assignedAccountId?: number | null;
+  dueTime?: string | null;
+  reminderEnabled?: boolean;
+  reminderIntervalMinutes?: number | null;
+  checklist?: string[];
+}
+
+export interface UpdateTaskPayload {
+  title?: string;
+  tagId?: number | null;
+  assignedAccountId?: number | null;
+  dueTime?: string | null;
+  reminderEnabled?: boolean;
+  reminderIntervalMinutes?: number | null;
+  checklist?: TaskChecklistItem[];
 }
 
 export interface StudioActionResult<T = void> {
@@ -42,8 +64,8 @@ interface StudioValue {
   activeRooms: StudioRoom[];
   operatingDay: OperatingDay | null;
   settings: StudioSettings | null;
-  cleaningStatus: CleaningStatus | null;
-  cleaningBusy: boolean;
+  taskBoard: TaskBoardPayload | null;
+  taskBusy: boolean;
   connectionStatus: 'online' | 'offline';
   activeSection: NavSection;
   setActiveSection: (section: NavSection) => void;
@@ -53,19 +75,36 @@ interface StudioValue {
   skipQuickSetup: () => void;
   resumeQuickSetup: () => void;
   refreshStudio: () => Promise<void>;
-  refreshCleaning: () => Promise<void>;
-  completeCleaning: (opts?: {
-    taskId?: number;
-    completedItems?: string[];
-  }) => Promise<StudioActionResult<CleaningStatus>>;
-  snoozeCleaning: () => Promise<StudioActionResult<CleaningStatus>>;
+  refreshTasks: () => Promise<void>;
+  createTask: (payload: CreateTaskPayload) => Promise<StudioActionResult<TaskBoardPayload>>;
+  updateTask: (id: number, payload: UpdateTaskPayload) => Promise<StudioActionResult<TaskBoardPayload>>;
+  deleteTask: (id: number) => Promise<StudioActionResult<TaskBoardPayload>>;
+  addTaskChecklistItem: (
+    taskId: number,
+    label: string,
+  ) => Promise<StudioActionResult<TaskBoardPayload>>;
+  removeTaskChecklistItem: (
+    taskId: number,
+    itemId: string,
+  ) => Promise<StudioActionResult<TaskBoardPayload>>;
+  toggleTaskChecklistItem: (
+    taskId: number,
+    itemId: string,
+    checked?: boolean,
+  ) => Promise<StudioActionResult<TaskBoardPayload>>;
+  completeTask: (taskId: number) => Promise<StudioActionResult<TaskBoardPayload>>;
+  snoozeTask: (taskId: number) => Promise<StudioActionResult<TaskBoardPayload>>;
+  reopenTask: (taskId: number) => Promise<StudioActionResult<TaskBoardPayload>>;
+  createTaskTag: (payload: { name: string; color: string }) => Promise<StudioActionResult<TaskTag>>;
+  updateTaskTag: (
+    id: number,
+    payload: { name?: string; color?: string },
+  ) => Promise<StudioActionResult<TaskTag>>;
+  deleteTaskTag: (id: number) => Promise<StudioActionResult>;
   updateStudioSettings: (payload: {
     name?: string;
     defaultOpenTime?: string;
     defaultCloseTime?: string;
-    cleaningEnabled?: boolean;
-    cleaningIntervalMinutes?: number;
-    cleaningChecklist?: string[];
   }) => Promise<StudioActionResult<StudioSettings>>;
   createRoom: (payload: RoomInput) => Promise<StudioActionResult<StudioRoom>>;
   updateRoom: (id: number, payload: Partial<RoomInput>) => Promise<StudioActionResult<StudioRoom>>;
@@ -117,8 +156,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [operatingDay, setOperatingDay] = useState<OperatingDay | null>(null);
   const [settings, setSettings] = useState<StudioSettings | null>(null);
-  const [cleaningStatus, setCleaningStatus] = useState<CleaningStatus | null>(null);
-  const [cleaningBusy, setCleaningBusy] = useState(false);
+  const [taskBoard, setTaskBoard] = useState<TaskBoardPayload | null>(null);
+  const [taskBusy, setTaskBusy] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'online' | 'offline'>('online');
   const [quickSetupSkipped, setQuickSetupSkipped] = useState(false);
 
@@ -129,7 +168,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     [pathname, auth.isAdmin],
   );
 
-  // Enforce role gating: STAFF may open Studio Admin strictly to view Guest Screen Preview
   const setActiveSection = useCallback(
     (section: NavSection) => {
       if (section === 'admin' && !authRef.current.isAdmin) {
@@ -155,8 +193,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setOperatingDay(null);
       setSettings(null);
-      setCleaningStatus(null);
-      setCleaningBusy(false);
+      setTaskBoard(null);
+      setTaskBusy(false);
       setConnectionStatus('online');
       return;
     }
@@ -168,19 +206,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
   }, [auth.isAuthed, studioId]);
 
-  const refreshCleaning = useCallback(async () => {
+  const refreshTasks = useCallback(async () => {
     if (!authRef.current.isAuthed) return;
     try {
-      const r = await api('/api/cleaning/status');
+      const r = await api('/api/task');
       if (r.status === 401) {
         authRef.current.markExpired();
         return;
       }
-      if (r.ok && r.data && typeof r.data.status === 'string') {
-        setCleaningStatus(r.data as CleaningStatus);
+      if (r.ok && r.data && Array.isArray(r.data.tasks)) {
+        setTaskBoard(r.data as TaskBoardPayload);
       }
     } catch {
-      /* ignore transient/unmocked cleaning poll errors */
+      /* ignore transient/unmocked task poll errors */
     }
   }, []);
 
@@ -206,24 +244,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         setSettings(settingsRes.data as StudioSettings);
       }
       setConnectionStatus('online');
-      void refreshCleaning();
+      void refreshTasks();
     } catch {
       setConnectionStatus('offline');
     } finally {
       setReady(true);
     }
-  }, [refreshCleaning]);
+  }, [refreshTasks]);
 
   useEffect(() => {
     if (!auth.isAuthed) return;
     void refreshStudio();
   }, [auth.isAuthed, studioId, refreshStudio]);
 
-  // Gentle shared Cleaning Task polling (15s + focus/online)
+  // Gentle shared Studio Task polling (15s + focus/visibility)
   useEffect(() => {
     if (!auth.isAuthed) return;
     const tick = () => {
-      if (!document.hidden) void refreshCleaning();
+      if (!document.hidden) void refreshTasks();
     };
     const id = window.setInterval(tick, 15_000);
     window.addEventListener('focus', tick);
@@ -233,57 +271,185 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', tick);
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [auth.isAuthed, studioId, refreshCleaning]);
+  }, [auth.isAuthed, studioId, refreshTasks]);
 
-  const completeCleaning = useCallback<StudioValue['completeCleaning']>(async (opts) => {
-    setCleaningBusy(true);
-    try {
-      const r = await api('/api/cleaning/complete', {
-        method: 'POST',
-        body: {
-          taskId: opts?.taskId,
-          completedItems: opts?.completedItems,
-        },
+  const mutateTaskBoard = useCallback(
+    async (
+      path: string,
+      opts: { method: 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
+    ): Promise<StudioActionResult<TaskBoardPayload>> => {
+      setTaskBusy(true);
+      try {
+        const r = await api(path, opts);
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r) };
+        }
+        if (!r.ok) {
+          return { ok: false, error: translateApiError(r) };
+        }
+        const next = r.data as TaskBoardPayload;
+        if (next && Array.isArray(next.tasks)) {
+          setTaskBoard(next);
+        }
+        return { ok: true, data: next };
+      } catch {
+        setConnectionStatus('offline');
+        return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+      } finally {
+        setTaskBusy(false);
+      }
+    },
+    [],
+  );
+
+  const createTask = useCallback<StudioValue['createTask']>(
+    (payload) => mutateTaskBoard('/api/task', { method: 'POST', body: payload }),
+    [mutateTaskBoard],
+  );
+
+  const updateTask = useCallback<StudioValue['updateTask']>(
+    (id, payload) => mutateTaskBoard(`/api/task/${id}`, { method: 'PATCH', body: payload }),
+    [mutateTaskBoard],
+  );
+
+  const deleteTask = useCallback<StudioValue['deleteTask']>(
+    (id) => mutateTaskBoard(`/api/task/${id}`, { method: 'DELETE' }),
+    [mutateTaskBoard],
+  );
+
+  const addTaskChecklistItem = useCallback<StudioValue['addTaskChecklistItem']>(
+    (taskId, label) =>
+      mutateTaskBoard(`/api/task/${taskId}/items`, { method: 'POST', body: { label } }),
+    [mutateTaskBoard],
+  );
+
+  const removeTaskChecklistItem = useCallback<StudioValue['removeTaskChecklistItem']>(
+    (taskId, itemId) =>
+      mutateTaskBoard(`/api/task/${taskId}/items/${encodeURIComponent(itemId)}`, {
+        method: 'DELETE',
+      }),
+    [mutateTaskBoard],
+  );
+
+  const toggleTaskChecklistItem = useCallback<StudioValue['toggleTaskChecklistItem']>(
+    async (taskId, itemId, checked) => {
+      let snapshot: TaskBoardPayload | null = null;
+      setTaskBoard((prev) => {
+        if (!prev) return prev;
+        snapshot = prev;
+        return {
+          ...prev,
+          tasks: prev.tasks.map((task) => {
+            if (task.id !== taskId) return task;
+            const nextList = task.checklist.map((item) =>
+              item.id === itemId
+                ? { ...item, checked: checked === undefined ? !item.checked : checked }
+                : item,
+            );
+            return {
+              ...task,
+              checklist: nextList,
+              completedItemsCount: nextList.filter((i) => i.checked).length,
+            };
+          }),
+        };
       });
-      if (r.status === 401) {
-        authRef.current.markExpired();
-        return { ok: false, error: translateApiError(r) };
+      const res = await mutateTaskBoard(
+        `/api/task/${taskId}/items/${encodeURIComponent(itemId)}`,
+        {
+          method: 'PATCH',
+          body: checked === undefined ? {} : { checked },
+        },
+      );
+      if (!res.ok && snapshot) {
+        setTaskBoard(snapshot);
       }
-      if (!r.ok) {
-        return { ok: false, error: translateApiError(r) };
-      }
-      const next = r.data as CleaningStatus;
-      setCleaningStatus(next);
-      return { ok: true, data: next };
-    } catch {
-      setConnectionStatus('offline');
-      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
-    } finally {
-      setCleaningBusy(false);
-    }
-  }, []);
+      return res;
+    },
+    [mutateTaskBoard],
+  );
 
-  const snoozeCleaning = useCallback<StudioValue['snoozeCleaning']>(async () => {
-    setCleaningBusy(true);
-    try {
-      const r = await api('/api/cleaning/snooze', { method: 'POST', body: {} });
-      if (r.status === 401) {
-        authRef.current.markExpired();
-        return { ok: false, error: translateApiError(r) };
+  const completeTask = useCallback<StudioValue['completeTask']>(
+    (taskId) => mutateTaskBoard(`/api/task/${taskId}/complete`, { method: 'POST', body: {} }),
+    [mutateTaskBoard],
+  );
+
+  const snoozeTask = useCallback<StudioValue['snoozeTask']>(
+    (taskId) => mutateTaskBoard(`/api/task/${taskId}/snooze`, { method: 'POST', body: {} }),
+    [mutateTaskBoard],
+  );
+
+  const reopenTask = useCallback<StudioValue['reopenTask']>(
+    (taskId) => mutateTaskBoard(`/api/task/${taskId}/reopen`, { method: 'POST', body: {} }),
+    [mutateTaskBoard],
+  );
+
+  const createTaskTag = useCallback<StudioValue['createTaskTag']>(
+    async (payload) => {
+      setTaskBusy(true);
+      try {
+        const r = await api('/api/task/tags', { method: 'POST', body: payload });
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r) };
+        }
+        if (!r.ok) return { ok: false, error: translateApiError(r) };
+        await refreshTasks();
+        return { ok: true, data: r.data as TaskTag };
+      } catch {
+        setConnectionStatus('offline');
+        return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+      } finally {
+        setTaskBusy(false);
       }
-      if (!r.ok) {
-        return { ok: false, error: translateApiError(r) };
+    },
+    [refreshTasks],
+  );
+
+  const updateTaskTag = useCallback<StudioValue['updateTaskTag']>(
+    async (id, payload) => {
+      setTaskBusy(true);
+      try {
+        const r = await api(`/api/task/tags/${id}`, { method: 'PATCH', body: payload });
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r) };
+        }
+        if (!r.ok) return { ok: false, error: translateApiError(r) };
+        await refreshTasks();
+        return { ok: true, data: r.data as TaskTag };
+      } catch {
+        setConnectionStatus('offline');
+        return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+      } finally {
+        setTaskBusy(false);
       }
-      const next = r.data as CleaningStatus;
-      setCleaningStatus(next);
-      return { ok: true, data: next };
-    } catch {
-      setConnectionStatus('offline');
-      return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
-    } finally {
-      setCleaningBusy(false);
-    }
-  }, []);
+    },
+    [refreshTasks],
+  );
+
+  const deleteTaskTag = useCallback<StudioValue['deleteTaskTag']>(
+    async (id) => {
+      setTaskBusy(true);
+      try {
+        const r = await api(`/api/task/tags/${id}`, { method: 'DELETE' });
+        if (r.status === 401) {
+          authRef.current.markExpired();
+          return { ok: false, error: translateApiError(r) };
+        }
+        if (!r.ok) return { ok: false, error: translateApiError(r) };
+        await refreshTasks();
+        return { ok: true };
+      } catch {
+        setConnectionStatus('offline');
+        return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
+      } finally {
+        setTaskBusy(false);
+      }
+    },
+    [refreshTasks],
+  );
 
   // Listen to browser online/offline transitions
   useEffect(() => {
@@ -330,14 +496,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         }
         const updated = r.data as StudioSettings;
         setSettings(updated);
-        await Promise.all([authRef.current.refresh(), refreshStudio(), refreshCleaning()]);
+        await Promise.all([authRef.current.refresh(), refreshStudio(), refreshTasks()]);
         return { ok: true, data: updated };
       } catch {
         setConnectionStatus('offline');
         return { ok: false, error: translateApiError({ data: { code: 'NETWORK_ERROR' } }) };
       }
     },
-    [refreshStudio],
+    [refreshStudio, refreshTasks],
   );
 
   const createRoom = useCallback<StudioValue['createRoom']>(async (payload) => {
@@ -351,7 +517,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: translateApiError(r) };
       }
       const created = r.data as StudioRoom;
-      setRooms((prev) => [...prev, created].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id));
+      setRooms((prev) =>
+        [...prev, created].sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id),
+      );
       setConnectionStatus('online');
       return { ok: true, data: created };
     } catch {
@@ -467,8 +635,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       activeRooms,
       operatingDay,
       settings,
-      cleaningStatus,
-      cleaningBusy,
+      taskBoard,
+      taskBusy,
       connectionStatus,
       activeSection,
       setActiveSection,
@@ -478,9 +646,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       skipQuickSetup,
       resumeQuickSetup,
       refreshStudio,
-      refreshCleaning,
-      completeCleaning,
-      snoozeCleaning,
+      refreshTasks,
+      createTask,
+      updateTask,
+      deleteTask,
+      addTaskChecklistItem,
+      removeTaskChecklistItem,
+      toggleTaskChecklistItem,
+      completeTask,
+      snoozeTask,
+      reopenTask,
+      createTaskTag,
+      updateTaskTag,
+      deleteTaskTag,
       updateStudioSettings,
       createRoom,
       updateRoom,
@@ -495,8 +673,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       activeRooms,
       operatingDay,
       settings,
-      cleaningStatus,
-      cleaningBusy,
+      taskBoard,
+      taskBusy,
       connectionStatus,
       activeSection,
       setActiveSection,
@@ -506,9 +684,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       skipQuickSetup,
       resumeQuickSetup,
       refreshStudio,
-      refreshCleaning,
-      completeCleaning,
-      snoozeCleaning,
+      refreshTasks,
+      createTask,
+      updateTask,
+      deleteTask,
+      addTaskChecklistItem,
+      removeTaskChecklistItem,
+      toggleTaskChecklistItem,
+      completeTask,
+      snoozeTask,
+      reopenTask,
+      createTaskTag,
+      updateTaskTag,
+      deleteTaskTag,
       updateStudioSettings,
       createRoom,
       updateRoom,
