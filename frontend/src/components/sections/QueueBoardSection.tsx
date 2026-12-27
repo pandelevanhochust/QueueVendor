@@ -32,7 +32,7 @@ export function QueueBoardSection() {
   const notify = useNotify();
   const [setupInProgress, setSetupInProgress] = useState(false);
   const [invitingSessionId, setInvitingSessionId] = useState<number | null>(null);
-  const [boardLayout, setBoardLayout] = useState<BoardLayout>('horizontal');
+  const [boardLayout, setBoardLayout] = useState<BoardLayout>('vertical');
 
   useEffect(() => {
     try {
