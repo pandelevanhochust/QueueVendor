@@ -1,0 +1,55 @@
+{
+  "brand": {
+    "name": "Favori Foto",
+    "tagline": "Không gian chụp ảnh"
+  },
+  "language": {
+    "label": "Chọn ngôn ngữ",
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "shortVi": "VI",
+    "shortEn": "EN"
+  },
+  "nav": {
+    "workspace": "Không gian làm việc",
+    "queueBoard": "Bảng hàng chờ",
+    "shiftsCleaning": "Ca làm & Công việc",
+    "guestsFeedback": "Khách & Phản hồi",
+    "studioAdmin": "Quản trị Studio",
+    "primaryNav": "Điều hướng chính",
+    "mobileNav": "Điều hướng di động",
+    "collapseSidebar": "Thu gọn thanh bên",
+    "expandSidebar": "Mở rộng thanh bên",
+    "accountMenu": "Menu tài khoản"
+  },
+  "actions": {
+    "save": "Lưu",
+    "cancel": "Hủy",
+    "confirm": "Xác nhận",
+    "close": "Đóng",
+    "delete": "Xóa",
+    "archive": "Lưu trữ",
+    "restore": "Khôi phục",
+    "edit": "Chỉnh sửa",
+    "retry": "Thử lại",
+    "copy": "Sao chép liên kết",
+    "copied": "Đã sao chép",
+    "signOut": "Đăng xuất",
+    "back": "Quay lại",
+    "skip": "Bỏ qua",
+    "moveUp": "Chuyển lên",
+    "moveDown": "Chuyển xuống"
+  },
+  "status": {
+    "loading": "Đang tải…",
+    "online": "Đã kết nối",
+    "offline": "Mất kết nối mạng",
+    "reconnecting": "Đang kết nối lại…"
+  },
+  "alert": {
+    "success": "Thành công",
+    "warning": "Lưu ý",
+    "error": "Lỗi",
+    "info": "Thông báo"
+  }
+}

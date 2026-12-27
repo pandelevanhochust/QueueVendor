@@ -1,36 +1,44 @@
 'use client';
 
 import { Spin } from 'antd';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
-import { QueueProvider, useQueue } from '@/context/QueueContext';
+import type { ReactNode } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { BoardProvider } from '@/context/BoardContext';
+import { StudioProvider, useStudio } from '@/context/StudioContext';
 import { AppShell } from './AppShell';
-import { CleaningReminder } from './CleaningReminder';
-import { LoginGate } from './modals/LoginGate';
-import { ModalHost } from './ModalHost';
+import { LoginScreen } from './auth/LoginScreen';
 
-function Inner() {
+function Inner({ children }: { children: ReactNode }) {
   const auth = useAuth();
-  const q = useQueue();
+  const studio = useStudio();
+
   if (!auth.ready) {
-    return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}><Spin size="large" /></div>;
+    return (
+      <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <Spin size="large" />
+      </main>
+    );
   }
-  return (
-    <>
-      {q.booted && <AppShell />}
-      {!auth.isAuthed && !q.booted && <div style={{ minHeight: '100vh' }} />}
-      <LoginGate />
-      <ModalHost />
-      <CleaningReminder />
-    </>
+
+  if (!auth.isAuthed) {
+    return <LoginScreen />;
+  }
+
+  return studio.ready ? (
+    <AppShell>{children}</AppShell>
+  ) : (
+    <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+      <Spin size="large" />
+    </main>
   );
 }
 
-export function StaffApp() {
+export function StaffApp({ children }: { children: ReactNode }) {
   return (
-    <AuthProvider>
-      <QueueProvider>
-        <Inner />
-      </QueueProvider>
-    </AuthProvider>
+    <StudioProvider>
+      <BoardProvider>
+        <Inner>{children}</Inner>
+      </BoardProvider>
+    </StudioProvider>
   );
 }

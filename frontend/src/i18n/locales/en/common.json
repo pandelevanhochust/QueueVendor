@@ -1,0 +1,55 @@
+{
+  "brand": {
+    "name": "Favori Foto",
+    "tagline": "Photo Studio"
+  },
+  "language": {
+    "label": "Select language",
+    "vi": "Tiếng Việt",
+    "en": "English",
+    "shortVi": "VI",
+    "shortEn": "EN"
+  },
+  "nav": {
+    "workspace": "Studio",
+    "queueBoard": "Queue Board",
+    "shiftsCleaning": "Shifts & Tasks",
+    "guestsFeedback": "Guests & Feedback",
+    "studioAdmin": "Studio Admin",
+    "primaryNav": "Primary navigation",
+    "mobileNav": "Mobile navigation",
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "accountMenu": "Account menu"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "close": "Close",
+    "delete": "Delete",
+    "archive": "Archive",
+    "restore": "Restore",
+    "edit": "Edit",
+    "retry": "Retry",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "signOut": "Sign out",
+    "back": "Back",
+    "skip": "Skip",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
+  },
+  "status": {
+    "loading": "Loading…",
+    "online": "Connected",
+    "offline": "Connection lost",
+    "reconnecting": "Reconnecting…"
+  },
+  "alert": {
+    "success": "Success",
+    "warning": "Warning",
+    "error": "Error",
+    "info": "Notice"
+  }
+}

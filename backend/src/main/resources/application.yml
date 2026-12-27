@@ -18,8 +18,7 @@ spring:
 app:
   public-url: ""
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
-  manager-session-hours: 12
-  staff-session-hours: 12
+  session-hours: 12
 
 # API docs: Swagger UI at /swagger-ui.html, OpenAPI JSON at /v3/api-docs.
 # Set SWAGGER_ENABLED=false to switch both off (e.g. on a public production server).
