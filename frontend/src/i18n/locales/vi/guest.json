@@ -22,6 +22,8 @@
   "scheduledAt": "Giờ dự kiến: {{start}}–{{end}} GMT+7 ({{minutes}} phút)",
   "yourTurn": "Đến lượt bạn rồi — chúc bạn có thật nhiều khoảnh khắc thật xinh nhé!",
   "remainingShootTime": "Thời gian chụp còn lại: {{time}}",
+  "remainingShootTimeLabel": "Thời gian chụp còn lại",
+  "countdownToTurn": "Dự kiến bắt đầu sau",
   "wrappingUp": "Buổi chụp của bạn sắp hoàn tất rồi — cảm ơn bạn thật nhiều vì đã ghé chúng mình!",
   "wrappingUpHint": "Bạn thong thả thu dọn đồ cá nhân và nhận ảnh tại quầy nhé.",
   "finished": "Cảm ơn bạn đã ghé {{studio}} hôm nay!",

@@ -22,6 +22,8 @@
   "scheduledAt": "Scheduled: {{start}}–{{end}} GMT+7 ({{minutes}} min)",
   "yourTurn": "It's your turn — have a wonderful photo session!",
   "remainingShootTime": "Remaining shoot time: {{time}}",
+  "remainingShootTimeLabel": "Remaining shoot time",
+  "countdownToTurn": "Estimated start in",
   "wrappingUp": "Your session is wrapping up — thank you so much for visiting us!",
   "wrappingUpHint": "Take a moment to gather your belongings and pick up your prints at the counter.",
   "finished": "Thank you for visiting {{studio}} today!",

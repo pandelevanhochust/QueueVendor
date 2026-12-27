@@ -4376,13 +4376,136 @@ select.native-select option:checked {
 
 .guest-live-timer {
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--status-success-bg);
   border: 1px solid var(--status-success-border);
   color: var(--status-success-ink);
-  font-size: var(--text-md);
-  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guest-live-timer-label {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--status-success-ink);
+}
+
+.guest-wait-countdown {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--status-info-bg);
+  border: 1px solid var(--status-info-border);
+  color: var(--status-info-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.guest-wait-countdown-label {
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--status-info-ink);
+}
+
+/* ---- Animated Rolling Countdown (matches TopbarClock pop animation) ---- */
+.rolling-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.rolling-countdown-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.rolling-countdown--on-air .rolling-countdown-dot {
+  background: #2f7a4d;
+  box-shadow: 0 0 0 3px rgba(47, 122, 77, 0.2);
+}
+
+.rolling-countdown--waiting .rolling-countdown-dot {
+  background: #2563a6;
+  box-shadow: 0 0 0 3px rgba(37, 99, 166, 0.18);
+}
+
+.rolling-countdown-digits {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  line-height: 1.05;
+}
+
+.rolling-countdown--on-air .rolling-countdown-digits {
+  color: var(--status-success-ink);
+}
+
+.rolling-countdown--waiting .rolling-countdown-digits {
+  color: var(--status-info-ink);
+}
+
+.rolling-countdown-slot {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 0.62em;
+  overflow: hidden;
+}
+
+.rolling-countdown-digit {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.rolling-countdown-colon,
+.rolling-countdown-plus {
+  display: inline-block;
+  margin: 0 1px;
+  font-weight: 800;
+}
+
+.rolling-countdown--on-air .rolling-countdown-colon,
+.rolling-countdown--on-air .rolling-countdown-plus {
+  color: #3d7f57;
+}
+
+.rolling-countdown--waiting .rolling-countdown-colon,
+.rolling-countdown--waiting .rolling-countdown-plus {
+  color: #3b72ad;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rolling-countdown-digit {
+    animation: ticketDigitPop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .rolling-countdown-dot {
+    animation: topbarDotPulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes ticketDigitPop {
+  0% {
+    opacity: 0;
+    transform: translateY(45%) scale(0.84);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-7%) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .guest-wait-metrics {
@@ -5119,14 +5242,15 @@ select.native-select option:checked {
   display: grid;
   grid-template-rows: 1fr;
   transition:
-    grid-template-rows 400ms cubic-bezier(0.4, 0, 0.2, 1),
+    grid-template-rows 420ms cubic-bezier(0.4, 0, 0.2, 1),
     opacity 320ms ease,
-    margin 400ms cubic-bezier(0.4, 0, 0.2, 1);
+    margin-bottom 420ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .guest-survey-collapse.is-exiting {
   grid-template-rows: 0fr;
   opacity: 0;
+  margin-bottom: -14px;
   pointer-events: none;
 }
 
@@ -5136,11 +5260,12 @@ select.native-select option:checked {
 }
 
 .guest-survey-card {
-  transition: transform 340ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease;
+  transition: transform 360ms cubic-bezier(0.4, 0, 0.2, 1), opacity 280ms ease;
+  transform-origin: top center;
 }
 
 .guest-survey-card.is-exiting {
-  transform: translateY(-10px) scale(0.97);
+  transform: translateY(-12px) scale(0.96);
   opacity: 0;
 }
 

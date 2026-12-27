@@ -3,10 +3,11 @@
 import { Button } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatGmt7HHmm, sessionCountdown } from '@/lib/time';
+import { formatGmt7HHmm, sessionCountdown, waitCountdownToStart } from '@/lib/time';
 import type { GuestQrSession, GuestQrViewData, Rating } from '@/lib/types';
 import { InlineAlert } from '../InlineAlert';
 import { LanguageSwitcher } from '../LanguageSwitcher';
+import { RollingCountdown } from '../RollingCountdown';
 
 export interface GuestSurveyPayload {
   name: string;
@@ -145,14 +146,14 @@ export function GuestQueueView({
   const isWaiting = activeStatus === 'WAITING';
   const hasActiveTurns = isWaiting || isOnAir || isRemind;
 
-  // Live 1-second tick only while ON_AIR so countdown stays smooth without unnecessary re-renders
+  // Live 1-second tick while WAITING or ON_AIR so ticket countdowns pop smoothly in real time
   const [tickNow, setTickNow] = useState<number>(() => Date.now());
   useEffect(() => {
-    if (!isOnAir) return;
+    if (!isOnAir && !isWaiting) return;
     setTickNow(Date.now());
     const id = setInterval(() => setTickNow(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [isOnAir, activeSession?.id]);
+  }, [isOnAir, isWaiting, activeSession?.id]);
 
   const shootCountdown = useMemo(
     () =>
@@ -160,6 +161,14 @@ export function GuestQueueView({
         ? sessionCountdown(activeSession.startedAt, activeSession.durationMinutes, clockOffsetMs, tickNow)
         : null,
     [isOnAir, activeSession, clockOffsetMs, tickNow],
+  );
+
+  const waitCountdown = useMemo(
+    () =>
+      isWaiting && activeSession
+        ? waitCountdownToStart(data.dayDate, activeSession.scheduledStart, clockOffsetMs, tickNow)
+        : null,
+    [isWaiting, activeSession, data.dayDate, clockOffsetMs, tickNow],
   );
 
   // Opt-in sound/vibration alert toggle + polite screen-reader turn announcements
@@ -228,6 +237,7 @@ export function GuestQueueView({
   );
   const [surveyError, setSurveyError] = useState<string | null>(null);
   const surveyExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const surveyDismissingRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -236,6 +246,7 @@ export function GuestQueueView({
   }, []);
 
   const dismissSurveyAnimated = useCallback(() => {
+    surveyDismissingRef.current = true;
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -247,11 +258,11 @@ export function GuestQueueView({
     if (surveyExitTimerRef.current) clearTimeout(surveyExitTimerRef.current);
     surveyExitTimerRef.current = setTimeout(() => {
       setSurveyCardState('hidden');
-    }, 430);
+    }, 450);
   }, []);
 
   useEffect(() => {
-    if (surveyDirty) return;
+    if (surveyDirty || surveyDismissingRef.current) return;
     setSurveyName(data.survey.name ?? '');
     setSurveyFirstVisit(data.survey.firstVisit);
     setSurveySource(data.survey.source ?? '');
@@ -280,6 +291,7 @@ export function GuestQueueView({
       dismissSurveyAnimated();
       return;
     }
+    surveyDismissingRef.current = true;
     setSurveySaving(true);
     try {
       const res = await onSubmitSurvey({
@@ -289,6 +301,7 @@ export function GuestQueueView({
         social: surveySource === 'social_media' ? surveySocial : '',
       });
       if (!res.ok) {
+        surveyDismissingRef.current = false;
         setSurveyError(res.error ?? t('common:actions.retry'));
         return;
       }
@@ -485,7 +498,13 @@ export function GuestQueueView({
 
           {isOnAir && shootCountdown ? (
             <div className="guest-live-timer" data-testid="guest-shoot-countdown">
-              {t('guest:remainingShootTime', { time: shootCountdown.formatted })}
+              <span className="guest-live-timer-label">
+                {t('guest:remainingShootTimeLabel')}
+              </span>
+              <span className="sr-only">
+                {t('guest:remainingShootTime', { time: shootCountdown.formatted })}
+              </span>
+              <RollingCountdown value={shootCountdown.formatted} variant="on-air" />
             </div>
           ) : null}
 
@@ -496,20 +515,33 @@ export function GuestQueueView({
           ) : null}
 
           {isWaiting && activeSession ? (
-            <div className="guest-wait-metrics" data-testid="guest-wait-metrics">
-              <div className="guest-wait-pill">
-                {activeSession.estimatedWaitMinutes > 0
-                  ? t('guest:estimatedWait', { minutes: activeSession.estimatedWaitMinutes })
-                  : t('guest:estimatedWaitNow')}
+            <>
+              {waitCountdown && !waitCountdown.isDue ? (
+                <div className="guest-wait-countdown" data-testid="guest-wait-countdown">
+                  <span className="guest-wait-countdown-label">
+                    {t('guest:countdownToTurn')}
+                  </span>
+                  <span className="sr-only">
+                    {`${t('guest:countdownToTurn')} ${waitCountdown.formatted}`}
+                  </span>
+                  <RollingCountdown value={waitCountdown.formatted} variant="waiting" />
+                </div>
+              ) : null}
+              <div className="guest-wait-metrics" data-testid="guest-wait-metrics">
+                <div className="guest-wait-pill">
+                  {activeSession.estimatedWaitMinutes > 0
+                    ? t('guest:estimatedWait', { minutes: activeSession.estimatedWaitMinutes })
+                    : t('guest:estimatedWaitNow')}
+                </div>
+                <div className="guest-wait-pill">
+                  {t('guest:scheduledAt', {
+                    start: activeSession.scheduledStart,
+                    end: activeSession.scheduledEnd,
+                    minutes: activeSession.durationMinutes,
+                  })}
+                </div>
               </div>
-              <div className="guest-wait-pill">
-                {t('guest:scheduledAt', {
-                  start: activeSession.scheduledStart,
-                  end: activeSession.scheduledEnd,
-                  minutes: activeSession.durationMinutes,
-                })}
-              </div>
-            </div>
+            </>
           ) : null}
 
           {booking.allSessionsFinished ? (

@@ -108,6 +108,36 @@ export function sessionCountdown(
   return { remainingMs: 0, overdueMs, isOverdue: true, formatted: `+${mmss(overdueMs)}` };
 }
 
+/**
+ * Computes drift-free countdown from current GMT+7 server time until a scheduled HH:mm start on dayDate (YYYY-MM-DD).
+ */
+export function waitCountdownToStart(
+  dayDateIso: string | null | undefined,
+  scheduledStartHHmm: string | null | undefined,
+  clockOffsetMs = 0,
+  nowClientMs = Date.now(),
+): { remainingMs: number; isDue: boolean; formatted: string } | null {
+  if (!dayDateIso || !scheduledStartHHmm) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dayDateIso)) return null;
+  if (!/^\d{2}:\d{2}$/.test(scheduledStartHHmm)) return null;
+  const targetMs = Date.parse(`${dayDateIso}T${scheduledStartHHmm}:00+07:00`);
+  if (Number.isNaN(targetMs)) return null;
+  const serverNowMs = nowClientMs + clockOffsetMs;
+  const diff = targetMs - serverNowMs;
+  if (diff <= 0) {
+    return { remainingMs: 0, isDue: true, formatted: '00:00' };
+  }
+  const totalSec = Math.ceil(diff / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const formatted =
+    h > 0
+      ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+      : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return { remainingMs: diff, isDue: false, formatted };
+}
+
 /** Formats an ISO timestamp as 24-hour GMT+7 HH:mm:ss. */
 export function formatGmt7Time(iso: string | null | undefined): string {
   if (!iso) return '—';
