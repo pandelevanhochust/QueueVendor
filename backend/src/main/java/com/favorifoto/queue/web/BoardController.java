@@ -3,7 +3,7 @@ package com.favorifoto.queue.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.favorifoto.queue.service.AuthService.AuthPrincipal;
 import com.favorifoto.queue.service.QueueBoardService;
-import com.favorifoto.queue.service.QueueBoardService.SegmentInput;
+import com.favorifoto.queue.service.BookingPlacement.SegmentInput;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,8 +13,10 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -168,6 +170,35 @@ public class BoardController {
                 text(body, "staffNote"));
     }
 
+    @Operation(summary = "Confirm that an online Guest's bank transfer arrived (TO_VERIFY -> PAID)", security = @SecurityRequirement(name = "sessionCookie"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.BoardAck.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
+            @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/bookings/{id}/payment-verified")
+    public Map<String, Object> verifyPayment(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.verifyPayment(caller.studioId(), id);
+    }
+
+    @Operation(summary = "Mark online Bookings as noticed so their notification clears for the whole Studio", security = @SecurityRequirement(name = "sessionCookie"))
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(schema = @Schema(implementation = ApiModels.SeenBookingsRequest.class)))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.BoardAck.class))),
+            @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
+    })
+    @PostMapping("/api/board/online-bookings/seen")
+    public Map<String, Object> markSeen(@RequestBody JsonNode body, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        Set<Long> ids = new HashSet<>();
+        for (JsonNode n : body.path("bookingIds")) {
+            if (n.canConvertToLong()) ids.add(n.asLong());
+        }
+        return queueBoard.markOnlineBookingsSeen(caller.studioId(), ids);
+    }
+
     private static List<SegmentInput> parseSegments(JsonNode body) {
         if (body == null || !body.path("segments").isArray()) {
             return List.of();
@@ -183,7 +214,9 @@ public class BoardController {
             Integer duration = item.has("durationMinutes") && item.get("durationMinutes").canConvertToInt()
                     ? item.get("durationMinutes").asInt()
                     : null;
-            out.add(new SegmentInput(roomId, start, duration));
+            Integer shoots = item.path("shootCount").canConvertToInt() ? item.get("shootCount").asInt() : null;
+            Long themeId = item.path("themeId").canConvertToLong() ? item.get("themeId").asLong() : null;
+            out.add(new SegmentInput(roomId, start, duration, shoots, themeId));
         }
         return out;
     }

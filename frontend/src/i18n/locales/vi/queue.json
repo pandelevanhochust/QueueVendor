@@ -57,15 +57,16 @@
     "cardAria": "{{name}} — {{status}}, {{active}} đang chụp, {{waiting}} đang chờ. Nhấn để đặt lượt"
   },
   "timeline": {
-    "title": "Lịch chụp theo bước 5 phút",
-    "subtitle": "Nhấn ô trống để đặt ca chụp mới, hoặc nhấn ca chụp để xem chi tiết Lượt đặt.",
+    "title": "Lịch chụp trong ngày",
+    "subtitle": "Nhấn khoảng trống để đặt ca mới, hoặc kéo ca đang chờ tới phút bất kỳ. Ca sẽ tự khớp sát ca liền kề.",
     "legendAria": "Chú thích trạng thái",
     "roomColumn": "Phòng",
     "nowLabel": "Hiện tại · {{time}}",
     "freeSlotAria": "Đặt {{room}} lúc {{time}}",
     "sessionAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}}",
     "sessionChainedAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}} (Ca {{seq}}/{{total}})",
-    "keyboardHint": "Dùng phím Tab hoặc mũi tên để di chuyển trên lưới lịch."
+    "keyboardHint": "Dùng phím Tab hoặc mũi tên để di chuyển trên lịch. Trên màn hình cảm ứng, mở ca chụp để đổi giờ.",
+    "holdLabel": "Đang thanh toán…"
   },
   "bookingModal": {
     "title": "Tạo Lượt đặt mới",
@@ -78,7 +79,7 @@
     "segmentTitle": "Ca chụp {{index}}",
     "roomLabel": "Phòng (Ca {{index}})",
     "startTimeLabel": "Giờ bắt đầu (Ca {{index}})",
-    "durationLabel": "Thời lượng (Ca {{index}})",
+    "durationLabel": "Thời lượng, phút (Ca {{index}})",
     "durationOption": "{{minutes}} phút",
     "removeSegment": "Xóa ca {{index}}",
     "addSameRoom": "Thêm ca liên tiếp (cùng Phòng)",
@@ -87,7 +88,11 @@
     "submit": "Tạo Lượt đặt",
     "submitAndOpenQr": "Tạo & Mở QR",
     "createdToast": "Đã tạo Lượt đặt #{{ticket}} cho {{guest}} ({{count}} ca chụp)",
-    "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt."
+    "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt.",
+    "themeLabel": "Chủ đề (Ca {{index}})",
+    "themeUndecided": "Chưa chọn",
+    "shootsLabel": "Số lượt liên tiếp (Ca {{index}})",
+    "shootsOption": "{{shoots}} lượt ({{minutes}} phút)"
   },
   "sessionDetail": {
     "title": "Chi tiết Lượt đặt #{{ticket}}",
@@ -195,5 +200,23 @@
     "copyFailedToast": "Không sao chép tự động được. Vui lòng chọn và sao chép đường dẫn bên dưới.",
     "previewGuest": "Xem trước màn hình Khách",
     "linkLabel": "Đường dẫn dành cho Khách"
+  },
+  "online": {
+    "chip": "Online",
+    "toVerifyChip": "Chờ đối soát",
+    "phoneLabel": "Số điện thoại",
+    "packageLabel": "Gói chụp",
+    "themeLabel": "Chủ đề",
+    "toVerifyTitle": "Cần kiểm tra thanh toán",
+    "toVerifyDesc": "Tìm giao dịch {{amount}} có nội dung {{ref}} trong ứng dụng ngân hàng, rồi xác nhận đã nhận tiền.",
+    "verifyPayment": "Đã nhận tiền",
+    "verifiedToast": "Đã xác nhận thanh toán cho #{{ticket}}",
+    "paid": "Đã thanh toán · {{ref}}",
+    "bellTitle": "Lượt đặt online mới",
+    "bellAria": "Lượt đặt online, {{count}} lượt mới",
+    "bellEmpty": "Chưa có lượt đặt online mới.",
+    "newToast": "Lượt đặt online mới #{{ticket}} · {{room}} lúc {{time}}",
+    "markAllSeen": "Đánh dấu đã xem tất cả",
+    "enableDesktop": "Bật thông báo trên máy tính"
   }
 }

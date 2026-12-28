@@ -13,6 +13,7 @@ import { useLanguage } from './I18nProvider';
 import { InlineAlert } from './InlineAlert';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ChangePasswordModal } from './modals/ChangePasswordModal';
+import { OnlineBookingBell } from './OnlineBookingBell';
 import { TopbarClock } from './TopbarClock';
 
 interface NavItem {
@@ -207,6 +208,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span>{t('shifts:tasks.dueBadge', { count: myDueTasks.length })}</span>
               </button>
             ) : null}
+
+            <OnlineBookingBell />
 
             <span
               className={`sync-pill ${!isOffline ? 'is-online' : 'is-offline'}`}

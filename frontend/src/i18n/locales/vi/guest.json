@@ -95,5 +95,10 @@
   "connectionLostTitle": "Kết nối mạng đang tạm gián đoạn",
   "connectionLost": "Kết nối mạng đang tạm gián đoạn. Màn hình sẽ tự cập nhật khi có mạng trở lại.",
   "expiresAtNote": "Liên kết hoạt động đến {{time}} GMT+7.",
-  "previewNotice": "Chế độ xem trước giao diện Khách — thao tác tại đây không lưu lên máy chủ."
+  "previewNotice": "Chế độ xem trước giao diện Khách — thao tác tại đây không lưu lên máy chủ.",
+  "shoots": "{{count}} lượt chụp",
+  "payment": {
+    "paid": "Đã thanh toán {{amount}}",
+    "toVerify": "{{amount}} · chúng mình đang kiểm tra giao dịch. Lượt của bạn đã được giữ."
+  }
 }

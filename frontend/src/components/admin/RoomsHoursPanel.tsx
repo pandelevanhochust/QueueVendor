@@ -8,8 +8,16 @@ import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
 import type { StudioRoom } from '@/lib/types';
 import { InlineAlert } from '../InlineAlert';
-
-const DURATION_OPTIONS = [5, 10, 15, 20, 25, 30, 45, 60, 90, 120];
+import { ThemeStrip } from '../ThemeStrip';
+import {
+  DURATION_LIMITS,
+  durationPayload,
+  FLEXIBLE_DURATION,
+  isValidDuration,
+  RoomDurationField,
+  type RoomDuration,
+} from './RoomDurationField';
+import { RoomThemesModal } from './RoomThemesModal';
 
 export function RoomsHoursPanel() {
   const { t } = useTranslation(['admin', 'common', 'errors']);
@@ -43,7 +51,7 @@ export function RoomsHoursPanel() {
   const [roomName, setRoomName] = useState('');
   const [roomDesc, setRoomDesc] = useState('');
   const [roomBackdrop, setRoomBackdrop] = useState('');
-  const [roomDuration, setRoomDuration] = useState(10);
+  const [roomDuration, setRoomDuration] = useState<RoomDuration>(FLEXIBLE_DURATION);
   const [creatingRoom, setCreatingRoom] = useState(false);
   const [roomFormError, setRoomFormError] = useState<string | null>(null);
   const [roomActionError, setRoomActionError] = useState<string | null>(null);
@@ -53,8 +61,8 @@ export function RoomsHoursPanel() {
   const [editTarget, setEditTarget] = useState<StudioRoom | null>(null);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
-  const [editBackdrop, setEditBackdrop] = useState('');
-  const [editDuration, setEditDuration] = useState(10);
+  const [editDuration, setEditDuration] = useState<RoomDuration>(FLEXIBLE_DURATION);
+  const [themesRoomId, setThemesRoomId] = useState<number | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -94,7 +102,7 @@ export function RoomsHoursPanel() {
     setRoomName('');
     setRoomDesc('');
     setRoomBackdrop('');
-    setRoomDuration(10);
+    setRoomDuration(FLEXIBLE_DURATION);
     setAddModalOpen(true);
   };
 
@@ -105,6 +113,10 @@ export function RoomsHoursPanel() {
       setRoomFormError(t('errors:ROOM_NAME_REQUIRED'));
       return;
     }
+    if (!isValidDuration(roomDuration)) {
+      setRoomFormError(t('errors:INVALID_DURATION', DURATION_LIMITS));
+      return;
+    }
     setRoomFormError(null);
     setRoomActionError(null);
     setCreatingRoom(true);
@@ -113,7 +125,7 @@ export function RoomsHoursPanel() {
         name: trimmed,
         description: roomDesc.trim(),
         backdropTheme: roomBackdrop.trim(),
-        defaultDurationMinutes: roomDuration,
+        ...durationPayload(roomDuration),
       });
       if (!res.ok) {
         const msg = res.error || t('errors:BAD_REQUEST');
@@ -125,7 +137,7 @@ export function RoomsHoursPanel() {
       setRoomName('');
       setRoomDesc('');
       setRoomBackdrop('');
-      setRoomDuration(10);
+      setRoomDuration(FLEXIBLE_DURATION);
       setAddModalOpen(false);
     } finally {
       setCreatingRoom(false);
@@ -137,8 +149,10 @@ export function RoomsHoursPanel() {
     setEditTarget(room);
     setEditName(room.name);
     setEditDesc(room.description || '');
-    setEditBackdrop(room.backdropTheme || '');
-    setEditDuration(room.defaultDurationMinutes || 10);
+    setEditDuration({
+      fixed: room.fixedDuration ?? false,
+      minutes: room.defaultDurationMinutes || FLEXIBLE_DURATION.minutes,
+    });
   };
 
   const handleSaveEdit = async () => {
@@ -148,14 +162,17 @@ export function RoomsHoursPanel() {
       setEditError(t('errors:ROOM_NAME_REQUIRED'));
       return;
     }
+    if (!isValidDuration(editDuration)) {
+      setEditError(t('errors:INVALID_DURATION', DURATION_LIMITS));
+      return;
+    }
     setEditError(null);
     setSavingEdit(true);
     try {
       const res = await studio.updateRoom(editTarget.id, {
         name: trimmed,
         description: editDesc.trim(),
-        backdropTheme: editBackdrop.trim(),
-        defaultDurationMinutes: editDuration,
+        ...durationPayload(editDuration),
       });
       if (!res.ok) {
         setEditError(res.error || t('errors:BAD_REQUEST'));
@@ -240,6 +257,8 @@ export function RoomsHoursPanel() {
       setBusyRoomId(null);
     }
   };
+
+  const themesRoom = studio.rooms.find((r) => r.id === themesRoomId);
 
   return (
     <div className="admin-panel-stack">
@@ -352,17 +371,23 @@ export function RoomsHoursPanel() {
                           : t('admin:roomsHours.statusArchived')}
                       </span>
                       <span className="meta-pill">
-                        {t('admin:roomsHours.durationValue', {
-                          minutes: room.defaultDurationMinutes,
-                        })}
+                        {room.fixedDuration === false
+                          ? t('admin:roomsHours.flexibleValue', {
+                              min: room.sessionMinMinutes,
+                              max: room.defaultDurationMinutes,
+                            })
+                          : t('admin:roomsHours.durationValue', {
+                              minutes: room.defaultDurationMinutes,
+                            })}
                       </span>
-                      {room.backdropTheme ? (
+                      {!room.themes?.length && room.backdropTheme ? (
                         <span className="meta-pill">{room.backdropTheme}</span>
                       ) : null}
                     </div>
                     {room.description ? (
                       <p className="flat-room-admin-desc">{room.description}</p>
                     ) : null}
+                    <ThemeStrip themes={room.themes} />
                   </div>
 
                   <div className="flat-room-admin-actions">
@@ -381,6 +406,13 @@ export function RoomsHoursPanel() {
                       onClick={() => void handleMove(index, 1)}
                     >
                       ↓
+                    </Button>
+                    <Button
+                      className="touch-btn-sm"
+                      disabled={busyRoomId === room.id}
+                      onClick={() => setThemesRoomId(room.id)}
+                    >
+                      {t('admin:themes.manage')}
                     </Button>
                     <Button
                       className="touch-btn-sm"
@@ -434,6 +466,10 @@ export function RoomsHoursPanel() {
         </div>
       </section>
 
+      {themesRoom ? (
+        <RoomThemesModal room={themesRoom} onClose={() => setThemesRoomId(null)} />
+      ) : null}
+
       <Modal
         open={addModalOpen}
         centered
@@ -485,23 +521,11 @@ export function RoomsHoursPanel() {
             />
           </div>
 
-          <div className="auth-field">
-            <label htmlFor="room-duration-select" className="auth-label">
-              {t('admin:roomsHours.durationLabel')}
-            </label>
-            <select
-              id="room-duration-select"
-              className="native-select"
-              value={roomDuration}
-              onChange={(e) => setRoomDuration(Number(e.target.value))}
-            >
-              {DURATION_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {t('admin:roomsHours.durationValue', { minutes: m })}
-                </option>
-              ))}
-            </select>
-          </div>
+          <RoomDurationField
+            id="room-duration"
+            value={roomDuration}
+            onChange={setRoomDuration}
+          />
         </form>
       </Modal>
 
@@ -531,16 +555,6 @@ export function RoomsHoursPanel() {
             />
           </div>
           <div className="auth-field">
-            <label htmlFor="edit-room-backdrop" className="auth-label">
-              {t('admin:roomsHours.backdropLabel')}
-            </label>
-            <Input
-              id="edit-room-backdrop"
-              value={editBackdrop}
-              onChange={(e) => setEditBackdrop(e.target.value)}
-            />
-          </div>
-          <div className="auth-field">
             <label htmlFor="edit-room-desc" className="auth-label">
               {t('admin:roomsHours.descriptionLabel')}
             </label>
@@ -550,23 +564,11 @@ export function RoomsHoursPanel() {
               onChange={(e) => setEditDesc(e.target.value)}
             />
           </div>
-          <div className="auth-field">
-            <label htmlFor="edit-room-duration" className="auth-label">
-              {t('admin:roomsHours.durationLabel')}
-            </label>
-            <select
-              id="edit-room-duration"
-              className="native-select"
-              value={editDuration}
-              onChange={(e) => setEditDuration(Number(e.target.value))}
-            >
-              {DURATION_OPTIONS.map((m) => (
-                <option key={m} value={m}>
-                  {t('admin:roomsHours.durationValue', { minutes: m })}
-                </option>
-              ))}
-            </select>
-          </div>
+          <RoomDurationField
+            id="edit-room-duration"
+            value={editDuration}
+            onChange={setEditDuration}
+          />
         </div>
       </Modal>
     </div>

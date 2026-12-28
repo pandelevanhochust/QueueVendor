@@ -193,14 +193,31 @@ export interface StudioRoom {
   name: string;
   description: string;
   backdropTheme: string;
+  /** Minutes reserved for a single shoot. */
   defaultDurationMinutes: number;
+  /** false = flexible 7–10 minute session; true = the studio fixed the length. */
+  fixedDuration?: boolean;
+  /** Minutes one shoot needs, before the multi-shoot total is rounded up. */
+  sessionMinMinutes?: number;
+  themes?: RoomTheme[];
   active: boolean;
   displayOrder: number;
   createdAt?: string | null;
 }
 
+export interface RoomTheme {
+  id: number;
+  roomId: number;
+  name: string;
+  previewUrl: string | null;
+  displayOrder: number;
+}
+
+export type BookingSource = 'STAFF' | 'ONLINE';
+export type PaymentStatus = 'NOT_REQUIRED' | 'TO_VERIFY' | 'PAID';
+
 export type NavSection = 'queue' | 'shifts' | 'guests' | 'admin';
-export type AdminTab = 'rooms-hours' | 'team' | 'reports' | 'guest-preview';
+export type AdminTab = 'rooms-hours' | 'online-booking' | 'team' | 'reports' | 'guest-preview';
 
 export type SessionStatus = 'WAITING' | 'ON_AIR' | 'REMIND' | 'DONE' | 'CANCELED' | 'NO_SHOW';
 
@@ -215,6 +232,22 @@ export interface BoardBooking {
   createdAt?: string | null;
   sessionIds: number[];
   overrunWarning?: boolean;
+  source?: BookingSource;
+  guestPhone?: string | null;
+  packageName?: string | null;
+  priceVnd?: number | null;
+  paymentStatus?: PaymentStatus;
+  paymentRef?: string | null;
+  /** An online Booking no staff member has opened yet. */
+  unseen?: boolean;
+}
+
+/** Time a guest is currently paying for: not a Booking yet, but nobody else may take it. */
+export interface BoardHold {
+  roomId: number;
+  scheduledStart: string;
+  durationMinutes: number;
+  expiresAt: string;
 }
 
 export interface BoardSession {
@@ -235,6 +268,9 @@ export interface BoardSession {
   finishedAt?: string | null;
   overrideUsed: boolean;
   overrunWarning?: boolean;
+  shootCount?: number;
+  themeId?: number | null;
+  themeName?: string | null;
   createdAt?: string | null;
 }
 
@@ -257,6 +293,7 @@ export interface QueueBoardSnapshot {
   rooms?: StudioRoom[];
   bookings?: BoardBooking[];
   sessions?: BoardSession[];
+  holds?: BoardHold[];
   nextGuestReminders?: NextGuestReminder[];
   overrunBookingIds?: number[];
   overrunSessionIds?: number[];
@@ -268,7 +305,10 @@ export interface QueueBoardSnapshot {
 export interface BookingSegmentInput {
   roomId: number;
   scheduledStart: string;
-  durationMinutes: number;
+  /** Leave out to let the server compute it from the Room and shootCount. */
+  durationMinutes?: number;
+  shootCount?: number;
+  themeId?: number | null;
 }
 
 export interface BookingQrLink {
@@ -288,6 +328,9 @@ export interface GuestQrSession {
   roomName: string;
   roomDescription: string;
   roomBackdropTheme: string;
+  themeName?: string | null;
+  themePreviewUrl?: string | null;
+  shootCount?: number;
   scheduledStart: string;
   scheduledEnd: string;
   durationMinutes: number;
@@ -305,6 +348,9 @@ export interface GuestQrBooking {
   overallStatus: SessionStatus;
   activeSessionId: number | null;
   allSessionsFinished: boolean;
+  packageName?: string | null;
+  priceVnd?: number | null;
+  paymentStatus?: PaymentStatus;
   sessions: GuestQrSession[];
 }
 
@@ -343,6 +389,7 @@ export interface GuestDirectoryRecord {
   isToday: boolean;
   ticketNumber: number;
   guestName: string;
+  guestPhone?: string | null;
   profileName: string | null;
   staffNote: string;
   roomsVisited: GuestDirectoryRoomVisit[];
@@ -449,4 +496,95 @@ export interface AdminReportResponse {
   };
   staffShifts: ReportStaffShiftSummary[];
   dailyBreakdown: ReportDailyBreakdown[];
+}
+
+/* ---- Online booking: business settings ---- */
+
+export interface BookingPackage {
+  id: number;
+  name: string;
+  description: string;
+  shootCount: number;
+  priceVnd: number;
+  active?: boolean;
+  displayOrder?: number;
+}
+
+export interface OnlineBookingSettings {
+  bookingCode: string | null;
+  onlineBookingEnabled: boolean;
+  paymentEnabled: boolean;
+  bankBin: string | null;
+  bankAccountNumber: string | null;
+  bankAccountName: string | null;
+  leadMinutes: number;
+  holdMinutes: number;
+  packages: BookingPackage[];
+}
+
+/* ---- Online booking: guest app ---- */
+
+export interface PublicTheme {
+  id: number;
+  name: string;
+  previewUrl: string | null;
+  waitingCount: number;
+}
+
+export interface PublicRoom {
+  id: number;
+  name: string;
+  description: string;
+  waitingCount: number;
+  nextStart: string | null;
+  minutesByPackage: Record<string, number>;
+  themes: PublicTheme[];
+}
+
+export interface PublicStudio {
+  studioName: string;
+  bookingOpen: boolean;
+  dayDate?: string;
+  openTime?: string;
+  closeTime?: string;
+  leadMinutes?: number;
+  paymentEnabled?: boolean;
+  rooms?: PublicRoom[];
+  packages?: BookingPackage[];
+}
+
+export interface PublicSlot {
+  start: string;
+  end: string;
+}
+
+export interface PublicSlots {
+  durationMinutes: number;
+  slots: PublicSlot[];
+}
+
+export interface PublicBookingResult {
+  status: 'BOOKED' | 'AWAITING_PAYMENT';
+  guestToken?: string;
+  checkoutToken?: string;
+}
+
+export interface PublicCheckout {
+  status: 'OPEN' | 'EXPIRED' | 'COMPLETED' | 'CANCELED';
+  studioName: string;
+  bookingCode: string;
+  roomName: string;
+  packageName: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  priceVnd: number;
+  paymentRef: string;
+  expiresAt: string;
+  serverNow: string;
+  transfer?: {
+    bankBin: string;
+    accountNumber: string;
+    accountName: string;
+    qrPayload: string;
+  };
 }

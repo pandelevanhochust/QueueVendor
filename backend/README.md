@@ -37,6 +37,15 @@ Several staff devices share one board without overwriting each other:
 - Ticket numbers are assigned by the server, so two devices can never hand out the same number.
 - `POST /api/state` (replace the whole board) is kept for the old `index.html` and for seeding an empty board; if it carries `baseRevision` and that is stale it is refused with `409`.
 
+## Online booking
+Each studio has a public booking link (`/book/<code>` in the frontend, `/api/public/studios/<code>` here). It is off until an admin turns it on under **Studio Admin → Online Booking** and adds at least one package.
+- Guests can book for today only, at least 30 minutes ahead (`GuestBookingService.LEAD_MINUTES`). Staff are not limited.
+- With payment on, the time is held for 10 minutes while the guest transfers money. There is no bank feed: staff check the transfer and confirm it on the booking.
+- Session length lives in `SessionDurationPolicy`: 7–10 minutes unless the room has a fixed time. Two or more shoots are summed and rounded up to a multiple of 5.
+
+## Theme preview images
+Set the five `R2_*` variables to store images in a Cloudflare R2 bucket. `R2_PUBLIC_BASE_URL` is the bucket's public address (custom domain or `r2.dev` URL). With all five empty, images are kept in `LOCAL_MEDIA_DIR`, which is meant for development.
+
 ## API docs (Swagger)
 Swagger UI: `<URL>/swagger-ui.html` (local: http://localhost:8000/swagger-ui.html). The raw OpenAPI document is at `/v3/api-docs`.
 

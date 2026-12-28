@@ -1,6 +1,6 @@
 # Favori Foto
 
-Multi-studio queue and operations platform where each photo studio manages its own rooms, bookings, turns, shifts, and staff tasks while guests follow their queue status from a QR link.
+Multi-studio queue and operations platform where each photo studio manages its own rooms, bookings, turns, shifts, and staff tasks while guests book for themselves and follow their queue status from a link.
 
 ## Language
 
@@ -33,11 +33,31 @@ A single studio calendar day with configurable opening and closing hours, its ow
 _Avoid_: Session day, board state, schedule
 
 **Room**:
-A physical space within a **Studio**—carrying its name, description, backdrop/theme details, default session duration, and active/archived status—that hosts at most one active **Session** at a time.
+A physical space within a **Studio**—carrying its name, description, **Themes**, session length (flexible or fixed), and active/archived status—that hosts at most one active **Session** at a time.
 _Avoid_: Option, room setup, booth, slot row
 
+**Theme**:
+A named look offered in one **Room**, with an optional preview image, that a **Guest** picks for a **Session**.
+_Avoid_: Backdrop, concept, style
+
+**Package**:
+An offer a **Guest** chooses when booking online, made of a name, a **Shoot Count**, and a price.
+_Avoid_: Plan, combo, product
+
+**Shoot Count**:
+The number of back-to-back shoots inside one **Session**; the **Session** length is their summed minutes rounded up to a multiple of five when there are two or more.
+_Avoid_: Rounds, session count, turns
+
+**Booking Link**:
+A **Studio**'s public, replaceable address where **Guests** create their own **Bookings** for the current **Operating Day**.
+_Avoid_: QR Link, guest app link, store link
+
+**Checkout**:
+An unpaid online order that holds a time in a **Room** for a few minutes; it has no ticket number and becomes a **Booking** only when the **Guest** confirms payment.
+_Avoid_: Cart, pending booking, draft booking
+
 **Booking**:
-A single **Guest** party's visit on an **Operating Day**, identified by one ticket number and one reusable **QR Link**, containing one or more **Sessions**.
+A single **Guest** party's visit on an **Operating Day**, created by **Staff** or by the **Guest** through the **Booking Link**, identified by one ticket number and one reusable **QR Link**, containing one or more **Sessions**.
 _Avoid_: Reservation, order, round group
 
 **Session**:

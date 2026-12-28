@@ -2,22 +2,27 @@ package com.favorifoto.queue.service;
 
 import com.favorifoto.queue.config.ClockConfig;
 import com.favorifoto.queue.entity.Booking;
+import com.favorifoto.queue.entity.BookingCheckout;
+import com.favorifoto.queue.entity.BookingSource;
 import com.favorifoto.queue.entity.OperatingDay;
+import com.favorifoto.queue.entity.PaymentStatus;
 import com.favorifoto.queue.entity.Room;
 import com.favorifoto.queue.entity.Session;
 import com.favorifoto.queue.entity.SessionStatus;
+import com.favorifoto.queue.repo.BookingCheckoutRepository;
 import com.favorifoto.queue.repo.BookingRepository;
 import com.favorifoto.queue.repo.OperatingDayRepository;
 import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
+import com.favorifoto.queue.service.BookingPlacement.Segment;
+import com.favorifoto.queue.service.BookingPlacement.SegmentInput;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -27,7 +32,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +42,8 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class QueueBoardService {
-    private static final int MAX_SEGMENTS = 12;
-    private static final int MIN_DURATION = 5;
-    private static final int MAX_DURATION = 120;
     private static final Duration NEXT_GUEST_REMINDER_DELAY = Duration.ofMinutes(2);
     private static final Set<SessionStatus> LIVE_IN_ROOM_STATUSES = EnumSet.of(SessionStatus.ON_AIR, SessionStatus.REMIND);
-    private static final Pattern HHMM_PATTERN = Pattern.compile("^\\d{2}:\\d{2}$");
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
 
     private final OperatingDayService operatingDays;
@@ -52,11 +52,10 @@ public class QueueBoardService {
     private final BookingRepository bookingRepo;
     private final SessionRepository sessionRepo;
     private final QrLinkRepository qrLinkRepo;
+    private final BookingCheckoutRepository checkoutRepo;
+    private final BookingPlacement placement;
+    private final RoomThemeService roomThemes;
     private final Clock clock;
-
-    public record SegmentInput(Long roomId, String scheduledStart, Integer durationMinutes) {}
-
-    private record ValidatedSegment(Room room, LocalTime start, int startMin, int endMin, int durationMinutes) {}
 
     private record OverrunResult(Set<Long> bookingIds, Set<Long> sessionIds) {}
 
@@ -67,6 +66,9 @@ public class QueueBoardService {
             BookingRepository bookingRepo,
             SessionRepository sessionRepo,
             QrLinkRepository qrLinkRepo,
+            BookingCheckoutRepository checkoutRepo,
+            BookingPlacement placement,
+            RoomThemeService roomThemes,
             Clock clock) {
         this.operatingDays = operatingDays;
         this.operatingDayRepo = operatingDayRepo;
@@ -74,6 +76,9 @@ public class QueueBoardService {
         this.bookingRepo = bookingRepo;
         this.sessionRepo = sessionRepo;
         this.qrLinkRepo = qrLinkRepo;
+        this.checkoutRepo = checkoutRepo;
+        this.placement = placement;
+        this.roomThemes = roomThemes;
         this.clock = clock;
     }
 
@@ -276,7 +281,7 @@ public class QueueBoardService {
     }
 
     /**
-     * Moves a WAITING Session to another 5-minute time or active Room within today's Operating Hours.
+     * Moves a WAITING Session to any minute or active Room within today's Operating Hours.
      * - Staff may move freely to conflict-free slots.
      * - OWNER_ADMIN / CO_ADMIN may pass override=true to bypass Room overlap ONLY, while STILL strictly
      *   enforcing [openTime, closeTime], active studio-owned Room, and same-Booking non-overlap.
@@ -317,19 +322,12 @@ public class QueueBoardService {
         }
 
         LocalTime newStart = scheduledStartRaw != null
-                ? parseFiveMinTime(scheduledStartRaw)
+                ? BookingPlacement.parseStart(scheduledStartRaw)
                 : target.getScheduledStart();
-        int openMin = toMinutes(day.getOpenTime());
-        int closeMin = toMinutes(day.getCloseTime());
         int newStartMin = toMinutes(newStart);
         int newEndMin = newStartMin + target.getDurationMinutes();
 
-        if (newStartMin < openMin || newEndMin > closeMin) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "OUTSIDE_OPERATING_HOURS",
-                    Map.of("openTime", HHMM.format(day.getOpenTime()),
-                            "closeTime", HHMM.format(day.getCloseTime())),
-                    "Thời gian chụp nằm ngoài Giờ hoạt động của Studio");
-        }
+        BookingPlacement.requireWithinHours(day, newStartMin, newEndMin);
 
         // Idempotent no-op if nothing actually changes
         if (targetRoom.getId().equals(target.getRoomId()) && newStart.equals(target.getScheduledStart())) {
@@ -365,12 +363,16 @@ public class QueueBoardService {
         }
 
         if (roomOverlap && !override) {
-            throw new ApiException(HttpStatus.CONFLICT, "SLOT_CONFLICT",
-                    Map.of("roomName", targetRoom.getName(),
-                            "scheduledStart", HHMM.format(newStart)),
-                    "Khung giờ này đã có ca chụp khác. Vui lòng chọn giờ khác");
+            throw BookingPlacement.slotConflict(targetRoom, newStart);
         }
 
+        placement.requireNotHeld(day, targetRoom, newStart, target.getDurationMinutes(), null, now);
+
+        if (!targetRoom.getId().equals(target.getRoomId())) {
+            // Themes belong to a Room, so the choice cannot follow the Session into another one.
+            target.setThemeId(null);
+            target.setThemeName(null);
+        }
         target.setRoomId(targetRoom.getId());
         target.setScheduledStart(newStart);
         target.setOverrideUsed(override && roomOverlap);
@@ -489,9 +491,7 @@ public class QueueBoardService {
         }
         if (!anyExpired) return day;
 
-        OperatingDay lockedDay = alreadyLocked
-                ? day
-                : operatingDayRepo.lockById(day.getId()).orElse(day);
+        OperatingDay lockedDay = alreadyLocked ? day : operatingDays.lockFresh(day);
         List<Session> freshOnAir = alreadyLocked
                 ? onAir
                 : sessionRepo.findByStudioIdAndOperatingDayIdAndStatusIn(
@@ -655,118 +655,16 @@ public class QueueBoardService {
             String guestNameRaw,
             String staffNoteRaw,
             List<SegmentInput> rawSegments) {
-        if (rawSegments == null || rawSegments.isEmpty() || rawSegments.size() > MAX_SEGMENTS) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_SEGMENTS",
-                    "Vui lòng chọn từ 1 đến 12 ca chụp cho Lượt đặt");
-        }
-
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
-        int openMin = toMinutes(day.getOpenTime());
-        int closeMin = toMinutes(day.getCloseTime());
-
-        Map<Long, Room> roomCache = new HashMap<>();
-        List<ValidatedSegment> validated = new ArrayList<>(rawSegments.size());
-        for (SegmentInput seg : rawSegments) {
-            if (seg == null || seg.roomId() == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_SEGMENTS",
-                        "Vui lòng chọn Phòng hợp lệ cho từng ca chụp");
-            }
-            Room room = roomCache.computeIfAbsent(seg.roomId(), id -> roomRepo.findByIdAndStudioId(id, studioId)
-                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
-                            "Không tìm thấy Phòng trong Studio này")));
-            if (!room.isActive()) {
-                throw new ApiException(HttpStatus.CONFLICT, "ROOM_ARCHIVED",
-                        Map.of("roomName", room.getName()),
-                        "Phòng này đã được lưu trữ và không thể nhận Lượt đặt mới");
-            }
-
-            LocalTime start = parseFiveMinTime(seg.scheduledStart());
-            int duration = seg.durationMinutes() == null
-                    ? room.getDefaultDurationMinutes()
-                    : validateDuration(seg.durationMinutes());
-            int startMin = toMinutes(start);
-            int endMin = startMin + duration;
-
-            if (startMin < openMin || endMin > closeMin) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "OUTSIDE_OPERATING_HOURS",
-                        Map.of("openTime", HHMM.format(day.getOpenTime()),
-                                "closeTime", HHMM.format(day.getCloseTime())),
-                        "Thời gian chụp nằm ngoài Giờ hoạt động của Studio");
-            }
-
-            validated.add(new ValidatedSegment(room, start, startMin, endMin, duration));
-        }
-
-        // Order segments chronologically so sequenceOrder follows the guest's itinerary
-        validated.sort(Comparator.comparingInt(ValidatedSegment::startMin)
-                .thenComparingInt(ValidatedSegment::endMin));
-
-        // 1) Enforce no overlap between Sessions in the same Booking (adjacent back-to-back is allowed)
-        for (int i = 0; i < validated.size() - 1; i++) {
-            ValidatedSegment a = validated.get(i);
-            ValidatedSegment b = validated.get(i + 1);
-            if (b.startMin() < a.endMin()) {
-                throw new ApiException(HttpStatus.CONFLICT, "BOOKING_OVERLAP",
-                        "Các ca chụp trong cùng một Lượt đặt không thể chồng chéo thời gian");
-            }
-        }
-
-        // 2) Enforce no overlap with active Sessions (WAITING, ON_AIR, REMIND) in each target Room
-        List<Session> activeSessions = sessionRepo.findByStudioIdAndOperatingDayIdAndStatusIn(
-                studioId, day.getId(), SessionStatus.ACTIVE_STATUSES);
-        for (ValidatedSegment seg : validated) {
-            for (Session existing : activeSessions) {
-                if (!existing.getRoomId().equals(seg.room().getId())) continue;
-                int exStart = toMinutes(existing.getScheduledStart());
-                int exEnd = exStart + existing.getDurationMinutes();
-                if (seg.startMin() < exEnd && exStart < seg.endMin()) {
-                    throw new ApiException(HttpStatus.CONFLICT, "SLOT_CONFLICT",
-                            Map.of("roomName", seg.room().getName(),
-                                    "scheduledStart", HHMM.format(seg.start())),
-                            "Khung giờ này đã có ca chụp khác. Vui lòng chọn giờ khác");
-                }
-            }
-        }
-
         Instant now = Instant.now(clock);
-        String guestName = sanitizeGuestName(guestNameRaw);
-        String staffNote = sanitizeText(staffNoteRaw, 500);
-
-        int ticketNumber = day.getNextTicketNumber();
-        day.setNextTicketNumber(ticketNumber + 1);
-        day.bumpRevision();
-        operatingDayRepo.save(day);
+        List<Segment> plan = placement.plan(day, rawSegments, null, now);
 
         Booking booking = new Booking();
-        booking.setStudioId(studioId);
-        booking.setOperatingDayId(day.getId());
-        booking.setTicketNumber(ticketNumber);
-        booking.setGuestName(guestName);
-        booking.setStaffNote(staffNote);
+        booking.setGuestName(sanitizeGuestName(guestNameRaw));
+        booking.setStaffNote(sanitizeText(staffNoteRaw, 500));
         booking.setCreatedById(createdById);
-        booking.setCreatedAt(now);
-        booking = bookingRepo.saveAndFlush(booking);
-
-        List<Session> createdSessions = new ArrayList<>(validated.size());
-        int seq = 1;
-        for (ValidatedSegment seg : validated) {
-            Session session = new Session();
-            session.setStudioId(studioId);
-            session.setOperatingDayId(day.getId());
-            session.setBookingId(booking.getId());
-            session.setRoomId(seg.room().getId());
-            session.setSequenceOrder(seq++);
-            session.setScheduledStart(seg.start());
-            session.setDurationMinutes(seg.durationMinutes());
-            session.setStatus(SessionStatus.WAITING);
-            session.setOverrideUsed(false);
-            session.setCreatedAt(now);
-            createdSessions.add(sessionRepo.save(session));
-        }
-        sessionRepo.flush();
-
-        Map<Long, String> roomNames = new HashMap<>();
-        for (Room r : roomCache.values()) roomNames.put(r.getId(), r.getName());
+        List<Session> createdSessions = placement.commit(day, booking, plan, now);
+        Map<Long, String> roomNames = BookingPlacement.roomNames(plan);
 
         List<Long> sessionIds = new ArrayList<>(createdSessions.size());
         List<Map<String, Object>> sessionViews = new ArrayList<>(createdSessions.size());
@@ -786,7 +684,61 @@ public class QueueBoardService {
         return out;
     }
 
+    /** Staff confirm that the Guest's bank transfer arrived (TO_VERIFY -> PAID). Idempotent. */
+    @Transactional
+    public Map<String, Object> verifyPayment(long studioId, long bookingId) {
+        OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Booking booking = bookingRepo.findByIdAndStudioId(bookingId, studioId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND",
+                        "Không tìm thấy Lượt đặt trong Studio này"));
+        if (booking.getPaymentStatus() == PaymentStatus.NOT_REQUIRED) {
+            throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_NOT_REQUIRED",
+                    "Lượt đặt này không cần thanh toán trực tuyến");
+        }
+        boolean changed = booking.getPaymentStatus() == PaymentStatus.TO_VERIFY;
+        if (changed) {
+            booking.setPaymentStatus(PaymentStatus.PAID);
+            bookingRepo.saveAndFlush(booking);
+            day.bumpRevision();
+            operatingDayRepo.saveAndFlush(day);
+        }
+        return boardAck(studioId, day, changed);
+    }
+
+    /** Marks online Bookings as noticed, clearing the notification for everyone in the Studio. Idempotent. */
+    @Transactional
+    public Map<String, Object> markOnlineBookingsSeen(long studioId, Set<Long> bookingIds) {
+        OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Instant now = Instant.now(clock);
+        boolean changed = false;
+        for (Booking b : bookingRepo.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studioId, day.getId())) {
+            if (b.getSource() == BookingSource.ONLINE && b.getSeenAt() == null && bookingIds.contains(b.getId())) {
+                b.setSeenAt(now);
+                bookingRepo.save(b);
+                changed = true;
+            }
+        }
+        if (changed) {
+            bookingRepo.flush();
+            day.bumpRevision();
+            operatingDayRepo.saveAndFlush(day);
+        }
+        return boardAck(studioId, day, changed);
+    }
+
+    private Map<String, Object> boardAck(long studioId, OperatingDay day, boolean changed) {
+        Instant now = Instant.now(clock);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("changed", changed);
+        out.put("board", buildBoardPayload(studioId, day, now));
+        out.put("revision", day.getRevision());
+        out.put("serverNow", now.toString());
+        return out;
+    }
+
     public Map<String, Object> buildBoardPayload(long studioId, OperatingDay day, Instant now) {
+        Map<Long, List<Map<String, Object>>> themesByRoom = roomThemes.viewsByRoom(studioId);
         List<Room> allRooms = roomRepo.findByStudioIdOrderByDisplayOrderAscIdAsc(studioId);
         Map<Long, String> roomNames = new HashMap<>();
         List<Room> activeRooms = new ArrayList<>();
@@ -795,7 +747,7 @@ public class QueueBoardService {
             roomNames.put(r.getId(), r.getName());
             if (r.isActive()) {
                 activeRooms.add(r);
-                activeRoomViews.add(RoomService.toView(r));
+                activeRoomViews.add(RoomService.toView(r, themesByRoom.getOrDefault(r.getId(), List.of())));
             }
         }
 
@@ -845,11 +797,23 @@ public class QueueBoardService {
         out.put("rooms", activeRoomViews);
         out.put("bookings", bookingViews);
         out.put("sessions", sessionViews);
+        out.put("holds", checkoutRepo.findHolding(studioId, day.getId(), now).stream()
+                .map(QueueBoardService::toHoldView).toList());
         out.put("nextGuestReminders", reminders);
         out.put("overrunBookingIds", overruns.bookingIds().stream().sorted().toList());
         out.put("overrunSessionIds", overruns.sessionIds().stream().sorted().toList());
         out.put("revision", day.getRevision());
         out.put("serverNow", now.toString());
+        return out;
+    }
+
+    /** A slot reserved while an online Guest pays; it carries no Guest details because it is not a Booking yet. */
+    private static Map<String, Object> toHoldView(BookingCheckout c) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("roomId", c.getRoomId());
+        out.put("scheduledStart", HHMM.format(c.getScheduledStart()));
+        out.put("durationMinutes", c.getDurationMinutes());
+        out.put("expiresAt", c.getExpiresAt().toString());
         return out;
     }
 
@@ -867,6 +831,13 @@ public class QueueBoardService {
         out.put("staffNote", b.getStaffNote());
         out.put("createdById", b.getCreatedById());
         out.put("createdAt", b.getCreatedAt() != null ? b.getCreatedAt().toString() : null);
+        out.put("source", b.getSource().name());
+        out.put("guestPhone", b.getGuestPhone());
+        out.put("packageName", b.getPackageName());
+        out.put("priceVnd", b.getPriceVnd());
+        out.put("paymentStatus", b.getPaymentStatus().name());
+        out.put("paymentRef", b.getPaymentRef());
+        out.put("unseen", b.getSource() == BookingSource.ONLINE && b.getSeenAt() == null);
         out.put("sessionIds", sessionIds);
         out.put("overrunWarning", overrunWarning);
         return out;
@@ -892,6 +863,9 @@ public class QueueBoardService {
         out.put("scheduledStart", HHMM.format(s.getScheduledStart()));
         out.put("scheduledEnd", formatMinutes(endMin));
         out.put("durationMinutes", s.getDurationMinutes());
+        out.put("shootCount", s.getShootCount());
+        out.put("themeId", s.getThemeId());
+        out.put("themeName", s.getThemeName());
         out.put("status", s.getStatus().name());
         out.put("startedAt", s.getStartedAt() != null ? s.getStartedAt().toString() : null);
         out.put("finishedAt", s.getFinishedAt() != null ? s.getFinishedAt().toString() : null);
@@ -901,34 +875,7 @@ public class QueueBoardService {
         return out;
     }
 
-    private static LocalTime parseFiveMinTime(String raw) {
-        if (raw == null || !HHMM_PATTERN.matcher(raw.trim()).matches()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_FORMAT",
-                    "Giờ bắt đầu phải theo định dạng 24 giờ HH:mm và theo bước 5 phút");
-        }
-        try {
-            LocalTime t = LocalTime.parse(raw.trim(), HHMM);
-            if (t.getMinute() % 5 != 0) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_FORMAT",
-                        "Giờ bắt đầu phải theo bước 5 phút");
-            }
-            return t;
-        } catch (DateTimeParseException e) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TIME_FORMAT",
-                    "Giờ bắt đầu phải theo định dạng 24 giờ HH:mm");
-        }
-    }
-
-    private static int validateDuration(int minutes) {
-        if (minutes < MIN_DURATION || minutes > MAX_DURATION || minutes % 5 != 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DURATION",
-                    Map.of("min", MIN_DURATION, "max", MAX_DURATION),
-                    "Thời lượng chụp phải là bội số của 5 phút (từ 5 đến 120 phút)");
-        }
-        return minutes;
-    }
-
-    private static String sanitizeGuestName(String raw) {
+    static String sanitizeGuestName(String raw) {
         String s = raw == null ? "" : raw.trim();
         if (s.isEmpty()) return "Khách";
         return s.length() > 120 ? s.substring(0, 120) : s;

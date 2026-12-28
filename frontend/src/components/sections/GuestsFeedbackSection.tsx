@@ -449,6 +449,11 @@ export function GuestsFeedbackSection() {
                                   })}
                                 </span>
                               ) : null}
+                              {row.guestPhone ? (
+                                <a className="sub" href={`tel:${row.guestPhone}`}>
+                                  {row.guestPhone}
+                                </a>
+                              ) : null}
                               {row.staffNote ? (
                                 <p className="guest-row-note">{row.staffNote}</p>
                               ) : null}

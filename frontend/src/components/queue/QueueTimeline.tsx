@@ -8,20 +8,30 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { snapStart, type TimeBlock } from '@/lib/duration';
 import {
   buildFiveMinSlots,
+  minutesToHHmm,
   nowHHmmFromServer,
   nowMinutesFromServer,
   sessionCountdown,
   timeMinutes,
 } from '@/lib/time';
-import type { BoardSession, SessionStatus, StudioRoom } from '@/lib/types';
+import type { BoardBooking, BoardHold, BoardSession, SessionStatus, StudioRoom } from '@/lib/types';
 import { SESSION_STATUS_META } from './SessionDetailModal';
 
 const STICKY_COL_PX = 168;
-const SLOT_WIDTH_PX = 96;
+/** One grid column is one minute, so a Session sits at its exact time. Labels stay every 5 minutes. */
+const MINUTE_PX = 19.2;
+const LABEL_STEP = 5;
+/** Free time shorter than this cannot fit any Session. */
+const MIN_BOOKABLE_MINUTES = 5;
+/** Narrowest free button: 3 minutes keeps the touch target above 44px. */
+const MIN_BUTTON_MINUTES = 3;
+const DRAG_THRESHOLD_PX = 5;
 
 const TIMELINE_STATUS_META: Record<SessionStatus, { key: string; icon: string; cls: string }> = {
   WAITING: { key: 'waiting', icon: '◷', cls: 'timeline-session--waiting' },
@@ -35,16 +45,20 @@ const TIMELINE_STATUS_META: Record<SessionStatus, { key: string; icon: string; c
 interface QueueTimelineProps {
   rooms: StudioRoom[];
   sessions: BoardSession[];
+  holds: BoardHold[];
+  bookings: Map<number, BoardBooking>;
   bookingSessionCounts: Map<number, number>;
   openTime: string;
   closeTime: string;
   clockOffsetMs: number;
   onSelectFreeSlot: (roomId: number, scheduledStart: string) => void;
   onSelectSession: (session: BoardSession) => void;
+  onMoveSession: (session: BoardSession, roomId: number, scheduledStart: string) => void;
 }
 
 type RowCell =
-  | { kind: 'free'; colIndex: number; time: string }
+  | { kind: 'free'; colIndex: number; span: number; time: string }
+  | { kind: 'hold'; colIndex: number; span: number; hold: BoardHold }
   | { kind: 'session'; colIndex: number; span: number; session: BoardSession };
 
 interface TimelineLaneRow {
@@ -55,15 +69,47 @@ interface TimelineLaneRow {
   cells: RowCell[];
 }
 
+interface DragState {
+  session: BoardSession;
+  roomId: number;
+  start: number;
+}
+
+/**
+ * Splits free time into buttons that end on the 5-minute labels. A Session that ends at 10:07 leaves a button
+ * starting at 10:07, so the next Booking can follow it directly.
+ */
+function freeCells(from: number, to: number, openMin: number): RowCell[] {
+  if (to - from < MIN_BOOKABLE_MINUTES) return [];
+  const starts: number[] = [];
+  let at = from;
+  while (at < to) {
+    starts.push(at);
+    let next = (Math.floor(at / LABEL_STEP) + 1) * LABEL_STEP;
+    if (next - at < MIN_BUTTON_MINUTES) next += LABEL_STEP;
+    if (to - next < MIN_BUTTON_MINUTES) next = to;
+    at = next;
+  }
+  return starts.map((start, i) => ({
+    kind: 'free',
+    colIndex: start - openMin,
+    span: (starts[i + 1] ?? to) - start,
+    time: minutesToHHmm(start),
+  }));
+}
+
 export function QueueTimeline({
   rooms,
   sessions,
+  holds,
+  bookings,
   bookingSessionCounts,
   openTime,
   closeTime,
   clockOffsetMs,
   onSelectFreeSlot,
   onSelectSession,
+  onMoveSession,
 }: QueueTimelineProps) {
   const { t } = useTranslation(['queue']);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -99,10 +145,12 @@ export function QueueTimeline({
   const openMin = useMemo(() => timeMinutes(openTime), [openTime]);
   const closeMin = useMemo(() => timeMinutes(closeTime), [closeTime]);
 
+  const totalMinutes = Math.max(0, closeMin - openMin);
+
   const nowInRange = nowMinutes >= openMin && nowMinutes <= closeMin;
   const nowLeftPx = useMemo(() => {
     if (!nowInRange) return null;
-    return STICKY_COL_PX + ((nowMinutes - openMin) / 5) * SLOT_WIDTH_PX;
+    return STICKY_COL_PX + (nowMinutes - openMin) * MINUTE_PX;
   }, [nowInRange, nowMinutes, openMin]);
 
   const scrollToNow = useCallback(
@@ -163,27 +211,33 @@ export function QueueTimeline({
 
       lanes.forEach((laneSessions, laneIndex) => {
         const cells: RowCell[] = [];
-        let idx = 0;
-        while (idx < slots.length) {
-          const slotMin = openMin + idx * 5;
-          const match = laneSessions.find((s) => {
-            const sStart = timeMinutes(s.scheduledStart);
-            return sStart >= slotMin && sStart < slotMin + 5;
-          });
-          if (match) {
-            const span = Math.max(
-              1,
-              Math.min(Math.ceil(match.durationMinutes / 5), slots.length - idx),
-            );
-            cells.push({ kind: 'session', colIndex: idx, span, session: match });
-            idx += span;
-          } else {
-            if (laneIndex === 0) {
-              cells.push({ kind: 'free', colIndex: idx, time: slots[idx] });
-            }
-            idx += 1;
+        const taken: (TimeBlock & { session?: BoardSession; hold?: BoardHold })[] = laneSessions.map(
+          (session) => {
+            const start = timeMinutes(session.scheduledStart);
+            return { start, end: start + session.durationMinutes, session };
+          },
+        );
+        if (laneIndex === 0) {
+          for (const hold of holds) {
+            if (hold.roomId !== room.id) continue;
+            const start = timeMinutes(hold.scheduledStart);
+            taken.push({ start, end: start + hold.durationMinutes, hold });
           }
         }
+        taken.sort((a, b) => a.start - b.start);
+
+        let cursor = openMin;
+        for (const block of taken) {
+          const start = Math.max(openMin, block.start);
+          const end = Math.min(closeMin, block.end);
+          if (end <= start) continue;
+          if (laneIndex === 0) cells.push(...freeCells(cursor, start, openMin));
+          const position = { colIndex: start - openMin, span: end - start };
+          if (block.session) cells.push({ kind: 'session', ...position, session: block.session });
+          else if (block.hold) cells.push({ kind: 'hold', ...position, hold: block.hold });
+          cursor = Math.max(cursor, end);
+        }
+        if (laneIndex === 0) cells.push(...freeCells(cursor, closeMin, openMin));
         out.push({
           key: `${room.id}-lane-${laneIndex}`,
           room,
@@ -194,7 +248,7 @@ export function QueueTimeline({
       });
     }
     return out;
-  }, [rooms, sessions, slots, openMin]);
+  }, [rooms, sessions, holds, openMin, closeMin]);
 
   const terminatedSessions = useMemo(
     () =>
@@ -203,6 +257,88 @@ export function QueueTimeline({
         .sort((a, b) => timeMinutes(a.scheduledStart) - timeMinutes(b.scheduledStart) || a.id - b.id),
     [sessions],
   );
+
+  // ---- Drag a waiting Session to any minute, in its own Room or another one ----
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const pressRef = useRef<{ x: number; scrollLeft: number; session: BoardSession } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>, session: BoardSession) => {
+    suppressClickRef.current = false;
+    // Touch scrolls the timeline instead; touch users move a Session from its detail dialog.
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    pressRef.current = { x: e.clientX, scrollLeft: scrollRef.current?.scrollLeft ?? 0, session };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    const press = pressRef.current;
+    const scroller = scrollRef.current;
+    if (!press || !scroller) return;
+
+    const rows = Array.from(scroller.querySelectorAll<HTMLElement>('[data-room-id]'));
+    const row = rows.find((el) => {
+      const box = el.getBoundingClientRect();
+      return e.clientY >= box.top && e.clientY < box.bottom;
+    });
+    const { session } = press;
+    const roomId = row ? Number(row.dataset.roomId) : (drag?.roomId ?? session.roomId);
+    if (!drag && Math.abs(e.clientX - press.x) < DRAG_THRESHOLD_PX && roomId === session.roomId) {
+      return;
+    }
+
+    const view = scroller.getBoundingClientRect();
+    if (e.clientX > view.right - 40) scroller.scrollLeft += 16;
+    else if (e.clientX < view.left + STICKY_COL_PX + 40) scroller.scrollLeft -= 16;
+
+    const movedPx = e.clientX - press.x + scroller.scrollLeft - press.scrollLeft;
+    const rawStart = timeMinutes(session.scheduledStart) + Math.round(movedPx / MINUTE_PX);
+    const neighbours: TimeBlock[] = [
+      ...sessions.filter(
+        (s) =>
+          s.id !== session.id &&
+          (s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND'),
+      ),
+      ...holds,
+    ]
+      .filter((b) => b.roomId === roomId)
+      .map((b) => {
+        const start = timeMinutes(b.scheduledStart);
+        return { start, end: start + b.durationMinutes };
+      });
+    const snapped = snapStart(rawStart, session.durationMinutes, neighbours);
+    const start = Math.max(openMin, Math.min(closeMin - session.durationMinutes, snapped));
+    suppressClickRef.current = true;
+    setDrag({ session, roomId, start });
+  };
+
+  const cancelDrag = useCallback(() => {
+    pressRef.current = null;
+    setDrag(null);
+  }, []);
+
+  const handlePointerUp = () => {
+    const dropped = drag;
+    cancelDrag();
+    // The click that ends a drag comes right after this event; later clicks and key presses must work.
+    setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 0);
+    if (!dropped) return;
+    const start = minutesToHHmm(dropped.start);
+    if (dropped.roomId === dropped.session.roomId && start === dropped.session.scheduledStart) return;
+    onMoveSession(dropped.session, dropped.roomId, start);
+  };
+
+  const isDragging = drag !== null;
+  useEffect(() => {
+    if (!isDragging) return;
+    const onEscape = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') cancelDrag();
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [isDragging, cancelDrag]);
 
   const handleGridKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -266,8 +402,8 @@ export function QueueTimeline({
     }
   };
 
-  const gridTemplateColumns = `${STICKY_COL_PX}px repeat(${slots.length}, ${SLOT_WIDTH_PX}px)`;
-  const totalWidthPx = STICKY_COL_PX + slots.length * SLOT_WIDTH_PX;
+  const gridTemplateColumns = `${STICKY_COL_PX}px repeat(${totalMinutes}, ${MINUTE_PX}px)`;
+  const totalWidthPx = STICKY_COL_PX + totalMinutes * MINUTE_PX;
 
   return (
     <section className="card timeline-card" aria-labelledby="timeline-heading">
@@ -330,13 +466,14 @@ export function QueueTimeline({
             <div className="timeline-sticky-col timeline-header-sticky">
               {t('queue:timeline.roomColumn')}
             </div>
-            {slots.map((slot) => {
+            {slots.map((slot, i) => {
               const mins = timeMinutes(slot);
               const isMajor = mins % 30 === 0;
               return (
                 <div
                   key={slot}
                   className={`timeline-time-cell ${isMajor ? 'is-major' : ''}`}
+                  style={{ gridColumn: `${i * LABEL_STEP + 2} / span ${LABEL_STEP}` }}
                 >
                   {slot}
                 </div>
@@ -349,6 +486,7 @@ export function QueueTimeline({
               key={key}
               className={`timeline-room-row ${laneIndex > 0 ? 'timeline-room-row--overflow-lane' : ''}`}
               style={{ gridTemplateColumns }}
+              data-room-id={room.id}
             >
               <div className="timeline-sticky-col timeline-room-label">
                 {laneIndex === 0 ? (
@@ -365,13 +503,13 @@ export function QueueTimeline({
 
               {cells.map((cell) => {
                 if (cell.kind === 'free') {
-                  const isPast = nowInRange && timeMinutes(cell.time) + 5 <= nowMinutes;
+                  const isPast = nowInRange && timeMinutes(cell.time) + cell.span <= nowMinutes;
                   return (
                     <button
                       key={`${room.id}-${cell.time}`}
                       type="button"
                       className={`timeline-slot-btn timeline-slot--free ${isPast ? 'is-past' : ''}`}
-                      style={{ gridColumn: `${cell.colIndex + 2}` }}
+                      style={{ gridColumn: `${cell.colIndex + 2} / span ${cell.span}` }}
                       data-row-idx={rowIdx}
                       data-col-idx={cell.colIndex}
                       aria-label={t('queue:timeline.freeSlotAria', {
@@ -385,7 +523,26 @@ export function QueueTimeline({
                   );
                 }
 
+                if (cell.kind === 'hold') {
+                  const { hold } = cell;
+                  return (
+                    <div
+                      key={`hold-${hold.roomId}-${hold.scheduledStart}`}
+                      className="timeline-hold"
+                      style={{ gridColumn: `${cell.colIndex + 2} / span ${cell.span}` }}
+                    >
+                      <span>{t('queue:timeline.holdLabel')}</span>
+                      <span className="timeline-session-sub">
+                        {hold.scheduledStart}–
+                        {minutesToHHmm(timeMinutes(hold.scheduledStart) + hold.durationMinutes)}
+                      </span>
+                    </div>
+                  );
+                }
+
                 const s = cell.session;
+                const booking = bookings.get(s.bookingId);
+                const canDrag = s.status === 'WAITING';
                 const meta = TIMELINE_STATUS_META[s.status] ?? TIMELINE_STATUS_META.WAITING;
                 const totalInBooking = bookingSessionCounts.get(s.bookingId) ?? 1;
                 const statusText = t(`queue:statuses.${meta.key}`);
@@ -398,13 +555,23 @@ export function QueueTimeline({
                   <button
                     key={`session-${s.id}`}
                     type="button"
-                    className={`timeline-slot-btn timeline-session ${meta.cls} ${s.overrunWarning ? 'is-overrun' : ''}`}
+                    className={`timeline-slot-btn timeline-session ${meta.cls} ${s.overrunWarning ? 'is-overrun' : ''} ${canDrag ? 'is-draggable' : ''} ${drag?.session.id === s.id ? 'is-dragging' : ''} ${booking?.unseen ? 'is-unseen' : ''}`}
                     style={{ gridColumn: `${cell.colIndex + 2} / span ${cell.span}` }}
                     data-row-idx={rowIdx}
                     data-col-idx={cell.colIndex}
                     data-testid={`timeline-session-${s.id}`}
                     data-status={s.status}
-                    onClick={() => onSelectSession(s)}
+                    onPointerDown={canDrag ? (e) => handlePointerDown(e, s) : undefined}
+                    onPointerMove={canDrag ? handlePointerMove : undefined}
+                    onPointerUp={canDrag ? handlePointerUp : undefined}
+                    onPointerCancel={canDrag ? cancelDrag : undefined}
+                    onClick={() => {
+                      if (suppressClickRef.current) {
+                        suppressClickRef.current = false;
+                        return;
+                      }
+                      onSelectSession(s);
+                    }}
                   >
                     <span className="timeline-session-top">
                       <span className="timeline-session-icon" aria-hidden="true">
@@ -425,6 +592,15 @@ export function QueueTimeline({
                       {s.overrideUsed ? (
                         <span className="timeline-override-chip">⚡</span>
                       ) : null}
+                      {booking?.source === 'ONLINE' ? (
+                        <span className="timeline-online-chip">{t('queue:online.chip')}</span>
+                      ) : null}
+                      {booking?.paymentStatus === 'TO_VERIFY' ? (
+                        <span className="timeline-unpaid-chip">{t('queue:online.toVerifyChip')}</span>
+                      ) : null}
+                      {(s.shootCount ?? 1) > 1 ? (
+                        <span className="timeline-chain-chip">×{s.shootCount}</span>
+                      ) : null}
                       {totalInBooking > 1 ? (
                         <span className="timeline-chain-chip">
                           {s.sequenceOrder}/{totalInBooking}
@@ -440,11 +616,24 @@ export function QueueTimeline({
                               : t('queue:timers.remainingShort', { time: liveCountdown.formatted })
                           }`
                         : ` · ${statusText}`}
+                      {s.themeName ? ` · ${s.themeName}` : ''}
                     </span>
                     <span className="sr-only">, {room.name}</span>
                   </button>
                 );
               })}
+
+              {drag && drag.roomId === room.id && laneIndex === 0 ? (
+                <div
+                  className="timeline-drop-preview"
+                  style={{
+                    gridColumn: `${drag.start - openMin + 2} / span ${drag.session.durationMinutes}`,
+                  }}
+                >
+                  {minutesToHHmm(drag.start)}–
+                  {minutesToHHmm(drag.start + drag.session.durationMinutes)}
+                </div>
+              ) : null}
             </div>
           ))}
         </div>

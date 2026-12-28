@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /** Structured error responses ({code, params, message}) so clients can localize every API error cleanly. */
 @RestControllerAdvice
@@ -31,6 +32,12 @@ public class ApiErrorHandler {
     public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(body("INVALID_REQUEST_BODY", Map.of(), "Dữ liệu không hợp lệ"));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> uploadTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(body("IMAGE_TOO_LARGE", Map.of("maxMb", 5), "Ảnh vượt quá 5 MB"));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

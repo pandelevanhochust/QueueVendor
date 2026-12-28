@@ -5,10 +5,13 @@ import com.favorifoto.queue.entity.AccountRole;
 import com.favorifoto.queue.entity.Studio;
 import com.favorifoto.queue.entity.TaskTag;
 import com.favorifoto.queue.repo.AccountRepository;
+import com.favorifoto.queue.repo.BookingCheckoutRepository;
+import com.favorifoto.queue.repo.BookingPackageRepository;
 import com.favorifoto.queue.repo.BookingRepository;
 import com.favorifoto.queue.repo.OperatingDayRepository;
 import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
+import com.favorifoto.queue.repo.RoomThemeRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.ShiftRepository;
 import com.favorifoto.queue.repo.StudioRepository;
@@ -67,6 +70,10 @@ public class AuthService {
     private final TaskTagRepository taskTags;
     private final OperatingDayRepository operatingDays;
     private final RoomRepository rooms;
+    private final BookingCheckoutRepository checkouts;
+    private final BookingPackageRepository packages;
+    private final RoomThemeRepository themes;
+    private final RoomThemeService themeService;
     private final Clock clock;
     private final Duration ttl;
 
@@ -83,6 +90,10 @@ public class AuthService {
             TaskTagRepository taskTags,
             OperatingDayRepository operatingDays,
             RoomRepository rooms,
+            BookingCheckoutRepository checkouts,
+            BookingPackageRepository packages,
+            RoomThemeRepository themes,
+            RoomThemeService themeService,
             Clock clock,
             @Value("${app.session-hours:12}") long ttlHours) {
         this.studios = studios;
@@ -97,6 +108,10 @@ public class AuthService {
         this.taskTags = taskTags;
         this.operatingDays = operatingDays;
         this.rooms = rooms;
+        this.checkouts = checkouts;
+        this.packages = packages;
+        this.themes = themes;
+        this.themeService = themeService;
         this.clock = clock;
         this.ttl = Duration.ofHours(ttlHours);
     }
@@ -249,6 +264,9 @@ public class AuthService {
         long studioId = owner.studioId();
         // Delete child rows in explicit dependency order (portable across H2 and PostgreSQL;
         // avoids session.room_id FK violation when deleting Studio + Rooms together).
+        themeService.imageKeys(studioId, null).forEach(themeService::deleteImageAfterCommit);
+        checkouts.deleteByStudioId(studioId);
+        packages.deleteByStudioId(studioId);
         qrLinks.deleteByStudioId(studioId);
         queueSessions.deleteByStudioId(studioId);
         bookings.deleteByStudioId(studioId);
@@ -257,6 +275,7 @@ public class AuthService {
         studioTasks.deleteByStudioId(studioId);
         taskTags.deleteByStudioId(studioId);
         operatingDays.deleteByStudioId(studioId);
+        themes.deleteByStudioId(studioId);
         rooms.deleteByStudioId(studioId);
         sessions.deleteForStudio(studioId);
         accounts.clearCreatedByForStudio(studioId);

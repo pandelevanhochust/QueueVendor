@@ -2,6 +2,8 @@ package com.favorifoto.queue.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -33,6 +35,31 @@ public class Booking {
     @Column(name = "created_by_id")
     private Long createdById;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private BookingSource source = BookingSource.STAFF;
+
+    @Column(name = "guest_phone", length = 20)
+    private String guestPhone;
+
+    @Column(name = "package_name", length = 120)
+    private String packageName;
+
+    @Column(name = "price_vnd")
+    private Long priceVnd;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", nullable = false, length = 16)
+    private PaymentStatus paymentStatus = PaymentStatus.NOT_REQUIRED;
+
+    /** Transfer content the Guest was asked to use, so Staff can find it on the bank statement. */
+    @Column(name = "payment_ref", length = 25)
+    private String paymentRef;
+
+    /** When the team acknowledged an ONLINE Booking; null = still an unread notification. */
+    @Column(name = "seen_at")
+    private Instant seenAt;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -49,6 +76,20 @@ public class Booking {
     public void setStaffNote(String staffNote) { this.staffNote = staffNote; }
     public Long getCreatedById() { return createdById; }
     public void setCreatedById(Long createdById) { this.createdById = createdById; }
+    public BookingSource getSource() { return source; }
+    public void setSource(BookingSource source) { this.source = source; }
+    public String getGuestPhone() { return guestPhone; }
+    public void setGuestPhone(String guestPhone) { this.guestPhone = guestPhone; }
+    public String getPackageName() { return packageName; }
+    public void setPackageName(String packageName) { this.packageName = packageName; }
+    public Long getPriceVnd() { return priceVnd; }
+    public void setPriceVnd(Long priceVnd) { this.priceVnd = priceVnd; }
+    public PaymentStatus getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(PaymentStatus paymentStatus) { this.paymentStatus = paymentStatus; }
+    public String getPaymentRef() { return paymentRef; }
+    public void setPaymentRef(String paymentRef) { this.paymentRef = paymentRef; }
+    public Instant getSeenAt() { return seenAt; }
+    public void setSeenAt(Instant seenAt) { this.seenAt = seenAt; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

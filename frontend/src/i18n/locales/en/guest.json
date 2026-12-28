@@ -95,5 +95,10 @@
   "connectionLostTitle": "Connection paused",
   "connectionLost": "Connection paused. We'll refresh automatically as soon as you're back online.",
   "expiresAtNote": "This link stays active until {{time}} GMT+7.",
-  "previewNotice": "Guest screen preview mode — changes here are not saved to the server."
+  "previewNotice": "Guest screen preview mode — changes here are not saved to the server.",
+  "shoots": "{{count}} shoots",
+  "payment": {
+    "paid": "Paid: {{amount}}",
+    "toVerify": "{{amount}} · we are checking your transfer. Your place is confirmed."
+  }
 }

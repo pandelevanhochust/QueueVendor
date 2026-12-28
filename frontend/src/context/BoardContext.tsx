@@ -13,6 +13,7 @@ import {
 import { api, translateApiError } from '@/lib/api';
 import type {
   BoardBooking,
+  BoardHold,
   BoardSession,
   BookingSegmentInput,
   NextGuestReminder,
@@ -24,6 +25,8 @@ import { useAuth } from './AuthContext';
 import { useStudio } from './StudioContext';
 
 const POLL_MS = 2000;
+/** A hidden tab still polls, only slower, so that an online Booking can alert staff who are in another tab. */
+const HIDDEN_POLL_MS = 15_000;
 
 export interface CreateBookingResult {
   ok: boolean;
@@ -57,6 +60,7 @@ interface BoardValue {
   rooms: StudioRoom[];
   bookings: BoardBooking[];
   sessions: BoardSession[];
+  holds: BoardHold[];
   nextGuestReminders: NextGuestReminder[];
   overrunBookingIds: number[];
   overrunSessionIds: number[];
@@ -81,6 +85,11 @@ interface BoardValue {
     bookingId: number,
     payload: { guestName?: string; staffNote?: string },
   ) => Promise<UpdateBookingResult>;
+  verifyPayment: (bookingId: number) => Promise<SessionActionResult>;
+  markOnlineBookingsSeen: (bookingIds: number[]) => Promise<SessionActionResult>;
+  /** Booking the Queue Board should open next, for example from the notification bell. */
+  focusedBookingId: number | null;
+  focusBooking: (bookingId: number | null) => void;
 }
 
 const Ctx = createContext<BoardValue | null>(null);
@@ -97,6 +106,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [bookings, setBookings] = useState<BoardBooking[]>([]);
   const [sessions, setSessions] = useState<BoardSession[]>([]);
+  const [focusedBookingId, focusBooking] = useState<number | null>(null);
+  const [holds, setHolds] = useState<BoardHold[]>([]);
   const [nextGuestReminders, setNextGuestReminders] = useState<NextGuestReminder[]>([]);
   const [overrunBookingIds, setOverrunBookingIds] = useState<number[]>([]);
   const [overrunSessionIds, setOverrunSessionIds] = useState<number[]>([]);
@@ -153,7 +164,16 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     (snap: QueueBoardSnapshot) => {
       if (snap.serverNow) updateServerClock(snap.serverNow);
       adoptDerivedSignals(snap);
-      if (snap.unchanged) return;
+      if (snap.unchanged) {
+        // A hold runs out by itself, without a new board revision.
+        const serverMs = Date.parse(snap.serverNow);
+        setHolds((prev) =>
+          prev.some((h) => Date.parse(h.expiresAt) <= serverMs)
+            ? prev.filter((h) => Date.parse(h.expiresAt) > serverMs)
+            : prev,
+        );
+        return;
+      }
       if (typeof snap.revision === 'number' && snap.revision < revisionRef.current) {
         if (snap.operatingDay?.dayDate && snap.operatingDay.dayDate === dayDateRef.current) {
           return;
@@ -170,6 +190,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(snap.rooms)) setRooms(snap.rooms);
       if (Array.isArray(snap.bookings)) setBookings(snap.bookings);
       if (Array.isArray(snap.sessions)) setSessions(snap.sessions);
+      setHolds(snap.holds ?? []);
     },
     [adoptDerivedSignals, updateServerClock],
   );
@@ -206,6 +227,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setBookings([]);
       setSessions([]);
+      setHolds([]);
       setNextGuestReminders([]);
       setOverrunBookingIds([]);
       setOverrunSessionIds([]);
@@ -220,7 +242,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   // Re-sync board whenever Studio Admin or Quick Setup changes Rooms or Operating Hours
   const studioSyncKey = useMemo(() => {
     const roomSig = studio.rooms
-      .map((r) => `${r.id}:${r.name}:${r.active}:${r.displayOrder}:${r.defaultDurationMinutes}`)
+      .map(
+        (r) =>
+          `${r.id}:${r.name}:${r.active}:${r.displayOrder}:${r.defaultDurationMinutes}:${r.fixedDuration}:${(r.themes ?? [])
+            .map((th) => `${th.id}-${th.name}-${th.previewUrl}`)
+            .join(',')}`,
+      )
       .join('|');
     const hoursSig = `${studio.settings?.defaultOpenTime ?? ''}-${studio.settings?.defaultCloseTime ?? ''}`;
     return `${roomSig}::${hoursSig}`;
@@ -239,9 +266,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!auth.isAuthed || !ready) return;
     let busy = false;
+    let lastPollAt = 0;
     const poll = async () => {
-      if (busy || document.hidden || pendingRef.current > 0) return;
+      if (busy || pendingRef.current > 0) return;
+      if (document.hidden && Date.now() - lastPollAt < HIDDEN_POLL_MS) return;
       busy = true;
+      lastPollAt = Date.now();
       try {
         const sinceQuery = revisionRef.current >= 0 ? `?since=${revisionRef.current}` : '';
         const r = await api<QueueBoardSnapshot>(`/api/board${sinceQuery}`);
@@ -387,6 +417,16 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [runSessionAction],
   );
 
+  const verifyPayment = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/payment-verified`),
+    [runSessionAction],
+  );
+
+  const markOnlineBookingsSeen = useCallback(
+    (bookingIds: number[]) => runSessionAction('/api/board/online-bookings/seen', { bookingIds }),
+    [runSessionAction],
+  );
+
   const updateBooking = useCallback<BoardValue['updateBooking']>(
     async (bookingId, payload) => {
       pendingRef.current++;
@@ -432,6 +472,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      holds,
       nextGuestReminders,
       overrunBookingIds,
       overrunSessionIds,
@@ -446,6 +487,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       noShowSession,
       moveSession,
       updateBooking,
+      verifyPayment,
+      markOnlineBookingsSeen,
+      focusedBookingId,
+      focusBooking,
     }),
     [
       ready,
@@ -454,6 +499,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      holds,
       nextGuestReminders,
       overrunBookingIds,
       overrunSessionIds,
@@ -468,6 +514,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       noShowSession,
       moveSession,
       updateBooking,
+      verifyPayment,
+      markOnlineBookingsSeen,
+      focusedBookingId,
     ],
   );
 

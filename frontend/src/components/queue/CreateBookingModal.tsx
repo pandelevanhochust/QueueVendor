@@ -5,16 +5,32 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBoard } from '@/context/BoardContext';
 import { useNotify } from '@/lib/notify';
-import { addMinutesHHmm, buildFiveMinSlots, timeMinutes } from '@/lib/time';
-import type { BoardBooking, BookingSegmentInput, StudioRoom } from '@/lib/types';
+import { MAX_SHOOTS, minutesForShoots } from '@/lib/duration';
+import { addMinutesHHmm, minutesToHHmm, timeMinutes } from '@/lib/time';
+import type { BoardBooking, StudioRoom } from '@/lib/types';
 import { Frame } from '../Frame';
 import { InlineAlert } from '../InlineAlert';
 
-const DURATION_OPTIONS = [5, 10, 15, 20, 25, 30, 40, 45, 60, 90, 120];
+const MIN_DURATION = 5;
+const MAX_DURATION = 480;
 
-interface SegmentDraft extends BookingSegmentInput {
+interface SegmentDraft {
   key: string;
+  roomId: number;
+  themeId: number | null;
+  scheduledStart: string;
+  shootCount: number;
+  durationMinutes: number;
 }
+
+const draftFor = (key: string, room: StudioRoom, scheduledStart: string): SegmentDraft => ({
+  key,
+  roomId: room.id,
+  themeId: room.themes?.length === 1 ? room.themes[0].id : null,
+  scheduledStart,
+  shootCount: 1,
+  durationMinutes: minutesForShoots(room, 1),
+});
 
 interface CreateBookingModalProps {
   rooms: StudioRoom[];
@@ -37,12 +53,9 @@ export function CreateBookingModal({
   onCreatedAndOpenQr,
   onClose,
 }: CreateBookingModalProps) {
-  const { t } = useTranslation(['queue', 'common']);
+  const { t } = useTranslation(['queue', 'common', 'errors']);
   const board = useBoard();
   const notify = useNotify();
-
-  const timeSlots = useMemo(() => buildFiveMinSlots(openTime, closeTime), [openTime, closeTime]);
-  const fallbackStart = timeSlots[0] ?? openTime;
 
   const findRoom = (id: number) => rooms.find((r) => r.id === id) ?? rooms[0];
 
@@ -53,75 +66,49 @@ export function CreateBookingModal({
 
   const [segments, setSegments] = useState<SegmentDraft[]>(() => {
     const startRoom = findRoom(initialRoomId);
-    const validStart = timeSlots.includes(initialStartTime) ? initialStartTime : fallbackStart;
-    return startRoom
-      ? [
-          {
-            key: 'seg-1',
-            roomId: startRoom.id,
-            scheduledStart: validStart,
-            durationMinutes: startRoom.defaultDurationMinutes,
-          },
-        ]
-      : [];
+    return startRoom ? [draftFor('seg-1', startRoom, initialStartTime || openTime)] : [];
   });
 
-  const clampStartToSlots = (candidate: string): string => {
-    if (timeSlots.includes(candidate)) return candidate;
-    return timeSlots[timeSlots.length - 1] ?? fallbackStart;
-  };
-
-  const updateSegment = (index: number, patch: Partial<BookingSegmentInput>) => {
+  const updateSegment = (index: number, patch: Partial<Omit<SegmentDraft, 'key'>>) => {
     setError(null);
     setSegments((prev) =>
       prev.map((seg, i) => {
         if (i !== index) return seg;
-        if (patch.roomId !== undefined && patch.roomId !== seg.roomId) {
-          const nextRoom = findRoom(patch.roomId);
-          return {
-            ...seg,
-            ...patch,
-            durationMinutes: patch.durationMinutes ?? nextRoom?.defaultDurationMinutes ?? seg.durationMinutes,
-          };
+        const next = { ...seg, ...patch };
+        const room = findRoom(next.roomId);
+        if (next.roomId !== seg.roomId) {
+          next.themeId = room?.themes?.length === 1 ? room.themes[0].id : null;
         }
-        return { ...seg, ...patch };
+        // Room and shoot count decide the length; a typed length stays until one of them changes.
+        if (next.roomId !== seg.roomId || next.shootCount !== seg.shootCount) {
+          next.durationMinutes = minutesForShoots(room, next.shootCount);
+        }
+        return next;
       }),
     );
   };
 
+  const appendSegment = (room: StudioRoom) => {
+    setError(null);
+    setSegments((prev) => {
+      const last = prev[prev.length - 1];
+      const start = last.scheduledStart
+        ? addMinutesHHmm(last.scheduledStart, last.durationMinutes)
+        : '';
+      return [...prev, draftFor(`seg-${Date.now()}-${prev.length + 1}`, room, start)];
+    });
+  };
+
   const addSameRoomSegment = () => {
     if (segments.length >= 12 || rooms.length === 0) return;
-    setError(null);
-    const last = segments[segments.length - 1];
-    const room = findRoom(last.roomId);
-    const nextStart = clampStartToSlots(addMinutesHHmm(last.scheduledStart, last.durationMinutes));
-    setSegments((prev) => [
-      ...prev,
-      {
-        key: `seg-${Date.now()}-${prev.length + 1}`,
-        roomId: room.id,
-        scheduledStart: nextStart,
-        durationMinutes: room.defaultDurationMinutes,
-      },
-    ]);
+    appendSegment(findRoom(segments[segments.length - 1].roomId));
   };
 
   const chainAnotherRoomSegment = () => {
     if (segments.length >= 12 || rooms.length < 2) return;
-    setError(null);
     const last = segments[segments.length - 1];
     const currentIdx = rooms.findIndex((r) => r.id === last.roomId);
-    const nextRoom = rooms[(currentIdx + 1) % rooms.length];
-    const nextStart = clampStartToSlots(addMinutesHHmm(last.scheduledStart, last.durationMinutes));
-    setSegments((prev) => [
-      ...prev,
-      {
-        key: `seg-${Date.now()}-${prev.length + 1}`,
-        roomId: nextRoom.id,
-        scheduledStart: nextStart,
-        durationMinutes: nextRoom.defaultDurationMinutes,
-      },
-    ]);
+    appendSegment(rooms[(currentIdx + 1) % rooms.length]);
   };
 
   const removeSegment = (index: number) => {
@@ -135,20 +122,34 @@ export function CreateBookingModal({
     let minStart = Infinity;
     let maxEnd = -Infinity;
     for (const seg of segments) {
+      if (!seg.scheduledStart) continue;
       const s = timeMinutes(seg.scheduledStart);
       const e = s + seg.durationMinutes;
       if (s < minStart) minStart = s;
       if (e > maxEnd) maxEnd = e;
     }
-    const startStr = `${String(Math.floor(minStart / 60)).padStart(2, '0')}:${String(minStart % 60).padStart(2, '0')}`;
-    const endStr = `${String(Math.floor(maxEnd / 60)).padStart(2, '0')}:${String(maxEnd % 60).padStart(2, '0')}`;
-    return `${startStr}–${endStr}`;
+    return Number.isFinite(minStart) ? `${minutesToHHmm(minStart)}–${minutesToHHmm(maxEnd)}` : '';
   }, [segments]);
 
   const submitBooking = async (openQrAfter: boolean) => {
     if (submitting) return;
     if (segments.length === 0) {
       setError(t('queue:bookingModal.noRoomsError'));
+      return;
+    }
+    if (segments.some((s) => !s.scheduledStart)) {
+      setError(t('errors:INVALID_TIME_FORMAT'));
+      return;
+    }
+    if (
+      segments.some(
+        (s) =>
+          !Number.isInteger(s.durationMinutes) ||
+          s.durationMinutes < MIN_DURATION ||
+          s.durationMinutes > MAX_DURATION,
+      )
+    ) {
+      setError(t('errors:INVALID_DURATION', { min: MIN_DURATION, max: MAX_DURATION }));
       return;
     }
 
@@ -162,6 +163,8 @@ export function CreateBookingModal({
           roomId: s.roomId,
           scheduledStart: s.scheduledStart,
           durationMinutes: s.durationMinutes,
+          shootCount: s.shootCount,
+          themeId: s.themeId,
         })),
       });
       if (!res.ok) {
@@ -246,10 +249,11 @@ export function CreateBookingModal({
         <div className="booking-segments-list">
           {segments.map((seg, idx) => {
             const num = idx + 1;
-            const endTime = addMinutesHHmm(seg.scheduledStart, seg.durationMinutes);
-            const durationChoices = DURATION_OPTIONS.includes(seg.durationMinutes)
-              ? DURATION_OPTIONS
-              : [...DURATION_OPTIONS, seg.durationMinutes].sort((a, b) => a - b);
+            const endTime = seg.scheduledStart
+              ? addMinutesHHmm(seg.scheduledStart, seg.durationMinutes)
+              : '--:--';
+            const room = findRoom(seg.roomId);
+            const themes = room?.themes ?? [];
 
             return (
               <fieldset key={seg.key} className="booking-segment-card">
@@ -294,40 +298,83 @@ export function CreateBookingModal({
                     </select>
                   </div>
 
+                  {themes.length > 0 ? (
+                    <div className="field-group">
+                      <label htmlFor={`booking-seg-theme-${idx}`}>
+                        {t('queue:bookingModal.themeLabel', { index: num })}
+                      </label>
+                      <select
+                        id={`booking-seg-theme-${idx}`}
+                        className="native-select"
+                        value={seg.themeId ?? ''}
+                        onChange={(e) =>
+                          updateSegment(idx, {
+                            themeId: e.target.value ? Number(e.target.value) : null,
+                          })
+                        }
+                      >
+                        <option value="">{t('queue:bookingModal.themeUndecided')}</option>
+                        {themes.map((theme) => (
+                          <option key={theme.id} value={theme.id}>
+                            {theme.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : null}
+
                   <div className="field-group">
-                    <label htmlFor={`booking-seg-start-${idx}`}>
-                      {t('queue:bookingModal.startTimeLabel', { index: num })}
+                    <label htmlFor={`booking-seg-shoots-${idx}`}>
+                      {t('queue:bookingModal.shootsLabel', { index: num })}
                     </label>
                     <select
-                      id={`booking-seg-start-${idx}`}
+                      id={`booking-seg-shoots-${idx}`}
                       className="native-select"
-                      value={seg.scheduledStart}
-                      onChange={(e) => updateSegment(idx, { scheduledStart: e.target.value })}
+                      value={seg.shootCount}
+                      onChange={(e) => updateSegment(idx, { shootCount: Number(e.target.value) })}
                     >
-                      {timeSlots.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {slot}
+                      {Array.from({ length: MAX_SHOOTS }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>
+                          {t('queue:bookingModal.shootsOption', {
+                            shoots: n,
+                            minutes: room ? minutesForShoots(room, n) : '',
+                          })}
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div className="field-group">
+                    <label htmlFor={`booking-seg-start-${idx}`}>
+                      {t('queue:bookingModal.startTimeLabel', { index: num })}
+                    </label>
+                    <input
+                      id={`booking-seg-start-${idx}`}
+                      type="time"
+                      className="native-select"
+                      min={openTime}
+                      max={closeTime}
+                      value={seg.scheduledStart}
+                      onChange={(e) => updateSegment(idx, { scheduledStart: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="field-group">
                     <label htmlFor={`booking-seg-duration-${idx}`}>
                       {t('queue:bookingModal.durationLabel', { index: num })}
                     </label>
-                    <select
+                    <input
                       id={`booking-seg-duration-${idx}`}
+                      type="number"
+                      inputMode="numeric"
                       className="native-select"
-                      value={String(seg.durationMinutes)}
-                      onChange={(e) => updateSegment(idx, { durationMinutes: Number(e.target.value) })}
-                    >
-                      {durationChoices.map((mins) => (
-                        <option key={mins} value={String(mins)}>
-                          {t('queue:bookingModal.durationOption', { minutes: mins })}
-                        </option>
-                      ))}
-                    </select>
+                      min={MIN_DURATION}
+                      max={MAX_DURATION}
+                      value={seg.durationMinutes || ''}
+                      onChange={(e) =>
+                        updateSegment(idx, { durationMinutes: Number(e.target.value) })
+                      }
+                    />
                   </div>
                 </div>
               </fieldset>

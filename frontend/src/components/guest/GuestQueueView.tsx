@@ -3,8 +3,10 @@
 import { Button } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatVnd } from '@/lib/money';
 import { formatGmt7HHmm, sessionCountdown, waitCountdownToStart } from '@/lib/time';
 import type { GuestQrSession, GuestQrViewData, Rating } from '@/lib/types';
+import { useLanguage } from '../I18nProvider';
 import { InlineAlert } from '../InlineAlert';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { RollingCountdown } from '../RollingCountdown';
@@ -126,6 +128,7 @@ export function GuestQueueView({
   onSubmitFeedback,
 }: GuestQueueViewProps) {
   const { t } = useTranslation(['guest', 'common']);
+  const { language } = useLanguage();
   const { booking } = data;
 
   const activeSession = useMemo<GuestQrSession | null>(() => {
@@ -559,8 +562,19 @@ export function GuestQueueView({
           {activeSession && (isWaiting || isOnAir || isRemind) ? (
             <div className="guest-active-room-box">
               <strong>{activeSession.roomName}</strong>
-              {activeSession.roomBackdropTheme ? (
-                <span className="meta-pill">{activeSession.roomBackdropTheme}</span>
+              {activeSession.themeName || activeSession.roomBackdropTheme ? (
+                <span className="meta-pill">
+                  {activeSession.themeName || activeSession.roomBackdropTheme}
+                </span>
+              ) : null}
+              {booking.packageName ? <span className="meta-pill">{booking.packageName}</span> : null}
+              {activeSession.themePreviewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the bucket host is only known at runtime
+                <img
+                  src={activeSession.themePreviewUrl}
+                  alt={activeSession.themeName ?? ''}
+                  className="guest-theme-preview"
+                />
               ) : null}
               {activeSession.roomDescription ? (
                 <p className="guest-room-desc">{activeSession.roomDescription}</p>
@@ -568,6 +582,14 @@ export function GuestQueueView({
             </div>
           ) : null}
         </div>
+
+        {booking.paymentStatus === 'TO_VERIFY' || booking.paymentStatus === 'PAID' ? (
+          <p className="guest-payment-line">
+            {t(booking.paymentStatus === 'PAID' ? 'guest:payment.paid' : 'guest:payment.toVerify', {
+              amount: formatVnd(booking.priceVnd ?? 0, language),
+            })}
+          </p>
+        ) : null}
 
         {/* Opt-in Sound & Vibration Alert Toggle */}
         {hasActiveTurns ? (
@@ -750,7 +772,12 @@ export function GuestQueueView({
                       {item.scheduledStart}–{item.scheduledEnd} GMT+7 (
                       {t('guest:itinerary.duration', { minutes: item.durationMinutes })})
                     </span>
-                    {item.roomBackdropTheme ? <span>· {item.roomBackdropTheme}</span> : null}
+                    {item.themeName || item.roomBackdropTheme ? (
+                      <span>· {item.themeName || item.roomBackdropTheme}</span>
+                    ) : null}
+                    {(item.shootCount ?? 1) > 1 ? (
+                      <span>· {t('guest:shoots', { count: item.shootCount })}</span>
+                    ) : null}
                     {item.status === 'WAITING' ? (
                       <span>
                         ·{' '}

@@ -15,24 +15,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Manages flat Studio Rooms (name, description, backdropTheme, defaultDurationMinutes, active, displayOrder).
+ * Manages flat Studio Rooms (name, description, Themes, flexible or fixed duration, active, displayOrder).
  * All operations are strictly scoped to the caller's studioId.
  */
 @Service
 public class RoomService {
-    private static final int MIN_DURATION = 5;
-    private static final int MAX_DURATION = 120;
-
     private final RoomRepository rooms;
     private final OperatingDayService operatingDays;
     private final RoomSessionGuard sessionGuard;
+    private final RoomThemeService themes;
     private final Clock clock;
 
     public RoomService(RoomRepository rooms, OperatingDayService operatingDays,
-                       RoomSessionGuard sessionGuard, Clock clock) {
+                       RoomSessionGuard sessionGuard, RoomThemeService themes, Clock clock) {
         this.rooms = rooms;
         this.operatingDays = operatingDays;
         this.sessionGuard = sessionGuard;
+        this.themes = themes;
         this.clock = clock;
     }
 
@@ -41,18 +40,19 @@ public class RoomService {
         List<Room> rows = activeOnly
                 ? rooms.findByStudioIdAndActiveOrderByDisplayOrderAscIdAsc(studioId, true)
                 : rooms.findByStudioIdOrderByDisplayOrderAscIdAsc(studioId);
+        Map<Long, List<Map<String, Object>>> themesByRoom = themes.viewsByRoom(studioId);
         List<Map<String, Object>> out = new ArrayList<>(rows.size());
-        for (Room r : rows) out.add(toView(r));
+        for (Room r : rows) out.add(toView(r, themesByRoom.getOrDefault(r.getId(), List.of())));
         return out;
     }
 
     @Transactional
     public Map<String, Object> create(long studioId, String nameRaw, String descriptionRaw,
-                                      String backdropThemeRaw, Integer durationMinutes, Integer displayOrder) {
+                                      String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
+                                      Integer displayOrder) {
         String name = validateName(nameRaw);
         String description = sanitizeText(descriptionRaw, 500);
         String backdropTheme = sanitizeText(backdropThemeRaw, 200);
-        int duration = durationMinutes == null ? 10 : validateDuration(durationMinutes);
 
         int nextOrder;
         if (displayOrder != null) {
@@ -66,26 +66,33 @@ public class RoomService {
         room.setStudioId(studioId);
         room.setName(name);
         room.setDescription(description);
-        room.setBackdropTheme(backdropTheme);
-        room.setDefaultDurationMinutes(duration);
+        room.setBackdropTheme("");
+        room.setFixedDuration(false);
+        room.setDefaultDurationMinutes(SessionDurationPolicy.MAX_SHOOT_MINUTES);
+        applyDuration(room, fixedDuration, durationMinutes);
         room.setActive(true);
         room.setDisplayOrder(nextOrder);
         room.setCreatedAt(Instant.now(clock));
         Room saved = rooms.saveAndFlush(room);
+        themes.setPrimaryName(studioId, saved.getId(), backdropTheme);
         operatingDays.bumpTodayRevisionIfPresent(studioId);
         return toView(saved);
     }
 
     @Transactional
     public Map<String, Object> update(long studioId, long roomId, String nameRaw, String descriptionRaw,
-                                      String backdropThemeRaw, Integer durationMinutes, Integer displayOrder) {
+                                      String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
+                                      Integer displayOrder) {
         Room room = findOwned(studioId, roomId);
         if (nameRaw != null) room.setName(validateName(nameRaw));
         if (descriptionRaw != null) room.setDescription(sanitizeText(descriptionRaw, 500));
-        if (backdropThemeRaw != null) room.setBackdropTheme(sanitizeText(backdropThemeRaw, 200));
-        if (durationMinutes != null) room.setDefaultDurationMinutes(validateDuration(durationMinutes));
+        applyDuration(room, fixedDuration, durationMinutes);
         if (displayOrder != null) room.setDisplayOrder(Math.max(0, displayOrder));
-        Room saved = rooms.save(room);
+        Room saved = rooms.saveAndFlush(room);
+        String backdropTheme = backdropThemeRaw == null ? null : sanitizeText(backdropThemeRaw, 200);
+        if (backdropTheme != null && !backdropTheme.equals(room.getBackdropTheme())) {
+            themes.setPrimaryName(studioId, roomId, backdropTheme);
+        }
         operatingDays.bumpTodayRevisionIfPresent(studioId);
         return toView(saved);
     }
@@ -154,6 +161,7 @@ public class RoomService {
             throw new ApiException(HttpStatus.CONFLICT, "ROOM_HAS_HISTORICAL_SESSIONS",
                     "Không thể xóa vĩnh viễn Phòng đã có lịch sử chụp; hãy chọn Lưu trữ");
         }
+        themes.imageKeys(studioId, roomId).forEach(themes::deleteImageAfterCommit);
         rooms.delete(room);
         operatingDays.bumpTodayRevisionIfPresent(studioId);
     }
@@ -179,23 +187,37 @@ public class RoomService {
         return s.length() > maxLen ? s.substring(0, maxLen) : s;
     }
 
-    private static int validateDuration(int minutes) {
-        if (minutes < MIN_DURATION || minutes > MAX_DURATION || minutes % 5 != 0) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DURATION",
-                    Map.of("min", MIN_DURATION, "max", MAX_DURATION),
-                    "Thời lượng mặc định phải là bội số của 5 phút (từ 5 đến 120 phút)");
+    /** Minutes without the flag mean a fixed duration, so older clients keep working. */
+    private static void applyDuration(Room room, Boolean fixed, Integer minutes) {
+        if (minutes != null && !Boolean.FALSE.equals(fixed)) {
+            if (minutes < SessionDurationPolicy.MIN_SESSION_MINUTES || minutes > SessionDurationPolicy.MAX_ROOM_MINUTES) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DURATION",
+                        Map.of("min", SessionDurationPolicy.MIN_SESSION_MINUTES,
+                                "max", SessionDurationPolicy.MAX_ROOM_MINUTES),
+                        "Thời lượng cố định phải từ 5 đến 120 phút");
+            }
+            room.setDefaultDurationMinutes(minutes);
+            room.setFixedDuration(true);
+        } else if (fixed != null) {
+            room.setFixedDuration(fixed);
         }
-        return minutes;
     }
 
-    public static Map<String, Object> toView(Room r) {
+    private Map<String, Object> toView(Room r) {
+        return toView(r, themes.viewsForRoom(r.getStudioId(), r.getId()));
+    }
+
+    static Map<String, Object> toView(Room r, List<Map<String, Object>> themeViews) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", r.getId());
         out.put("studioId", r.getStudioId());
         out.put("name", r.getName());
         out.put("description", r.getDescription());
         out.put("backdropTheme", r.getBackdropTheme());
-        out.put("defaultDurationMinutes", r.getDefaultDurationMinutes());
+        out.put("themes", themeViews);
+        out.put("fixedDuration", r.isFixedDuration());
+        out.put("defaultDurationMinutes", SessionDurationPolicy.single(r));
+        out.put("sessionMinMinutes", SessionDurationPolicy.perShoot(r));
         out.put("active", r.isActive());
         out.put("displayOrder", r.getDisplayOrder());
         out.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : null);

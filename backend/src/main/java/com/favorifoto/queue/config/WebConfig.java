@@ -1,5 +1,6 @@
 package com.favorifoto.queue.config;
 
+import com.favorifoto.queue.storage.LocalThemeImageStorage;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,13 +27,14 @@ public class WebConfig implements WebMvcConfigurer {
                 .allowCredentials(true);
     }
 
-    /** API responses are live queue data and must never be cached. */
+    /** API responses are live queue data and must never be cached. Theme images are the exception: their keys are unique. */
     @Component
     public static class NoStoreFilter extends OncePerRequestFilter {
         @Override
         protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
                 throws ServletException, IOException {
-            if (req.getRequestURI().startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
+            String uri = req.getRequestURI();
+            if (uri.startsWith("/api/") && !uri.startsWith(LocalThemeImageStorage.URL_PREFIX)) res.setHeader("Cache-Control", "no-store");
             chain.doFilter(req, res);
         }
     }

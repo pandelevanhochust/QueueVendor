@@ -6,14 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/context/AuthContext';
 import { useBoard } from '@/context/BoardContext';
 import { useNotify } from '@/lib/notify';
-import {
-  buildFiveMinSlots,
-  formatGmt7Time,
-  sessionCountdown,
-  timeMinutes,
-} from '@/lib/time';
+import { formatVnd } from '@/lib/money';
+import { addMinutesHHmm, formatGmt7Time, sessionCountdown } from '@/lib/time';
 import type { BoardBooking, BoardSession, SessionStatus, StudioRoom } from '@/lib/types';
 import { Frame } from '../Frame';
+import { useLanguage } from '../I18nProvider';
 import { InlineAlert } from '../InlineAlert';
 
 export const SESSION_STATUS_META: Record<SessionStatus, { key: string; icon: string; cls: string }> = {
@@ -56,6 +53,7 @@ export function SessionDetailModal({
   const auth = useAuth();
   const board = useBoard();
   const notify = useNotify();
+  const { language } = useLanguage();
 
   const ticket = booking?.ticketNumber ?? session.ticketNumber ?? 0;
   const guestName = booking?.guestName || session.guestName;
@@ -118,12 +116,31 @@ export function SessionDetailModal({
     setEditStaffNote(staffNote);
   }, [booking?.id, guestName, staffNote]);
 
-  const validMoveTimeSlots = useMemo(() => {
-    const closeMin = timeMinutes(closeTime);
-    return buildFiveMinSlots(openTime, closeTime).filter(
-      (slot) => timeMinutes(slot) + session.durationMinutes <= closeMin,
-    );
-  }, [openTime, closeTime, session.durationMinutes]);
+  // Opening an online Booking is what counts as "staff have seen it".
+  const unseenBookingId = booking?.unseen ? booking.id : null;
+  const { markOnlineBookingsSeen } = board;
+  useEffect(() => {
+    if (unseenBookingId !== null) void markOnlineBookingsSeen([unseenBookingId]);
+  }, [unseenBookingId, markOnlineBookingsSeen]);
+
+  const roomThemes = rooms.find((r) => r.id === session.roomId)?.themes ?? [];
+  const themePreview = roomThemes.find((th) => th.id === session.themeId)?.previewUrl ?? null;
+
+  const handleVerifyPayment = async () => {
+    if (!booking) return;
+    setActionError(null);
+    setBusyAction('verify-payment');
+    try {
+      const res = await board.verifyPayment(booking.id);
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:online.verifyPayment'));
+        return;
+      }
+      notify.success(t('queue:online.verifiedToast', { ticket }));
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const isBusy = busyAction !== null;
 
@@ -378,7 +395,64 @@ export function SessionDetailModal({
                 <small>{t('queue:sessionDetail.noteLabel')}</small>
                 <b>{staffNote || t('queue:sessionDetail.noNote')}</b>
               </div>
+              {booking?.guestPhone ? (
+                <div className="detailbox">
+                  <small>{t('queue:online.phoneLabel')}</small>
+                  <b>
+                    <a href={`tel:${booking.guestPhone}`}>{booking.guestPhone}</a>
+                  </b>
+                </div>
+              ) : null}
+              {booking?.packageName ? (
+                <div className="detailbox">
+                  <small>{t('queue:online.packageLabel')}</small>
+                  <b>
+                    {booking.packageName}
+                    {booking.priceVnd != null ? ` · ${formatVnd(booking.priceVnd, language)}` : ''}
+                  </b>
+                </div>
+              ) : null}
+              {session.themeName ? (
+                <div className="detailbox detailbox--theme">
+                  {themePreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- served by the studio's own bucket
+                    <img src={themePreview} alt="" className="theme-thumb" />
+                  ) : null}
+                  <div>
+                    <small>{t('queue:online.themeLabel')}</small>
+                    <b>{session.themeName}</b>
+                  </div>
+                </div>
+              ) : null}
             </div>
+
+            {booking?.paymentStatus === 'TO_VERIFY' ? (
+              <InlineAlert
+                variant="warning"
+                title={t('queue:online.toVerifyTitle')}
+                action={
+                  <Button
+                    type="primary"
+                    className="touch-btn-sm"
+                    loading={busyAction === 'verify-payment'}
+                    disabled={isBusy}
+                    onClick={() => void handleVerifyPayment()}
+                  >
+                    {t('queue:online.verifyPayment')}
+                  </Button>
+                }
+              >
+                {t('queue:online.toVerifyDesc', {
+                  amount: formatVnd(booking.priceVnd ?? 0, language),
+                  ref: booking.paymentRef ?? '',
+                })}
+              </InlineAlert>
+            ) : booking?.paymentStatus === 'PAID' ? (
+              <span className="status-pill status-pill--active payment-paid-pill">
+                <span aria-hidden="true">✓</span>{' '}
+                {t('queue:online.paid', { ref: booking.paymentRef ?? '' })}
+              </span>
+            ) : null}
             <div className="session-edit-trigger-row">
               {onOpenQr ? (
                 <Button
@@ -573,19 +647,17 @@ export function SessionDetailModal({
                 <label htmlFor="move-session-time">
                   {t('queue:sessionDetail.moveTimeLabel')}
                 </label>
-                <select
+                <input
                   id="move-session-time"
+                  type="time"
+                  required
                   className="native-select"
+                  min={openTime}
+                  max={addMinutesHHmm(closeTime, -session.durationMinutes)}
                   value={moveStart}
                   onChange={(e) => setMoveStart(e.target.value)}
                   disabled={isBusy}
-                >
-                  {validMoveTimeSlots.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
             </div>
 

@@ -7,14 +7,16 @@ import { useAuth } from '@/context/AuthContext';
 import { useBoard } from '@/context/BoardContext';
 import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
+import { firstFreeStart, minutesForShoots } from '@/lib/duration';
 import {
-  buildFiveMinSlots,
+  minutesToHHmm,
   nowMinutesFromServer,
   sessionCountdown,
   timeMinutes,
 } from '@/lib/time';
 import type { BoardSession, NextGuestReminder, StudioRoom } from '@/lib/types';
 import { InlineAlert } from '../InlineAlert';
+import { ThemeStrip } from '../ThemeStrip';
 import { BookingQrModal } from '../queue/BookingQrModal';
 import { CreateBookingModal } from '../queue/CreateBookingModal';
 import { QueueTimeline } from '../queue/QueueTimeline';
@@ -134,34 +136,29 @@ export function QueueBoardSection() {
     return map;
   }, [activeRooms, board.sessions]);
 
+  /** First minute the Room is free from now on; the block before it does not have to end on a 5-minute mark. */
   const pickDefaultSlotForRoom = (roomId: number): string => {
-    const slots = buildFiveMinSlots(openTime, closeTime);
-    if (slots.length === 0) return openTime;
     const room = activeRooms.find((r) => r.id === roomId);
-    const dur = room?.defaultDurationMinutes ?? 10;
+    const duration = room ? minutesForShoots(room, 1) : 10;
+    const openMin = timeMinutes(openTime);
     const closeMin = timeMinutes(closeTime);
-    const nowMin = Math.ceil(nowMinutesFromServer(board.clockOffsetMs) / 5) * 5;
-    const activeInRoom = board.sessions.filter(
-      (s) =>
-        s.roomId === roomId &&
-        (s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND'),
-    );
-
-    const isFree = (slotStr: string) => {
-      const sMin = timeMinutes(slotStr);
-      const eMin = sMin + dur;
-      if (eMin > closeMin) return false;
-      return !activeInRoom.some((ex) => {
-        const exStart = timeMinutes(ex.scheduledStart);
-        const exEnd = exStart + ex.durationMinutes;
-        return sMin < exEnd && exStart < eMin;
+    const nowMin = Math.max(openMin, Math.ceil(nowMinutesFromServer(board.clockOffsetMs)));
+    const blocks = [
+      ...board.sessions.filter(
+        (s) => s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND',
+      ),
+      ...board.holds,
+    ]
+      .filter((b) => b.roomId === roomId)
+      .map((b) => {
+        const start = timeMinutes(b.scheduledStart);
+        return { start, end: start + b.durationMinutes };
       });
-    };
-
-    const upcomingFree = slots.find((s) => timeMinutes(s) >= nowMin && isFree(s));
-    if (upcomingFree) return upcomingFree;
-    const anyFree = slots.find(isFree);
-    return anyFree ?? slots[0];
+    return minutesToHHmm(
+      firstFreeStart(blocks, duration, nowMin, closeMin) ??
+        firstFreeStart(blocks, duration, openMin, closeMin) ??
+        openMin,
+    );
   };
 
   const openBookingModal = (roomId?: number, scheduledStart?: string) => {
@@ -195,6 +192,29 @@ export function QueueBoardSection() {
       setInvitingSessionId(null);
     }
   };
+
+  const handleDragMove = async (session: BoardSession, roomId: number, scheduledStart: string) => {
+    const res = await board.moveSession(session.id, { roomId, scheduledStart });
+    if (!res.ok) {
+      notify.error(res.error ?? t('queue:actions.move'));
+      return;
+    }
+    notify.success(
+      t('queue:sessionDetail.movedToast', {
+        ticket: session.ticketNumber ?? 0,
+        room: activeRooms.find((r) => r.id === roomId)?.name ?? session.roomName,
+        time: scheduledStart,
+      }),
+    );
+  };
+
+  const { focusedBookingId, focusBooking } = board;
+  useEffect(() => {
+    if (focusedBookingId === null) return;
+    const target = board.sessions.find((s) => s.bookingId === focusedBookingId);
+    if (target) setSelectedSessionId(target.id);
+    focusBooking(null);
+  }, [focusedBookingId, focusBooking, board.sessions]);
 
   const selectedSession: BoardSession | undefined = useMemo(
     () => (selectedSessionId ? board.sessions.find((s) => s.id === selectedSessionId) : undefined),
@@ -371,6 +391,8 @@ export function QueueBoardSection() {
             <QueueTimeline
               rooms={activeRooms}
               sessions={board.sessions}
+              holds={board.holds}
+              bookings={bookingMap}
               bookingSessionCounts={bookingSessionCounts}
               openTime={openTime}
               closeTime={closeTime}
@@ -379,6 +401,9 @@ export function QueueBoardSection() {
                 openBookingModal(roomId, scheduledStart)
               }
               onSelectSession={(session) => setSelectedSessionId(session.id)}
+              onMoveSession={(session, roomId, start) =>
+                void handleDragMove(session, roomId, start)
+              }
             />
           </div>
 
@@ -500,10 +525,11 @@ export function QueueBoardSection() {
                       <span className="meta-pill">
                         {t('queue:rooms.duration', { minutes: room.defaultDurationMinutes })}
                       </span>
-                      {room.backdropTheme ? (
+                      {!room.themes?.length && room.backdropTheme ? (
                         <span className="meta-pill">{room.backdropTheme}</span>
                       ) : null}
                     </div>
+                    <ThemeStrip themes={room.themes} />
                   </article>
                 );
               })}

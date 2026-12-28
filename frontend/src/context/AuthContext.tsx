@@ -43,7 +43,8 @@ const Ctx = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isGuestRoute = pathname === '/guest' || (pathname?.startsWith('/guest/') ?? false);
+  // Public pages: a guest has no staff login, so do not look one up.
+  const isGuestRoute = /^\/(guest|book)(\/|$)/.test(pathname ?? '');
 
   const [ready, setReady] = useState(isGuestRoute);
   const [account, setAccount] = useState<AuthAccount | null>(null);

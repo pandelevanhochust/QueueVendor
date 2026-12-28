@@ -286,12 +286,12 @@ class QueueBoardAndBookingsTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("OUTSIDE_OPERATING_HOURS"));
 
-        // Non-5-min start rejected
+        // Malformed start rejected (any whole minute is allowed, see GuestBookingTest)
         mvc.perform(json(post("/api/board/bookings").cookie(staffA),
                         """
                         {
                           "guestName": "Bad Step",
-                          "segments": [{"roomId": %d, "scheduledStart": "12:03", "durationMinutes": 10}]
+                          "segments": [{"roomId": %d, "scheduledStart": "12:60", "durationMinutes": 10}]
                         }""".formatted(room1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_TIME_FORMAT"));

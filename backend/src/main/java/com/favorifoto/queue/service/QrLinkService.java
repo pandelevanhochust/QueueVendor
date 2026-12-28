@@ -14,14 +14,12 @@ import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.StudioRepository;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -40,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class QrLinkService {
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
     private static final Set<String> VALID_RATINGS = Set.of("sad", "neutral", "happy");
     private static final Set<SessionStatus> LIVE_IN_ROOM = EnumSet.of(SessionStatus.ON_AIR, SessionStatus.REMIND);
@@ -52,6 +49,7 @@ public class QrLinkService {
     private final OperatingDayRepository operatingDayRepo;
     private final StudioRepository studioRepo;
     private final QueueBoardService queueBoard;
+    private final RoomThemeService roomThemes;
     private final Clock clock;
 
     public record QrLinkIssuance(
@@ -70,6 +68,7 @@ public class QrLinkService {
             OperatingDayRepository operatingDayRepo,
             StudioRepository studioRepo,
             QueueBoardService queueBoard,
+            RoomThemeService roomThemes,
             Clock clock) {
         this.qrLinkRepo = qrLinkRepo;
         this.bookingRepo = bookingRepo;
@@ -78,6 +77,7 @@ public class QrLinkService {
         this.operatingDayRepo = operatingDayRepo;
         this.studioRepo = studioRepo;
         this.queueBoard = queueBoard;
+        this.roomThemes = roomThemes;
         this.clock = clock;
     }
 
@@ -108,7 +108,7 @@ public class QrLinkService {
         Instant expiresAt = QrLinkExpirationCalculator.computeExpiresAt(day, sessions, now);
 
         QrLink link = new QrLink();
-        link.setToken(generateToken());
+        link.setToken(PublicTokens.urlToken());
         link.setBookingId(booking.getId());
         link.setStudioId(studioId);
         link.setExpiresAt(expiresAt);
@@ -201,6 +201,10 @@ public class QrLinkService {
             sv.put("roomName", room != null ? room.getName() : "");
             sv.put("roomDescription", room != null ? room.getDescription() : "");
             sv.put("roomBackdropTheme", room != null ? room.getBackdropTheme() : "");
+            sv.put("themeName", s.getThemeName());
+            sv.put("themePreviewUrl", s.getThemeId() == null ? null
+                    : roomThemes.previewUrl(qrLink.getStudioId(), s.getThemeId()));
+            sv.put("shootCount", s.getShootCount());
             sv.put("scheduledStart", HHMM.format(s.getScheduledStart()));
             sv.put("scheduledEnd", formatMinutes(endMin));
             sv.put("durationMinutes", s.getDurationMinutes());
@@ -225,6 +229,9 @@ public class QrLinkService {
         bookingView.put("overallStatus", overallStatus.name());
         bookingView.put("activeSessionId", activeSessionId);
         bookingView.put("allSessionsFinished", allSessionsFinished);
+        bookingView.put("packageName", booking.getPackageName());
+        bookingView.put("priceVnd", booking.getPriceVnd());
+        bookingView.put("paymentStatus", booking.getPaymentStatus().name());
         bookingView.put("sessions", sessionViews);
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -429,11 +436,5 @@ public class QrLinkService {
         int h = totalMinutes / 60;
         int m = totalMinutes % 60;
         return String.format("%02d:%02d", h, m);
-    }
-
-    private static String generateToken() {
-        byte[] raw = new byte[18];
-        RANDOM.nextBytes(raw);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 }

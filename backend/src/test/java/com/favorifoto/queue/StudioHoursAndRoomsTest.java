@@ -275,7 +275,7 @@ class StudioHoursAndRoomsTest {
 
         mvc.perform(json(post("/api/rooms").cookie(ownerA),
                         """
-                        {"name":"Garden Room","defaultDurationMinutes":7}"""))
+                        {"name":"Garden Room","defaultDurationMinutes":4}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_DURATION"));
 

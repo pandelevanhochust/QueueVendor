@@ -29,6 +29,7 @@ export interface RoomInput {
   description?: string;
   backdropTheme?: string;
   defaultDurationMinutes?: number;
+  fixedDuration?: boolean;
   displayOrder?: number;
 }
 
@@ -137,6 +138,7 @@ function sectionFromPathname(pathname: string | null): NavSection {
 function adminTabFromPathname(pathname: string | null, isAdmin: boolean): AdminTab {
   if (!isAdmin) return 'guest-preview';
   if (!pathname) return 'rooms-hours';
+  if (pathname === '/admin/online-booking') return 'online-booking';
   if (pathname === '/admin/team' || pathname.startsWith('/admin/team/')) return 'team';
   if (pathname === '/admin/reports' || pathname.startsWith('/admin/reports/')) return 'reports';
   if (pathname === '/admin/guest-preview' || pathname.startsWith('/admin/guest-preview/')) {

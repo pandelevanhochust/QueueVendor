@@ -21,10 +21,6 @@ public interface OperatingDayRepository extends JpaRepository<OperatingDay, Long
             Long studioId, LocalDate from, LocalDate to);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select d from OperatingDay d where d.id = :id")
-    Optional<OperatingDay> lockById(@Param("id") Long id);
-
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from OperatingDay d where d.studioId = :studioId and d.dayDate = :dayDate")
     Optional<OperatingDay> lockByStudioIdAndDayDate(@Param("studioId") Long studioId, @Param("dayDate") LocalDate dayDate);
 

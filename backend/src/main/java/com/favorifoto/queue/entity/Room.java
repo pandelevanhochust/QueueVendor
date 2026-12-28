@@ -30,6 +30,10 @@ public class Room {
     @Column(name = "default_duration_minutes", nullable = false)
     private int defaultDurationMinutes = 10;
 
+    /** False = flexible length driven by SessionDurationPolicy; true = always defaultDurationMinutes per shoot. */
+    @Column(name = "fixed_duration", nullable = false)
+    private boolean fixedDuration = false;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -50,6 +54,8 @@ public class Room {
     public void setBackdropTheme(String backdropTheme) { this.backdropTheme = backdropTheme; }
     public int getDefaultDurationMinutes() { return defaultDurationMinutes; }
     public void setDefaultDurationMinutes(int defaultDurationMinutes) { this.defaultDurationMinutes = defaultDurationMinutes; }
+    public boolean isFixedDuration() { return fixedDuration; }
+    public void setFixedDuration(boolean fixedDuration) { this.fixedDuration = fixedDuration; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public int getDisplayOrder() { return displayOrder; }

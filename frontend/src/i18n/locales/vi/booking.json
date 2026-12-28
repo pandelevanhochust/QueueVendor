@@ -1,0 +1,65 @@
+{
+  "eyebrow": "Đặt lịch chụp",
+  "continue": "Tiếp tục",
+  "stepOf": "Bước {{current}} / {{total}}",
+  "waitingNone": "Chưa có ai chờ",
+  "waiting": "{{count}} lượt đang chờ",
+  "phone": {
+    "title": "Số điện thoại của bạn là gì?",
+    "subtitle": "Studio dùng số này để tìm lượt đặt và liên hệ khi cần.",
+    "label": "Số điện thoại",
+    "nameLabel": "Tên của bạn (không bắt buộc)",
+    "invalid": "Vui lòng nhập số điện thoại hợp lệ, ví dụ 0901 234 567."
+  },
+  "room": {
+    "title": "Chọn phòng chụp",
+    "subtitle": "Bạn có thể đặt trước từ {{minutes}} phút.",
+    "nextStart": "Sớm nhất {{time}}",
+    "full": "Hôm nay đã kín lịch"
+  },
+  "theme": {
+    "title": "Chọn chủ đề",
+    "subtitle": "Xem có bao nhiêu lượt đang chờ ở mỗi chủ đề."
+  },
+  "package": {
+    "title": "Chọn gói chụp",
+    "subtitle": "Chụp nhiều lượt liên tiếp sẽ cần thêm thời gian.",
+    "meta": "{{shoots}} lượt chụp · khoảng {{minutes}} phút"
+  },
+  "time": {
+    "title": "Chọn giờ chụp",
+    "subtitle": "Các giờ sớm hơn được dành cho khách đang có mặt tại Studio.",
+    "none": "Hôm nay không còn giờ trống cho gói này. Bạn thử gói ngắn hơn hoặc phòng khác nhé.",
+    "book": "Đặt lịch",
+    "toPayment": "Tiếp tục thanh toán"
+  },
+  "summary": {
+    "room": "Phòng",
+    "package": "Gói chụp",
+    "time": "Giờ chụp",
+    "price": "Giá",
+    "payAtStudio": "trả tại Studio"
+  },
+  "pay": {
+    "title": "Thanh toán để giữ lịch",
+    "heldFor": "Giờ của bạn được giữ trong",
+    "saveQr": "Lưu ảnh QR",
+    "howTo": "Quét mã bằng ứng dụng ngân hàng, hoặc lưu ảnh rồi mở trong ứng dụng ngân hàng. Vui lòng giữ nguyên nội dung chuyển khoản.",
+    "bank": "Ngân hàng",
+    "accountNumber": "Số tài khoản",
+    "accountName": "Chủ tài khoản",
+    "amount": "Số tiền",
+    "reference": "Nội dung",
+    "copy": "Sao chép",
+    "copyAria": "Sao chép: {{field}}",
+    "confirm": "Tôi đã chuyển khoản",
+    "cancel": "Hủy và chọn lại",
+    "pickAgain": "Chọn giờ khác",
+    "expiredTitle": "Đã hết thời gian giữ chỗ",
+    "expired": "Nếu bạn đã chuyển khoản (nội dung {{ref}}), hãy nhấn \"Tôi đã chuyển khoản\". Chúng mình sẽ xác nhận nếu giờ đó vẫn còn trống."
+  },
+  "closed": {
+    "title": "Chưa mở đặt lịch online",
+    "description": "Studio hiện chưa nhận đặt lịch online. Bạn vẫn có thể ghé trực tiếp và lấy số tại quầy."
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "eyebrow": "Book a shoot",
+  "continue": "Continue",
+  "stepOf": "Step {{current}} of {{total}}",
+  "waitingNone": "No one waiting",
+  "waiting": "{{count}} waiting",
+  "phone": {
+    "title": "What is your phone number?",
+    "subtitle": "The Studio uses it to find your Booking and reach you if needed.",
+    "label": "Phone number",
+    "nameLabel": "Your name (optional)",
+    "invalid": "Please enter a valid phone number, for example 0901 234 567."
+  },
+  "room": {
+    "title": "Choose a Room",
+    "subtitle": "You can book from {{minutes}} minutes ahead.",
+    "nextStart": "Earliest {{time}}",
+    "full": "Fully booked today"
+  },
+  "theme": {
+    "title": "Choose a Theme",
+    "subtitle": "See how many people are waiting for each one."
+  },
+  "package": {
+    "title": "Choose a Package",
+    "subtitle": "More shoots in a row take a little longer.",
+    "meta": "{{shoots}} × shoot · about {{minutes}} minutes"
+  },
+  "time": {
+    "title": "Choose a time",
+    "subtitle": "Earlier times are kept for people already at the Studio.",
+    "none": "No time left today for this Package. Try a shorter Package or another Room.",
+    "book": "Book now",
+    "toPayment": "Continue to payment"
+  },
+  "summary": {
+    "room": "Room",
+    "package": "Package",
+    "time": "Time",
+    "price": "Price",
+    "payAtStudio": "pay at the Studio"
+  },
+  "pay": {
+    "title": "Pay to confirm",
+    "heldFor": "Your time is held for",
+    "saveQr": "Save QR image",
+    "howTo": "Scan the code with a bank app, or save the image and open it in your bank app. Keep the reference unchanged.",
+    "bank": "Bank",
+    "accountNumber": "Account number",
+    "accountName": "Account holder",
+    "amount": "Amount",
+    "reference": "Reference",
+    "copy": "Copy",
+    "copyAria": "Copy: {{field}}",
+    "confirm": "I have sent the transfer",
+    "cancel": "Cancel and change my choice",
+    "pickAgain": "Choose another time",
+    "expiredTitle": "The holding time has ended",
+    "expired": "If you already sent the transfer (reference {{ref}}), tap \"I have sent the transfer\". We will confirm it if the time is still free."
+  },
+  "closed": {
+    "title": "Online booking is closed",
+    "description": "The Studio is not taking online Bookings right now. You can still visit and get a ticket at the counter."
+  }
+}

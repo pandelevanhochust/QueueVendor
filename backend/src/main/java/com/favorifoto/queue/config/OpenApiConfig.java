@@ -40,6 +40,8 @@ public class OpenApiConfig {
                         new Tag().name("Studio & Operating Day").description("Studio settings, Operating Hours, GMT+7 Operating Days, and Studio deletion"),
                         new Tag().name("Rooms").description("Flat Studio Rooms management (create, edit, reorder, archive, restore, delete)"),
                         new Tag().name("Queue Board").description("Live Queue Board, chained Bookings, and Session lifecycle operations"),
+                        new Tag().name("Online Booking").description("Booking Link settings, online payment, Packages, and Room Themes with preview images"),
+                        new Tag().name("Guest Booking").description("Public self-booking through a Studio Booking Link; no login"),
                         new Tag().name("Guest QR").description("Reusable Booking QR Links and public Guest queue status"),
                         new Tag().name("Shifts & Tasks").description("GMT+7 Staff Shifts, assignable Studio Tasks, and colored Task Tags"),
                         new Tag().name("Guests & Reports").description("Unified Guests & Feedback directory and Admin Daily Reports with CSV export"),

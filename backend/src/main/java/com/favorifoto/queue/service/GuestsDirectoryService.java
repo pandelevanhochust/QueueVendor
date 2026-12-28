@@ -204,6 +204,7 @@ public class GuestsDirectoryService {
                 row.put("isToday", day.getDayDate().equals(today));
                 row.put("ticketNumber", booking.getTicketNumber());
                 row.put("guestName", booking.getGuestName());
+                row.put("guestPhone", booking.getGuestPhone());
                 row.put("profileName", profileName);
                 row.put("staffNote", booking.getStaffNote() == null ? "" : booking.getStaffNote());
                 row.put("roomsVisited", roomsVisited);
