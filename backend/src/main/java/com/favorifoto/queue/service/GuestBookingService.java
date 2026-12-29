@@ -39,7 +39,10 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Self-booking through a Studio's public Booking Link (ADR-0004). Produces the same Booking that Staff create.
@@ -81,6 +84,7 @@ public class GuestBookingService {
     private final RoomQueueBridge queueBridge;
     private final RoomReservationService roomReservations;
     private final QueueSweepService queueSweep;
+    private final TransactionTemplate requiresNewTx;
     private final Clock clock;
 
     public GuestBookingService(StudioRepository studios, OperatingDayService operatingDays,
@@ -89,7 +93,7 @@ public class GuestBookingService {
                                SessionRepository sessions, BookingCheckoutRepository checkouts, RoomSchedule schedule,
                                BookingPlacement placement, QrLinkService qrLinks,
                                RoomQueueBridge queueBridge, RoomReservationService roomReservations,
-                               QueueSweepService queueSweep, Clock clock) {
+                               QueueSweepService queueSweep, PlatformTransactionManager txManager, Clock clock) {
         this.studios = studios;
         this.operatingDays = operatingDays;
         this.operatingDayRepo = operatingDayRepo;
@@ -105,6 +109,8 @@ public class GuestBookingService {
         this.queueBridge = queueBridge;
         this.roomReservations = roomReservations;
         this.queueSweep = queueSweep;
+        this.requiresNewTx = new TransactionTemplate(txManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
     }
 
@@ -260,6 +266,7 @@ public class GuestBookingService {
             Booking booking = onlineBooking(phone, QueueBoardService.sanitizeGuestName(in.guestName()),
                     pack.getName(), pack.getPriceVnd(), BookingType.LIVE);
             placement.commit(day, booking, plan, null, now);
+            queueBridge.recalculateLiveEstimatedStarts(studio.getId(), day, Set.of(room.getId()), now);
             return booked(booking);
         }
 
@@ -270,12 +277,17 @@ public class GuestBookingService {
         }
 
         List<Integer> offered = offeredFixedStartsForRoom(day, room, eval, minutes, now);
-        List<String> alternatives = offered.stream().limit(6).map(GuestBookingService::format).toList();
+        String requestedStr = HHMM.format(start);
+        List<String> alternatives = offered.stream()
+                .map(GuestBookingService::format)
+                .filter(s -> !s.equals(requestedStr))
+                .limit(6)
+                .toList();
         int requestedMin = BookingPlacement.toMinutes(start);
         if (!offered.contains(requestedMin)) {
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("roomName", room.getName());
-            params.put("scheduledStart", HHMM.format(start));
+            params.put("scheduledStart", requestedStr);
             if (!alternatives.isEmpty()) params.put("alternatives", alternatives);
             throw new ApiException(HttpStatus.CONFLICT, "SLOT_CONFLICT", params,
                     "Khung giờ này không còn trống. Vui lòng chọn một khung giờ khác");
@@ -353,11 +365,7 @@ public class GuestBookingService {
             throw checkoutExpired(c);
         }
         if (!now.isBefore(c.getExpiresAt())) {
-            c.setStatus(BookingCheckout.Status.CANCELED);
-            checkouts.saveAndFlush(c);
-            roomReservations.releaseForCheckout(c.getToken(), now);
-            day.bumpRevision();
-            operatingDayRepo.saveAndFlush(day);
+            expireCheckoutInNewTx(studioId, c.getToken(), now);
             throw checkoutExpired(c);
         }
         if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION) {
@@ -420,11 +428,7 @@ public class GuestBookingService {
                 || !c.getOperatingDayId().equals(day.getId())
                 || !now.isBefore(c.getExpiresAt())) {
             if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && !now.isBefore(c.getExpiresAt())) {
-                c.setStatus(BookingCheckout.Status.CANCELED);
-                checkouts.saveAndFlush(c);
-                roomReservations.releaseForCheckout(c.getToken(), now);
-                day.bumpRevision();
-                operatingDayRepo.saveAndFlush(day);
+                expireCheckoutInNewTx(studioId, c.getToken(), now);
             }
             throw checkoutExpired(c);
         }
@@ -447,6 +451,9 @@ public class GuestBookingService {
         booking.setPaymentRef(c.getPaymentRef());
         booking.setSeenAt(now);
         placement.commit(day, booking, plan, c.getToken(), now);
+        if (booking.getType() == BookingType.LIVE) {
+            queueBridge.recalculateLiveEstimatedStarts(studioId, day, Set.of(c.getRoomId()), now);
+        }
         String guestToken = qrLinks.getOrCreateForBooking(studioId, booking.getId()).token();
 
         c.setStatus(BookingCheckout.Status.COMPLETED);
@@ -600,7 +607,7 @@ public class GuestBookingService {
         long booked = bookings.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(
                         day.getStudioId(), day.getId()).stream()
                 .filter(b -> phone.equals(b.getGuestPhone()) && activeBookings.contains(b.getId())).count();
-        long held = checkouts.findHolding(day.getStudioId(), day.getId(), now).stream()
+        long held = checkouts.findActiveForQuota(day.getStudioId(), day.getId(), now).stream()
                 .filter(c -> phone.equals(c.getGuestPhone())).count();
         if (booked + held >= MAX_ACTIVE_PER_PHONE) {
             throw new ApiException(HttpStatus.CONFLICT, "PHONE_BOOKING_LIMIT", Map.of("max", MAX_ACTIVE_PER_PHONE),
@@ -629,14 +636,12 @@ public class GuestBookingService {
         Studio studio = studios.findById(c.getStudioId()).orElseThrow(GuestBookingService::checkoutNotFound);
         boolean openPayable = c.getStatus() == BookingCheckout.Status.OPEN && now.isBefore(c.getExpiresAt());
         boolean awaitingValid = c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && now.isBefore(c.getExpiresAt());
-        String status;
-        if (c.getStatus() == BookingCheckout.Status.OPEN && !openPayable) {
-            status = "EXPIRED";
-        } else if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && !awaitingValid) {
-            status = "EXPIRED";
-        } else {
-            status = c.getStatus().name();
-        }
+        boolean expiredByTimer = (c.getStatus() == BookingCheckout.Status.OPEN && !openPayable)
+                || (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && !awaitingValid)
+                || (c.getStatus() == BookingCheckout.Status.CANCELED
+                        && c.getVerifiedById() == null
+                        && !now.isBefore(c.getExpiresAt()));
+        String status = expiredByTimer ? "EXPIRED" : c.getStatus().name();
         int start = BookingPlacement.toMinutes(c.getScheduledStart());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", status);
@@ -712,16 +717,26 @@ public class GuestBookingService {
         return new ApiException(HttpStatus.NOT_FOUND, "CHECKOUT_NOT_FOUND", "Không tìm thấy đơn đặt chỗ này");
     }
 
+    /** Commits expired-checkout cleanup in an independent transaction so throwing 409 never rolls it back. */
+    private void expireCheckoutInNewTx(long studioId, String token, Instant now) {
+        requiresNewTx.executeWithoutResult(tx -> {
+            checkouts.findById(token).ifPresent(fresh -> {
+                if ((fresh.getStatus() == BookingCheckout.Status.OPEN
+                        || fresh.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
+                        && !now.isBefore(fresh.getExpiresAt())) {
+                    fresh.setStatus(BookingCheckout.Status.CANCELED);
+                    checkouts.saveAndFlush(fresh);
+                    roomReservations.releaseForCheckout(fresh.getToken(), now);
+                    operatingDays.bumpTodayRevisionIfPresent(studioId);
+                }
+            });
+        });
+    }
+
     private static ApiException checkoutExpired(BookingCheckout c) {
         return new ApiException(HttpStatus.CONFLICT, "CHECKOUT_EXPIRED",
                 Map.of("paymentRef", c.getPaymentRef()),
                 "Thời gian giữ chỗ thanh toán đã hết hạn. Vui lòng chọn lại lượt mới hoặc báo mã "
                         + c.getPaymentRef() + " tại quầy nếu đã chuyển khoản");
-    }
-
-    private static ApiException slotLost(BookingCheckout c) {
-        return new ApiException(HttpStatus.CONFLICT, "CHECKOUT_SLOT_LOST", Map.of("paymentRef", c.getPaymentRef()),
-                "Khung giờ không còn được giữ. Nếu đã chuyển khoản, vui lòng báo mã "
-                        + c.getPaymentRef() + " tại quầy");
     }
 }

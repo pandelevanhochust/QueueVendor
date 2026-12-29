@@ -49,7 +49,16 @@
     "calledToast": "Called #{{ticket}} to {{room}}",
     "missedCallToast": "Updated missed call for #{{ticket}}",
     "undoneToast": "Action undone",
-    "undoBanner": "Last action: {{action}} (#{{ticket}}) · Undo available"
+    "undoBanner": "Last action: {{action}} (#{{ticket}}) · Undo available",
+    "eventActions": {
+      "ARRIVAL": "Arrival",
+      "CALL": "Call",
+      "OVERRIDE_CALL": "Override call",
+      "START": "Start",
+      "FINISH": "Finish",
+      "MISSED_CALL": "Missed call",
+      "CONVERT_TO_LIVE": "Move to Live Queue"
+    }
   },
   "views": {
     "staff": "Staff view",

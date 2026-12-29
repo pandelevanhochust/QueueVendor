@@ -139,6 +139,7 @@ export function CinemaStudioShowcase({ listingId }: { listingId: string }) {
                     type="button"
                     className={`cinema-gallery-thumb ${activePhoto === url ? 'is-active' : ''}`}
                     aria-pressed={activePhoto === url}
+                    aria-label={t('booking:explore.photoThumbAria', { index: idx + 1 })}
                     onClick={() => setActivePhoto(url)}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element -- studio uploaded gallery */}
@@ -229,8 +230,8 @@ export function CinemaStudioShowcase({ listingId }: { listingId: string }) {
                     {room.description ? <p className="cinema-room-desc">{room.description}</p> : null}
                     {themeNames.length > 0 ? (
                       <div className="cinema-theme-row">
-                        {themeNames.map((name) => (
-                          <span key={name} className="cinema-theme-chip">
+                        {themeNames.map((name, idx) => (
+                          <span key={`${room.id}-${name}-${idx}`} className="cinema-theme-chip">
                             {name}
                           </span>
                         ))}

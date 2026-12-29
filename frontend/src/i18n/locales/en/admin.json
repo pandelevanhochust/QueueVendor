@@ -17,10 +17,10 @@
     "reports": "Daily Reports",
     "guestPreview": "Guest Screen Preview",
     "onlineBooking": "Online Booking",
-    "listing": "Marketplace Listing"
+    "listing": "Studio Listing"
   },
   "listing": {
-    "title": "Studio Marketplace Listing",
+    "title": "Studio Listing",
     "subtitle": "Prepare your public profile for the Booking App. Submitted profiles are reviewed by Platform Admin before appearing publicly.",
     "statuses": {
       "DRAFT": "Draft",
@@ -71,7 +71,7 @@
     "rejectBtn": "Reject",
     "suspendBtn": "Suspend",
     "rejectModalTitle": "Reject Listing for \"{{studio}}\"",
-    "rejectNotePlaceholder": "Explain what the Studio Owner needs to fix before re-submitting…",
+    "rejectNotePlaceholder": "Explain what the Owner Admin needs to fix before re-submitting…",
     "toast": {
       "APPROVE": "Approved Listing for {{studio}}",
       "REJECT": "Rejected Listing for {{studio}}",

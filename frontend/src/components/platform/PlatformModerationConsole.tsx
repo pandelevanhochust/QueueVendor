@@ -96,6 +96,8 @@ export function PlatformModerationConsole() {
       setRejectTarget(null);
       setRejectNote('');
       await load();
+    } catch {
+      setError(translateApiError({ data: { code: 'NETWORK_ERROR' } }));
     } finally {
       setBusyId(null);
     }
@@ -207,9 +209,7 @@ export function PlatformModerationConsole() {
                 ) : null}
 
                 <div className="platform-listing-actions">
-                  {(item.status === 'SUBMITTED' ||
-                    item.status === 'SUSPENDED' ||
-                    item.status === 'REJECTED') && (
+                  {(item.status === 'SUBMITTED' || item.status === 'SUSPENDED') && (
                     <Button
                       type="primary"
                       loading={busyId === item.id}

@@ -37,6 +37,7 @@ class Ticket06ListingAndRbacTest {
         assertEquals(ListingStatus.APPROVED, ListingStatus.SUSPENDED.transitionByPlatformAction("APPROVE"));
 
         assertThrows(ApiException.class, () -> ListingStatus.DRAFT.transitionByPlatformAction("APPROVE"));
+        assertThrows(ApiException.class, () -> ListingStatus.REJECTED.transitionByPlatformAction("APPROVE"));
         assertThrows(ApiException.class, () -> ListingStatus.APPROVED.transitionByPlatformAction("REJECT"));
         assertThrows(ApiException.class, () -> ListingStatus.SUBMITTED.transitionByPlatformAction("SUSPEND"));
     }

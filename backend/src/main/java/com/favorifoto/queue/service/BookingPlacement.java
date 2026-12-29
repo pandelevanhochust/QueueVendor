@@ -96,8 +96,21 @@ public class BookingPlacement {
 
             List<Session> active = sessions.findByStudioIdAndOperatingDayIdAndStatusIn(
                     day.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
+            Map<Long, Booking> bookingsById = new HashMap<>();
+            for (Booking b : bookings.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(
+                    day.getStudioId(), day.getId())) {
+                bookingsById.put(b.getId(), b);
+            }
             for (Segment seg : plan) {
                 for (Session s : active) {
+                    // WAITING LIVE Sessions hold no fixed slot; their estimated scheduledStart dynamically shifts
+                    // around Fixed-Time Bookings and must not block Fixed-Time placement or payment confirmation.
+                    if (s.getStatus() == SessionStatus.WAITING) {
+                        Booking parent = bookingsById.get(s.getBookingId());
+                        if (parent != null && parent.getType() == BookingType.LIVE) {
+                            continue;
+                        }
+                    }
                     int start = toMinutes(s.getScheduledStart());
                     if (s.getRoomId().equals(seg.room().getId())
                             && seg.startMin() < start + s.getDurationMinutes() && start < seg.endMin()) {

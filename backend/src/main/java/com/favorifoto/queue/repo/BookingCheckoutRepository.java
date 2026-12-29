@@ -10,7 +10,20 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface BookingCheckoutRepository extends JpaRepository<BookingCheckout, String> {
-    /** Checkouts still holding a slot on the given Operating Day (OPEN or AWAITING_VERIFICATION). */
+    /** Fixed-Time Checkouts still holding a Room slot on the given Operating Day (LIVE Checkouts never hold a slot). */
+    @Query("""
+            select c from BookingCheckout c
+            where c.studioId = :studioId and c.operatingDayId = :dayId
+              and c.bookingType = com.favorifoto.queue.entity.BookingType.FIXED_TIME
+              and c.status in (
+                  com.favorifoto.queue.entity.BookingCheckout.Status.OPEN,
+                  com.favorifoto.queue.entity.BookingCheckout.Status.AWAITING_VERIFICATION
+              )
+              and c.expiresAt > :now""")
+    List<BookingCheckout> findHolding(
+            @Param("studioId") long studioId, @Param("dayId") long dayId, @Param("now") Instant now);
+
+    /** All active (unexpired OPEN or AWAITING_VERIFICATION) Checkouts for quota counting (both LIVE and FIXED_TIME). */
     @Query("""
             select c from BookingCheckout c
             where c.studioId = :studioId and c.operatingDayId = :dayId
@@ -19,7 +32,7 @@ public interface BookingCheckoutRepository extends JpaRepository<BookingCheckout
                   com.favorifoto.queue.entity.BookingCheckout.Status.AWAITING_VERIFICATION
               )
               and c.expiresAt > :now""")
-    List<BookingCheckout> findHolding(
+    List<BookingCheckout> findActiveForQuota(
             @Param("studioId") long studioId, @Param("dayId") long dayId, @Param("now") Instant now);
 
     /** Checkouts awaiting Staff bank-transfer verification on today's Operating Day. */
@@ -36,7 +49,8 @@ public interface BookingCheckoutRepository extends JpaRepository<BookingCheckout
     @Query("select c.studioId from BookingCheckout c where c.token = :token")
     Optional<Long> findStudioId(@Param("token") String token);
 
-    boolean existsByRoomIdAndStatusAndExpiresAtAfter(Long roomId, BookingCheckout.Status status, Instant now);
+    boolean existsByRoomIdAndStatusInAndExpiresAtAfter(
+            Long roomId, List<BookingCheckout.Status> statuses, Instant now);
 
     List<BookingCheckout> findByStudioIdAndOperatingDayIdAndStatusInAndExpiresAtLessThanEqual(
             long studioId, long operatingDayId, List<BookingCheckout.Status> statuses, Instant now);

@@ -34,7 +34,7 @@
     "modeAria": "Booking mode",
     "liveMode": "Join Live Queue",
     "fixedMode": "Book Fixed Time",
-    "liveEstimate": "Estimated wait right now: {{min}}–{{max}} minutes. Check in at the counter when you arrive.",
+    "liveEstimate": "Estimated wait right now: {{min}}–{{max}} minutes. Let our counter team know when you arrive.",
     "liveSummary": "Live Queue (~{{min}}–{{max}} min wait)",
     "liveClosed": "Live Queue is closed before closing time. Please choose a Fixed Time or another Room.",
     "none": "No fixed times left today for this Package. Try Live Queue, a shorter Package, or another Room.",
@@ -93,14 +93,15 @@
     "bookAtStudio": "Book at {{studio}}",
     "backToDirectory": "All studios",
     "galleryAria": "Studio gallery",
+    "photoThumbAria": "View Studio photo {{index}}",
     "hoursLine": "Open {{open}}–{{close}} GMT+7",
     "roomsShowtimesHeading": "Rooms & Live Showtimes",
     "fixedShowtimesLabel": "Next fixed times",
-    "noFixedSlots": "Live queue or counter walk-in only today",
-    "counterOnly": "Walk-in counter booking only right now.",
+    "noFixedSlots": "Live Queue or counter Booking only today",
+    "counterOnly": "Counter Booking only right now.",
     "emptyTitle": "No matching studios",
     "emptyDesc": "Try another search keyword or clear your district filter.",
-    "unavailableTitle": "Studio directory is not available",
-    "unavailableDesc": "This discovery page is currently unavailable. If you have a Studio Booking Link, open it directly."
+    "unavailableTitle": "Booking App is not available",
+    "unavailableDesc": "The Booking App is currently unavailable. If you have a Studio Booking Link, open it directly."
   }
 }

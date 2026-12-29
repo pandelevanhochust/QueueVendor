@@ -49,7 +49,16 @@
     "calledToast": "Đã gọi #{{ticket}} vào {{room}}",
     "missedCallToast": "Đã xử lý gọi nhỡ cho #{{ticket}}",
     "undoneToast": "Đã hoàn tác thao tác",
-    "undoBanner": "Thao tác vừa rồi: {{action}} (#{{ticket}}) · Có thể hoàn tác"
+    "undoBanner": "Thao tác vừa rồi: {{action}} (#{{ticket}}) · Có thể hoàn tác",
+    "eventActions": {
+      "ARRIVAL": "Xác nhận đã đến",
+      "CALL": "Gọi lượt",
+      "OVERRIDE_CALL": "Gọi ưu tiên",
+      "START": "Bắt đầu chụp",
+      "FINISH": "Hoàn tất ca",
+      "MISSED_CALL": "Gọi nhỡ",
+      "CONVERT_TO_LIVE": "Chuyển Hàng chờ"
+    }
   },
   "views": {
     "staff": "Giao diện nhân viên",

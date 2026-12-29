@@ -795,7 +795,9 @@ export function QueueBoardSection() {
         >
           <span>
             {t('queue:liveQueue.undoBanner', {
-              action: board.latestUndoableEvent.action,
+              action: t(`queue:liveQueue.eventActions.${board.latestUndoableEvent.action}`, {
+                defaultValue: board.latestUndoableEvent.action,
+              }),
               ticket: board.latestUndoableEvent.ticketNumber ?? '—',
             })}
           </span>

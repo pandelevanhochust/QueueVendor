@@ -87,9 +87,11 @@ public class BookingCheckout {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** True while this Checkout still reserves its slot against other bookings (OPEN or AWAITING_VERIFICATION). */
+    /** True while this Checkout still reserves a Fixed-Time slot against other bookings. Live Checkouts never hold a slot. */
     public boolean holdsSlot(Instant now) {
-        return (status == Status.OPEN || status == Status.AWAITING_VERIFICATION) && now.isBefore(expiresAt);
+        return bookingType == BookingType.FIXED_TIME
+                && (status == Status.OPEN || status == Status.AWAITING_VERIFICATION)
+                && now.isBefore(expiresAt);
     }
 
     public String getToken() { return token; }

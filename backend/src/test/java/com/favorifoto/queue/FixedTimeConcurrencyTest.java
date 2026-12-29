@@ -1,12 +1,16 @@
 package com.favorifoto.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.favorifoto.queue.config.ClockConfig;
 import jakarta.servlet.http.Cookie;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -20,6 +24,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,8 +37,19 @@ import org.springframework.test.web.servlet.MockMvc;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(FixedTimeConcurrencyTest.FixedClockConfig.class)
 @EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".+")
 class FixedTimeConcurrencyTest {
+    @TestConfiguration
+    static class FixedClockConfig {
+        @Bean
+        @Primary
+        Clock fixedTestClock() {
+            // 2026-12-25 10:00:00 GMT+7 so 18:00 is always well past the 30-min lead time
+            return Clock.fixed(Instant.parse("2026-12-25T03:00:00Z"), ClockConfig.STUDIO_ZONE);
+        }
+    }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;
 
@@ -57,7 +76,7 @@ class FixedTimeConcurrencyTest {
                 .andExpect(status().isCreated()).andReturn();
         long packageId = om.readTree(pkgRes.getResponse().getContentAsString()).path("id").asLong();
 
-        var settingsRes = mvc.perform(put("/api/online-booking/settings").cookie(owner)
+        var settingsRes = mvc.perform(patch("/api/online-booking").cookie(owner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"onlineBookingEnabled":true,"paymentEnabled":true,"bankBin":"970436","bankAccountNumber":"1234567890","bankAccountName":"FAVORI"}"""))

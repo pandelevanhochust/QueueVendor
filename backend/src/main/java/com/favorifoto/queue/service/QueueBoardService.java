@@ -179,6 +179,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Booking booking = bookingRepo.findByIdAndStudioId(bookingId, studioId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND",
@@ -241,6 +242,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Room room = roomRepo.findByIdAndStudioId(roomId, studioId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ROOM_NOT_FOUND",
@@ -376,6 +378,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Session target = requireTodaySession(studioId, day.getId(), sessionId);
         if (target.getStatus() == SessionStatus.ON_AIR) {
@@ -550,6 +553,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Session target = requireTodaySession(studioId, day.getId(), sessionId);
         if (target.getStatus() != SessionStatus.WAITING) {
@@ -591,19 +595,26 @@ public class QueueBoardService {
                 roomReservations.releaseForSession(target.getId(), now);
                 syncQrLinkExpiration(day, target.getBookingId(), now);
             } else {
-                // Move back 2 places among waiting LIVE sessions in this Room
-                List<Session> otherLive = daySessions.stream()
+                // Move back 2 places from target's current position among waiting LIVE sessions in this Room
+                List<Session> allLive = daySessions.stream()
                         .filter(s -> s.getRoomId().equals(target.getRoomId())
                                 && s.getStatus() == SessionStatus.WAITING
-                                && !s.getId().equals(target.getId())
                                 && bookingsById.get(s.getBookingId()) != null
                                 && bookingsById.get(s.getBookingId()).getType() == BookingType.LIVE)
                         .sorted(Comparator
                                 .comparingInt((Session s) -> s.getQueuePosition() == null ? Integer.MAX_VALUE : s.getQueuePosition())
                                 .thenComparing(Session::getId))
                         .toList();
-                List<Session> reordered = new ArrayList<>(otherLive);
-                int insertIdx = Math.min(2, reordered.size());
+                int currentIdx = 0;
+                List<Session> reordered = new ArrayList<>(allLive.size());
+                for (int i = 0; i < allLive.size(); i++) {
+                    if (allLive.get(i).getId().equals(target.getId())) {
+                        currentIdx = i;
+                    } else {
+                        reordered.add(allLive.get(i));
+                    }
+                }
+                int insertIdx = Math.min(currentIdx + 2, reordered.size());
                 reordered.add(insertIdx, target);
                 int pos = 1;
                 for (Session s : reordered) {
@@ -623,34 +634,38 @@ public class QueueBoardService {
                     SessionEventAction.MISSED_CALL, actorAccountId, payload, now);
         } else {
             // FIXED_TIME missed call -> convert Booking to LIVE behind already-arrived Live Guests
-            Map<String, Integer> previousPositions = snapshotLivePositions(target.getRoomId(), daySessions, bookingsById);
             List<Session> bookingWaiting = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(booking.getId()).stream()
                     .filter(s -> s.getStatus() == SessionStatus.WAITING)
                     .toList();
+            Map<String, Object> payload = buildConvertToLiveSnapshot(bookingWaiting, daySessions, bookingsById);
             roomReservations.releaseForSessions(bookingWaiting.stream().map(Session::getId).toList(), now);
             booking.setType(BookingType.LIVE);
             bookingRepo.saveAndFlush(booking);
 
+            Set<Long> touchedRooms = new HashSet<>();
             target.setCalledAt(null);
             target.setMissedCalls(previousMissedCalls + 1);
             placeBehindArrivedLive(target, daySessions, bookingsById);
+            touchedRooms.add(target.getRoomId());
             for (Session otherWaiting : bookingWaiting) {
                 if (!otherWaiting.getId().equals(target.getId())) {
                     otherWaiting.setCalledAt(null);
                     placeBehindArrivedLive(otherWaiting, daySessions, bookingsById);
+                    touchedRooms.add(otherWaiting.getRoomId());
                 }
             }
 
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("previousBookingType", BookingType.FIXED_TIME.name());
-            payload.put("previousCalledAt", previousCalledAt);
-            payload.put("previousMissedCalls", previousMissedCalls);
-            payload.put("previousQueuePosition", previousQueuePosition);
-            payload.put("previousScheduledStart", previousScheduledStart);
-            payload.put("previousPositions", previousPositions);
             ev = recordEvent(
                     studioId, day.getId(), target.getRoomId(), target.getBookingId(), target.getId(),
                     SessionEventAction.CONVERT_TO_LIVE, actorAccountId, payload, now);
+            recalculateLiveEstimatedStarts(studioId, day, touchedRooms, now);
+
+            day.bumpRevision();
+            operatingDayRepo.saveAndFlush(day);
+
+            Map<String, Object> resp = buildSessionActionResponse(studioId, day, target, now, true);
+            resp.put("eventId", ev.getId());
+            return resp;
         }
 
         recalculateLiveEstimatedStarts(studioId, day, Set.of(target.getRoomId()), now);
@@ -672,6 +687,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Booking booking = bookingRepo.findByIdAndStudioId(bookingId, studioId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND",
@@ -701,9 +717,7 @@ public class QueueBoardService {
         }
 
         Session primary = waitingSessions.get(0);
-        Map<String, Integer> previousPositions = snapshotLivePositions(primary.getRoomId(), daySessions, bookingsById);
-        String previousCalledAt = primary.getCalledAt() != null ? primary.getCalledAt().toString() : "";
-        String previousScheduledStart = HHMM.format(primary.getScheduledStart());
+        Map<String, Object> payload = buildConvertToLiveSnapshot(waitingSessions, daySessions, bookingsById);
 
         roomReservations.releaseForSessions(waitingSessions.stream().map(Session::getId).toList(), now);
         booking.setType(BookingType.LIVE);
@@ -716,13 +730,6 @@ public class QueueBoardService {
             touchedRooms.add(ws.getRoomId());
         }
 
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("previousBookingType", BookingType.FIXED_TIME.name());
-        payload.put("previousCalledAt", previousCalledAt);
-        payload.put("previousMissedCalls", primary.getMissedCalls());
-        payload.put("previousQueuePosition", primary.getQueuePosition());
-        payload.put("previousScheduledStart", previousScheduledStart);
-        payload.put("previousPositions", previousPositions);
         SessionEvent ev = recordEvent(
                 studioId, day.getId(), primary.getRoomId(), booking.getId(), primary.getId(),
                 SessionEventAction.CONVERT_TO_LIVE, actorAccountId, payload, now);
@@ -820,6 +827,12 @@ public class QueueBoardService {
                 s.setStatus(SessionStatus.valueOf(prevStatus));
                 s.setFinishedAt(null);
                 sessionRepo.saveAndFlush(s);
+                Booking parent = bookingRepo.findByIdAndStudioId(s.getBookingId(), studioId).orElse(null);
+                if (parent != null && parent.getType() == BookingType.FIXED_TIME) {
+                    roomRepo.findByIdAndStudioId(s.getRoomId(), studioId).ifPresent(room ->
+                            roomReservations.reserveForSession(
+                                    day, room, s.getId(), s.getScheduledStart(), s.getDurationMinutes(), now));
+                }
                 if (payload.has("chainedCalledSessionId") && payload.get("chainedCalledSessionId").canConvertToLong()) {
                     long chainedId = payload.get("chainedCalledSessionId").asLong();
                     sessionRepo.findByIdAndStudioId(chainedId, studioId).ifPresent(next -> {
@@ -846,27 +859,53 @@ public class QueueBoardService {
                 syncQrLinkExpiration(day, s.getBookingId(), now);
             }
             case CONVERT_TO_LIVE -> {
-                Session s = requireTodaySession(studioId, day.getId(), event.getSessionId());
                 Booking b = bookingRepo.findByIdAndStudioId(event.getBookingId(), studioId)
                         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND",
                                 "Không tìm thấy Lượt đặt"));
                 b.setType(BookingType.FIXED_TIME);
                 bookingRepo.saveAndFlush(b);
-                String prevCalled = payload.path("previousCalledAt").asText("");
-                s.setCalledAt(prevCalled.isBlank() ? null : Instant.parse(prevCalled));
-                s.setMissedCalls(payload.path("previousMissedCalls").asInt(0));
-                s.setQueuePosition(payload.has("previousQueuePosition") && payload.get("previousQueuePosition").isInt()
-                        ? payload.get("previousQueuePosition").asInt()
-                        : null);
-                String prevStart = payload.path("previousScheduledStart").asText("");
-                if (!prevStart.isBlank()) {
-                    s.setScheduledStart(BookingPlacement.parseStart(prevStart));
+                JsonNode affected = payload.path("sessions");
+                if (affected.isArray() && !affected.isEmpty()) {
+                    for (JsonNode item : affected) {
+                        long sid = item.path("sessionId").asLong();
+                        Session s = requireTodaySession(studioId, day.getId(), sid);
+                        String prevCalled = item.path("previousCalledAt").asText("");
+                        s.setCalledAt(prevCalled.isBlank() ? null : Instant.parse(prevCalled));
+                        s.setMissedCalls(item.path("previousMissedCalls").asInt(0));
+                        s.setQueuePosition(item.has("previousQueuePosition") && item.get("previousQueuePosition").isInt()
+                                ? item.get("previousQueuePosition").asInt()
+                                : null);
+                        String prevStart = item.path("previousScheduledStart").asText("");
+                        if (!prevStart.isBlank()) {
+                            s.setScheduledStart(BookingPlacement.parseStart(prevStart));
+                        }
+                        sessionRepo.saveAndFlush(s);
+                        roomRepo.findByIdAndStudioId(s.getRoomId(), studioId).ifPresent(room ->
+                                roomReservations.reserveForSession(
+                                        day, room, s.getId(), s.getScheduledStart(), s.getDurationMinutes(), now));
+                    }
+                    JsonNode positionsByRoom = payload.path("previousPositionsByRoom");
+                    if (positionsByRoom.isObject()) {
+                        positionsByRoom.fields().forEachRemaining(e -> restoreLivePositions(studioId, e.getValue()));
+                    }
+                } else {
+                    Session s = requireTodaySession(studioId, day.getId(), event.getSessionId());
+                    String prevCalled = payload.path("previousCalledAt").asText("");
+                    s.setCalledAt(prevCalled.isBlank() ? null : Instant.parse(prevCalled));
+                    s.setMissedCalls(payload.path("previousMissedCalls").asInt(0));
+                    s.setQueuePosition(payload.has("previousQueuePosition") && payload.get("previousQueuePosition").isInt()
+                            ? payload.get("previousQueuePosition").asInt()
+                            : null);
+                    String prevStart = payload.path("previousScheduledStart").asText("");
+                    if (!prevStart.isBlank()) {
+                        s.setScheduledStart(BookingPlacement.parseStart(prevStart));
+                    }
+                    sessionRepo.saveAndFlush(s);
+                    roomRepo.findByIdAndStudioId(s.getRoomId(), studioId).ifPresent(room ->
+                            roomReservations.reserveForSession(
+                                    day, room, s.getId(), s.getScheduledStart(), s.getDurationMinutes(), now));
+                    restoreLivePositions(studioId, payload.path("previousPositions"));
                 }
-                sessionRepo.saveAndFlush(s);
-                roomRepo.findByIdAndStudioId(s.getRoomId(), studioId).ifPresent(room ->
-                        roomReservations.reserveForSession(
-                                day, room, s.getId(), s.getScheduledStart(), s.getDurationMinutes(), now));
-                restoreLivePositions(studioId, payload.path("previousPositions"));
             }
             default -> throw new ApiException(HttpStatus.CONFLICT, "UNDO_BLOCKED",
                     "Thao tác này không hỗ trợ hoàn tác");
@@ -931,6 +970,7 @@ public class QueueBoardService {
         sessionRepo.saveAndFlush(target);
         roomReservations.releaseForSession(target.getId(), now);
         syncQrLinkExpiration(day, target.getBookingId(), now);
+        recalculateLiveEstimatedStarts(studioId, day, Set.of(target.getRoomId()), now);
 
         day.bumpRevision();
         operatingDayRepo.saveAndFlush(day);
@@ -961,6 +1001,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Session target = requireTodaySession(studioId, day.getId(), sessionId);
         if (target.getStatus() != SessionStatus.WAITING) {
@@ -1031,6 +1072,7 @@ public class QueueBoardService {
             target.setThemeId(null);
             target.setThemeName(null);
         }
+        long previousRoomId = target.getRoomId();
         target.setRoomId(targetRoom.getId());
         target.setScheduledStart(newStart);
         target.setOverrideUsed(override && roomOverlap);
@@ -1038,10 +1080,12 @@ public class QueueBoardService {
 
         Booking parentBooking = bookingRepo.findByIdAndStudioId(target.getBookingId(), studioId).orElse(null);
         if (parentBooking != null && parentBooking.getType() == BookingType.FIXED_TIME) {
+            // Admin override=true bypasses Room overlap (including changeover buffer overlaps)
             roomReservations.replaceSessionReservation(
                     day, targetRoom, target.getId(), newStart, target.getDurationMinutes(),
-                    override && roomOverlap, now);
+                    override, now);
         }
+        recalculateLiveEstimatedStarts(studioId, day, Set.of(previousRoomId, targetRoom.getId()), now);
 
         // Keep chronological sequenceOrder accurate across chained Booking sessions
         List<Session> bookingSessions = new ArrayList<>(
@@ -1081,6 +1125,7 @@ public class QueueBoardService {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
         day = sweepExpiredOnAirSessions(studioId, day, now, true);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
 
         Booking booking = bookingRepo.findByIdAndStudioId(bookingId, studioId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND",
@@ -1334,6 +1379,7 @@ public class QueueBoardService {
             List<SegmentInput> rawSegments) {
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
         Instant now = Instant.now(clock);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
         BookingType type = bookingType == null ? BookingType.FIXED_TIME : bookingType;
         List<Segment> plan = placement.plan(day, rawSegments, type, null, now);
 
@@ -1662,39 +1708,32 @@ public class QueueBoardService {
         sessionRepo.flush();
     }
 
+    private Map<String, Object> buildConvertToLiveSnapshot(
+            List<Session> bookingWaiting, List<Session> daySessions, Map<Long, Booking> bookingsById) {
+        List<Map<String, Object>> sessionSnapshots = new ArrayList<>(bookingWaiting.size());
+        Map<String, Map<String, Integer>> positionsByRoom = new LinkedHashMap<>();
+        for (Session ws : bookingWaiting) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("sessionId", ws.getId());
+            item.put("roomId", ws.getRoomId());
+            item.put("previousCalledAt", ws.getCalledAt() != null ? ws.getCalledAt().toString() : "");
+            item.put("previousMissedCalls", ws.getMissedCalls());
+            item.put("previousQueuePosition", ws.getQueuePosition());
+            item.put("previousScheduledStart", HHMM.format(ws.getScheduledStart()));
+            sessionSnapshots.add(item);
+            positionsByRoom.computeIfAbsent(
+                    String.valueOf(ws.getRoomId()),
+                    k -> snapshotLivePositions(ws.getRoomId(), daySessions, bookingsById));
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("previousBookingType", BookingType.FIXED_TIME.name());
+        payload.put("sessions", sessionSnapshots);
+        payload.put("previousPositionsByRoom", positionsByRoom);
+        return payload;
+    }
+
     private void recalculateLiveEstimatedStarts(long studioId, OperatingDay day, Set<Long> roomIds, Instant now) {
-        if (roomIds == null || roomIds.isEmpty()) return;
-        Studio studio = studioRepo.findById(studioId).orElse(null);
-        List<Session> daySessions = sessionRepo
-                .findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(studioId, day.getId());
-        Map<Long, Booking> bookingsById = new HashMap<>();
-        for (Booking b : bookingRepo.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studioId, day.getId())) {
-            bookingsById.put(b.getId(), b);
-        }
-        boolean anyChanged = false;
-        for (Long rid : roomIds) {
-            Room room = roomRepo.findByIdAndStudioId(rid, studioId).orElse(null);
-            if (room == null) continue;
-            RoomEvaluation eval = queueBridge.evaluateRoom(studio, day, room, bookingsById, daySessions, now);
-            Map<Long, Integer> estStarts = eval.typicalTimeline().startMap();
-            for (Session s : daySessions) {
-                if (!s.getRoomId().equals(rid) || s.getStatus() != SessionStatus.WAITING) continue;
-                Booking b = bookingsById.get(s.getBookingId());
-                if (b == null || b.getType() != BookingType.LIVE) continue;
-                Integer estMin = estStarts.get(s.getId());
-                if (estMin != null) {
-                    LocalTime estTime = RoomQueueBridge.fromMinutes(estMin);
-                    if (!estTime.equals(s.getScheduledStart())) {
-                        s.setScheduledStart(estTime);
-                        sessionRepo.save(s);
-                        anyChanged = true;
-                    }
-                }
-            }
-        }
-        if (anyChanged) {
-            sessionRepo.flush();
-        }
+        queueBridge.recalculateLiveEstimatedStarts(studioId, day, roomIds, now);
     }
 
     private List<Map<String, Object>> buildRoomQueueViews(

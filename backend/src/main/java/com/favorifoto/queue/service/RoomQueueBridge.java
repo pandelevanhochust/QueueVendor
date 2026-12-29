@@ -16,7 +16,10 @@ import com.favorifoto.queue.entity.Room;
 import com.favorifoto.queue.entity.Session;
 import com.favorifoto.queue.entity.SessionStatus;
 import com.favorifoto.queue.entity.Studio;
+import com.favorifoto.queue.repo.BookingRepository;
+import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
+import com.favorifoto.queue.repo.StudioRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -46,9 +49,19 @@ public class RoomQueueBridge {
             Session calledSession,
             boolean callTimedOut) {}
 
+    private final StudioRepository studioRepo;
+    private final RoomRepository roomRepo;
+    private final BookingRepository bookingRepo;
     private final SessionRepository sessionRepo;
 
-    public RoomQueueBridge(SessionRepository sessionRepo) {
+    public RoomQueueBridge(
+            StudioRepository studioRepo,
+            RoomRepository roomRepo,
+            BookingRepository bookingRepo,
+            SessionRepository sessionRepo) {
+        this.studioRepo = studioRepo;
+        this.roomRepo = roomRepo;
+        this.bookingRepo = bookingRepo;
         this.sessionRepo = sessionRepo;
     }
 
@@ -153,8 +166,8 @@ public class RoomQueueBridge {
         CallDecision decision = RoomScheduler.chooseNext(state, stats);
         TimelineResult typical = RoomScheduler.simulate(state, stats);
         TimelineResult safe = RoomScheduler.simulateSafe(state, stats);
-        WaitRange waitForNew = RoomScheduler.waitEstimateForNewLive(state, stats);
         int singleLen = SessionDurationPolicy.single(room);
+        WaitRange waitForNew = RoomScheduler.waitEstimateForNewLive(state, stats, singleLen);
         boolean acceptsLive = RoomScheduler.acceptsLiveBooking(
                 safe.liveQueueEndMinute(), closeMin, singleLen, room.getChangeoverMinutes());
 
@@ -164,6 +177,45 @@ public class RoomQueueBridge {
 
         return new RoomEvaluation(
                 state, stats, decision, typical, safe, waitForNew, acceptsLive, calledSession, callTimedOut);
+    }
+
+    /**
+     * Recalculates and persists estimated {@code scheduledStart} for all WAITING LIVE Sessions in {@code roomIds}
+     * so Board views, QR Links, and the 1-hour auto-cancel anchor always stay accurate.
+     */
+    public void recalculateLiveEstimatedStarts(long studioId, OperatingDay day, Set<Long> roomIds, Instant now) {
+        if (roomIds == null || roomIds.isEmpty()) return;
+        Studio studio = studioRepo.findById(studioId).orElse(null);
+        List<Session> daySessions = sessionRepo
+                .findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(studioId, day.getId());
+        Map<Long, Booking> bookingsById = new HashMap<>();
+        for (Booking b : bookingRepo.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studioId, day.getId())) {
+            bookingsById.put(b.getId(), b);
+        }
+        boolean anyChanged = false;
+        for (Long rid : roomIds) {
+            Room room = roomRepo.findByIdAndStudioId(rid, studioId).orElse(null);
+            if (room == null) continue;
+            RoomEvaluation eval = evaluateRoom(studio, day, room, bookingsById, daySessions, now);
+            Map<Long, Integer> estStarts = eval.typicalTimeline().startMap();
+            for (Session s : daySessions) {
+                if (!s.getRoomId().equals(rid) || s.getStatus() != SessionStatus.WAITING) continue;
+                Booking b = bookingsById.get(s.getBookingId());
+                if (b == null || b.getType() != BookingType.LIVE) continue;
+                Integer estMin = estStarts.get(s.getId());
+                if (estMin != null) {
+                    LocalTime estTime = fromMinutes(estMin);
+                    if (!estTime.equals(s.getScheduledStart())) {
+                        s.setScheduledStart(estTime);
+                        sessionRepo.save(s);
+                        anyChanged = true;
+                    }
+                }
+            }
+        }
+        if (anyChanged) {
+            sessionRepo.flush();
+        }
     }
 
     public Map<String, Object> toRoomQueueView(Room room, RoomEvaluation eval) {

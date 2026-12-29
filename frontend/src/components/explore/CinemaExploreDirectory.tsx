@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/lib/api';
 import { formatVnd } from '@/lib/money';
@@ -65,8 +65,10 @@ export function CinemaExploreDirectory() {
   const [studios, setStudios] = useState<ExploreStudioCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const reqSeqRef = useRef(0);
 
   const load = useCallback(async (q: string, dist: string) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -74,6 +76,7 @@ export function CinemaExploreDirectory() {
       if (dist) params.set('district', dist);
       const qs = params.toString();
       const r = await api<ExploreDirectoryResponse>(`/api/public/listings${qs ? `?${qs}` : ''}`);
+      if (seq !== reqSeqRef.current) return;
       if (r.status === 404) {
         setUnavailable(true);
         return;
@@ -86,7 +89,7 @@ export function CinemaExploreDirectory() {
       setDistricts(r.data.districts ?? []);
       setStudios(r.data.studios ?? []);
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -245,8 +248,8 @@ export function CinemaExploreDirectory() {
 
                     {allThemes.length > 0 ? (
                       <div className="cinema-theme-row">
-                        {allThemes.map((name) => (
-                          <span key={name} className="cinema-theme-chip">
+                        {allThemes.map((name, idx) => (
+                          <span key={`${s.id}-${name}-${idx}`} className="cinema-theme-chip">
                             {name}
                           </span>
                         ))}

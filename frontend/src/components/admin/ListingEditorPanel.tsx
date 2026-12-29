@@ -132,6 +132,8 @@ export function ListingEditorPanel() {
       notify.success(
         visible ? t('admin:listing.visibleOnToast') : t('admin:listing.visibleOffToast'),
       );
+    } catch {
+      setError(translateApiError({ data: { code: 'NETWORK_ERROR' } }));
     } finally {
       setTogglingVis(false);
     }
@@ -170,15 +172,19 @@ export function ListingEditorPanel() {
     setError(null);
     const qs = new URLSearchParams({ slot });
     if (key) qs.set('key', key);
-    const r = await api<StudioListing>(`/api/listing/images?${qs.toString()}`, {
-      method: 'DELETE',
-    });
-    if (!r.ok || !r.data) {
-      setError(translateApiError(r));
-      return;
+    try {
+      const r = await api<StudioListing>(`/api/listing/images?${qs.toString()}`, {
+        method: 'DELETE',
+      });
+      if (!r.ok || !r.data) {
+        setError(translateApiError(r));
+        return;
+      }
+      hydrate(r.data);
+      notify.info(t('admin:listing.imageRemovedToast'));
+    } catch {
+      setError(translateApiError({ data: { code: 'NETWORK_ERROR' } }));
     }
-    hydrate(r.data);
-    notify.info(t('admin:listing.imageRemovedToast'));
   };
 
   if (loading && !listing) {
@@ -367,6 +373,7 @@ export function ListingEditorPanel() {
                   <Button
                     size="small"
                     danger
+                    aria-label={t('common:actions.delete')}
                     onClick={() => void handleRemoveImage('gallery', img.key)}
                   >
                     ✕

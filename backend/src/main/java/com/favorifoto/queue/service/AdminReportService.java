@@ -160,7 +160,7 @@ public class AdminReportService {
         sb.append("\r\n");
 
         // 4. Bookings & Guest Feedback Detail
-        appendRow(sb, "Bookings & Feedback", "Date", "Ticket", "Guest Name", "Staff Note", "Rooms", "Statuses",
+        appendRow(sb, "Bookings & Feedback", "Date", "Ticket", "Booking Source", "Guest Name", "Staff Note", "Rooms", "Statuses",
                 "First Visit", "Source", "Social", "Rating", "Feedback");
         List<Booking> sortedBookings = new ArrayList<>(data.bookings);
         sortedBookings.sort(Comparator
@@ -191,6 +191,7 @@ public class AdminReportService {
                     "Booking",
                     day.getDayDate().toString(),
                     "#" + b.getTicketNumber(),
+                    b.getSource().name(),
                     b.getGuestName(),
                     b.getStaffNote() == null ? "" : b.getStaffNote(),
                     String.join("; ", roomNames),
@@ -341,8 +342,12 @@ public class AdminReportService {
         int firstVisitUnknown = 0;
         Map<String, Integer> sourceCounts = new HashMap<>();
         Map<String, Integer> socialCounts = new HashMap<>();
+        Map<String, Integer> bookingSourceCounts = new LinkedHashMap<>();
+        bookingSourceCounts.put("STAFF", 0);
+        bookingSourceCounts.put("BOOKING_LINK", 0);
 
         for (Booking b : data.bookings) {
+            bookingSourceCounts.merge(b.getSource().name(), 1, Integer::sum);
             List<Session> bSessions = data.sessionsByBooking.getOrDefault(b.getId(), List.of());
             if (bSessions.size() > 1) multiSession++;
             QrLink qr = data.qrByBooking.get(b.getId());
@@ -523,6 +528,8 @@ public class AdminReportService {
         bookingsSummary.put("total", totalBookings);
         bookingsSummary.put("withQrLink", withQrLink);
         bookingsSummary.put("multiSession", multiSession);
+        bookingsSummary.put("staffCount", bookingSourceCounts.getOrDefault("STAFF", 0));
+        bookingsSummary.put("bookingLinkCount", bookingSourceCounts.getOrDefault("BOOKING_LINK", 0));
 
         Map<String, Object> sessionsSummary = new LinkedHashMap<>();
         sessionsSummary.put("total", totalSessions);
@@ -554,6 +561,7 @@ public class AdminReportService {
         out.put("serverNow", range.now().toString());
         out.put("studioName", caller.studioName());
         out.put("bookings", bookingsSummary);
+        out.put("bookingSources", sortedCountEntries(bookingSourceCounts));
         out.put("sessions", sessionsSummary);
         out.put("rooms", roomsList);
         out.put("ratings", ratingsSummary);

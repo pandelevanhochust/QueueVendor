@@ -37,6 +37,9 @@ services:
       R2_BUCKET: ${R2_BUCKET:-}
       R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
       LOCAL_MEDIA_DIR: /data/media
+      BOOKING_APP_ENABLED: ${BOOKING_APP_ENABLED:-false}
+      PLATFORM_ADMIN_LOGIN: ${PLATFORM_ADMIN_LOGIN:-admin}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-admin}
     volumes:
       - media:/data/media
     ports:

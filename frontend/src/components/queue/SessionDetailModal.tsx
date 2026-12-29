@@ -146,6 +146,8 @@ export function SessionDetailModal({
   const bookingType = booking?.type ?? session.bookingType ?? 'FIXED_TIME';
   const isArrived = Boolean(booking?.arrivedAt ?? session.arrivedAt);
   const isCalled = session.status === 'WAITING' && Boolean(session.calledAt);
+  const roomQueueState = board.roomQueueStates.find((q) => q.roomId === session.roomId);
+  const isRecommendedCall = roomQueueState?.recommendedSessionId === session.id;
 
   const handleRecordArrival = async () => {
     const bid = booking?.id ?? session.bookingId;
@@ -619,12 +621,12 @@ export function SessionDetailModal({
                 <Button
                   type="primary"
                   className="touch-btn"
-                  loading={busyAction === 'call'}
+                  loading={busyAction === 'call' || busyAction === 'override-call'}
                   disabled={isBusy}
-                  onClick={() => void handleCallGuest(true)}
+                  onClick={() => void handleCallGuest(!isRecommendedCall)}
                   data-testid="call-guest-btn"
                 >
-                  {t('queue:actions.callGuest')}
+                  {isRecommendedCall ? t('queue:actions.callGuest') : t('queue:actions.overrideCall')}
                 </Button>
                 <Button
                   className="touch-btn"

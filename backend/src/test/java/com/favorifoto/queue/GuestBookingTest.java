@@ -205,15 +205,22 @@ class GuestBookingTest {
         assertFalse(slots().contains("11:00"));
         assertEquals("ROOM_HAS_ACTIVE_SESSIONS", send(owner, "/api/rooms/" + room + "/archive", "{}").code());
 
-        String ticket = send(null, checkout + "/confirm", "{}").body().path("guestToken").asText();
-        assertEquals(ticket, send(null, checkout + "/confirm", "{}").body().path("guestToken").asText());
+        String token = held.body().path("checkoutToken").asText();
+        Reply submitted = send(null, checkout + "/confirm", "{}");
+        assertEquals("AWAITING_VERIFICATION", submitted.body().path("status").asText());
+        // Must remain completely off the Queue Board until Staff confirm payment
+        board = board();
+        assertEquals(0, board.path("bookings").size());
+        assertEquals(1, board.path("pendingCheckouts").size());
+
+        Reply confirmed = send(owner, "/api/board/checkouts/" + token + "/confirm-payment", "{}");
+        assertEquals(200, confirmed.status());
+        String ticket = confirmed.body().path("guestToken").asText();
+        assertFalse(ticket.isBlank());
         board = board();
         assertEquals(1, board.path("bookings").size());
         assertEquals(0, board.path("holds").size());
-        assertEquals("TO_VERIFY", board.at("/bookings/0/paymentStatus").asText());
-
-        long id = board.at("/bookings/0/id").asLong();
-        assertEquals(200, send(owner, "/api/board/bookings/" + id + "/payment-verified", "{}").status());
+        assertEquals("PAID", board.at("/bookings/0/paymentStatus").asText());
         assertEquals("PAID", read(null, "/api/guest/" + ticket).body().at("/booking/paymentStatus").asText());
     }
 
@@ -230,10 +237,10 @@ class GuestBookingTest {
 
         assertEquals(201, staffBook("11:00", null).status());
         Reply lost = send(null, first + "/confirm", "{}");
-        assertEquals("CHECKOUT_SLOT_LOST", lost.code());
+        assertEquals("CHECKOUT_EXPIRED", lost.code());
         assertTrue(lost.body().at("/params/paymentRef").asText().startsWith("FF"));
-        // Nobody took 11:20, so a slightly late transfer is still honoured.
-        assertEquals("BOOKED", send(null, second + "/confirm", "{}").body().path("status").asText());
+        // Strict 10-min expiry (ADR-0005): expired OPEN checkouts cannot confirm even if slot is still free.
+        assertEquals("CHECKOUT_EXPIRED", send(null, second + "/confirm", "{}").code());
     }
 
     @Test
@@ -241,7 +248,7 @@ class GuestBookingTest {
         enablePayment();
         String checkout = "/api/public/checkouts/" + book("0901234567", "11:00").body().path("checkoutToken").asText();
         assertEquals("CANCELED", send(null, checkout + "/cancel", "{}").body().path("status").asText());
-        assertEquals("CHECKOUT_SLOT_LOST", send(null, checkout + "/confirm", "{}").code());
+        assertEquals("CHECKOUT_EXPIRED", send(null, checkout + "/confirm", "{}").code());
         assertEquals(201, book("0907654321", "11:00").status());
     }
 

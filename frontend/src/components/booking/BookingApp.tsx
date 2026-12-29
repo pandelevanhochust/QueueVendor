@@ -73,6 +73,7 @@ export function BookingApp({ code }: { code: string }) {
   const [start, setStart] = useState<string | null>(null);
 
   const [error, setError] = useState<string | null>(null);
+  const [alternatives, setAlternatives] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [checkoutToken, setCheckoutToken] = useState<string | null>(null);
   const [resuming, setResuming] = useState(true);
@@ -201,9 +202,10 @@ export function BookingApp({ code }: { code: string }) {
     if (submitting || roomId === null || packageId === null) return;
     if (bookingType === 'FIXED_TIME' && !start) return;
     setError(null);
+    setAlternatives([]);
     setSubmitting(true);
     try {
-      const r = await api<PublicBookingResult & { code?: string }>(`${base}/bookings`, {
+      const r = await api<PublicBookingResult & { code?: string; params?: { alternatives?: string[] } }>(`${base}/bookings`, {
         body: {
           guestPhone: phone.trim(),
           guestName: guestName.trim() || undefined,
@@ -215,6 +217,8 @@ export function BookingApp({ code }: { code: string }) {
         },
       });
       if (!r.ok) {
+        const alts = Array.isArray(r.data?.params?.alternatives) ? r.data.params.alternatives : [];
+        if (alts.length > 0) setAlternatives(alts);
         if (STALE_SLOT_CODES.includes(r.data?.code ?? '')) await loadSlots(roomId, packageId);
         setError(translateApiError(r));
         setSubmitting(false);
@@ -331,7 +335,29 @@ export function BookingApp({ code }: { code: string }) {
       </h2>
       <p className="guest-section-sub">{t(`booking:${step}.subtitle`, { minutes: studio.leadMinutes })}</p>
 
-      {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+      {error ? (
+        <InlineAlert variant="error">
+          {error}
+          {alternatives.length > 0 ? (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+              {alternatives.map((alt) => (
+                <Button
+                  key={alt}
+                  size="small"
+                  onClick={() => {
+                    setBookingType('FIXED_TIME');
+                    setStart(alt);
+                    setError(null);
+                    setAlternatives([]);
+                  }}
+                >
+                  {alt}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </InlineAlert>
+      ) : null}
       {loadError ? <InlineAlert variant="warning">{loadError}</InlineAlert> : null}
 
       {step === 'phone' ? (

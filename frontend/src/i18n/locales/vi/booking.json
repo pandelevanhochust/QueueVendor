@@ -93,6 +93,7 @@
     "bookAtStudio": "Đặt lịch tại {{studio}}",
     "backToDirectory": "Tất cả studio",
     "galleryAria": "Thư viện ảnh studio",
+    "photoThumbAria": "Xem ảnh Studio số {{index}}",
     "hoursLine": "Mở cửa {{open}}–{{close}} GMT+7",
     "roomsShowtimesHeading": "Phòng chụp & Khung giờ trực tiếp",
     "fixedShowtimesLabel": "Giờ cố định kế tiếp",

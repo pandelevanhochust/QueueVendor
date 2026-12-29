@@ -32,8 +32,10 @@ public class JpaRoomSessionGuard implements RoomSessionGuard {
 
     @Override
     public boolean hasActiveSessionsToday(long studioId, long roomId, LocalDate today) {
-        if (checkouts.existsByRoomIdAndStatusAndExpiresAtAfter(
-                roomId, BookingCheckout.Status.OPEN, Instant.now(clock))) {
+        if (checkouts.existsByRoomIdAndStatusInAndExpiresAtAfter(
+                roomId,
+                java.util.List.of(BookingCheckout.Status.OPEN, BookingCheckout.Status.AWAITING_VERIFICATION),
+                Instant.now(clock))) {
             return true;
         }
         return operatingDays.findByStudioIdAndDayDate(studioId, today)

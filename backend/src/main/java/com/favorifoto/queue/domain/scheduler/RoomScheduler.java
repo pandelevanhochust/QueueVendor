@@ -275,6 +275,9 @@ public final class RoomScheduler {
                 scheduled.add(new ScheduledStart(earliestFixed.sessionId(), cursor));
                 int len = durationOf(earliestFixed.durationMinutes(), effectiveStats, useSafeLengths);
                 cursor = cursor + len + changeover;
+                if (liveQueue.isEmpty() && earliestFixed.promisedStartMinute() <= liveEndMinute) {
+                    liveEndMinute = Math.max(liveEndMinute, cursor);
+                }
                 continue;
             }
 
@@ -325,10 +328,43 @@ public final class RoomScheduler {
 
     /** Computes the 5-minute rounded Wait Estimate range for a brand-new Live Booking joining this Room now. */
     public static WaitRange waitEstimateForNewLive(RoomState state, DurationStats stats) {
-        TimelineResult typical = simulate(state, stats);
-        TimelineResult safe = simulateSafe(state, stats);
-        int minWait = Math.max(0, typical.liveQueueEndMinute() - state.nowMinute());
-        int maxWait = Math.max(minWait, safe.liveQueueEndMinute() - state.nowMinute());
+        return waitEstimateForNewLive(state, stats, 10);
+    }
+
+    /**
+     * Computes the 5-minute rounded Wait Estimate range for a brand-new Live Booking of {@code plannedMinutes}
+     * joining this Room now, accurately accounting for upcoming blocking Fixed-Time appointments.
+     */
+    public static WaitRange waitEstimateForNewLive(RoomState state, DurationStats stats, int plannedMinutes) {
+        long syntheticId = -999_999L;
+        int nextPos = 1;
+        for (QueuedSession s : state.waitingSessions()) {
+            if (!s.fixedTime() && s.queuePosition() != null) {
+                nextPos = Math.max(nextPos, s.queuePosition() + 1);
+            }
+        }
+        List<QueuedSession> withNew = new ArrayList<>(state.waitingSessions().size() + 1);
+        withNew.addAll(state.waitingSessions());
+        withNew.add(new QueuedSession(syntheticId, -999_999L, 0, false, null, nextPos, Math.max(5, plannedMinutes), true));
+        RoomState extended = new RoomState(
+                state.nowMinute(),
+                state.closeMinute(),
+                state.changeoverMinutes(),
+                state.arrivalWindowMinutes(),
+                state.maxFixedPerHour(),
+                state.occupied(),
+                withNew,
+                state.busyBookingIdsInOtherRooms());
+        return waitEstimateForSession(syntheticId, extended, stats);
+    }
+
+    /** Computes the 5-minute rounded Wait Estimate from pre-computed typical and safe timelines. */
+    public static WaitRange waitEstimateFromTimelines(
+            long sessionId, int nowMinute, TimelineResult typical, TimelineResult safe) {
+        Integer typStart = typical.startFor(sessionId);
+        Integer safeStart = safe.startFor(sessionId);
+        int minWait = typStart == null ? 0 : Math.max(0, typStart - nowMinute);
+        int maxWait = safeStart == null ? minWait : Math.max(minWait, safeStart - nowMinute);
         return toFiveMinuteRange(minWait, maxWait);
     }
 

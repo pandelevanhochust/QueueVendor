@@ -184,12 +184,13 @@ public class QrLinkService {
             }
         }
 
-        // Load active Sessions strictly within qrLink.studioId and this OperatingDay
-        List<Session> dayActive = sessionRepo.findByStudioIdAndOperatingDayIdAndStatusIn(
-                qrLink.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
+        // Load all Sessions for this OperatingDay (including DONE so active Changeover buffers are respected)
+        List<Session> dayAll = sessionRepo
+                .findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(
+                        qrLink.getStudioId(), day.getId());
         Map<Long, List<Session>> activeByRoom = new HashMap<>();
-        for (Session s : dayActive) {
-            if (relevantRoomIds.contains(s.getRoomId())) {
+        for (Session s : dayAll) {
+            if (s.getStatus().isActive() && relevantRoomIds.contains(s.getRoomId())) {
                 activeByRoom.computeIfAbsent(s.getRoomId(), k -> new ArrayList<>()).add(s);
             }
         }
@@ -202,7 +203,7 @@ public class QrLinkService {
         for (Long rid : relevantRoomIds) {
             Room r = roomsById.get(rid);
             if (r != null) {
-                evalByRoom.put(rid, queueBridge.evaluateRoom(studio, day, r, dayBookingsById, dayActive, now));
+                evalByRoom.put(rid, queueBridge.evaluateRoom(studio, day, r, dayBookingsById, dayAll, now));
             }
         }
 
@@ -214,8 +215,23 @@ public class QrLinkService {
                     s, activeByRoom.getOrDefault(s.getRoomId(), List.of()), dayDate, now);
             RoomEvaluation eval = evalByRoom.get(s.getRoomId());
             WaitRange waitRange = (s.getStatus() == SessionStatus.WAITING && eval != null)
-                    ? RoomScheduler.waitEstimateForSession(s.getId(), eval.state(), eval.stats())
+                    ? RoomScheduler.waitEstimateFromTimelines(
+                            s.getId(), eval.state().nowMinute(), eval.typicalTimeline(), eval.safeTimeline())
                     : new WaitRange(0, 0);
+            int turnsAhead = est.turnsAhead();
+            if (s.getStatus() == SessionStatus.WAITING && eval != null) {
+                int simIdx = -1;
+                var simStarts = eval.typicalTimeline().starts();
+                for (int i = 0; i < simStarts.size(); i++) {
+                    if (simStarts.get(i).sessionId() == s.getId()) {
+                        simIdx = i;
+                        break;
+                    }
+                }
+                if (simIdx >= 0) {
+                    turnsAhead = simIdx + (eval.state().occupied().isOccupied() ? 1 : 0);
+                }
+            }
 
             int endMin = s.getScheduledStart().getHour() * 60 + s.getScheduledStart().getMinute() + s.getDurationMinutes();
             Map<String, Object> sv = new LinkedHashMap<>();
@@ -237,7 +253,7 @@ public class QrLinkService {
             sv.put("isCalled", s.getStatus() == SessionStatus.WAITING && s.getCalledAt() != null);
             sv.put("startedAt", s.getStartedAt() != null ? s.getStartedAt().toString() : null);
             sv.put("finishedAt", s.getFinishedAt() != null ? s.getFinishedAt().toString() : null);
-            sv.put("queuePosition", est.turnsAhead());
+            sv.put("queuePosition", turnsAhead);
             sv.put("estimatedWaitMinutes", est.estimatedWaitMinutes());
             sv.put("waitRangeMin", waitRange.minMinutes());
             sv.put("waitRangeMax", waitRange.maxMinutes());

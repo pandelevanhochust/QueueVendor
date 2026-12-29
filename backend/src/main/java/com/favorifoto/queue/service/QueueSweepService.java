@@ -24,7 +24,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Lightweight 1-minute scheduled + lazy sweep:
@@ -45,6 +47,7 @@ public class QueueSweepService {
     private final BookingCheckoutRepository checkoutRepo;
     private final QrLinkRepository qrLinkRepo;
     private final RoomReservationService roomReservations;
+    private final TransactionTemplate txTemplate;
     private final Clock clock;
 
     public QueueSweepService(
@@ -56,6 +59,7 @@ public class QueueSweepService {
             BookingCheckoutRepository checkoutRepo,
             QrLinkRepository qrLinkRepo,
             RoomReservationService roomReservations,
+            PlatformTransactionManager txManager,
             Clock clock) {
         this.studioRepo = studioRepo;
         this.operatingDays = operatingDays;
@@ -65,6 +69,7 @@ public class QueueSweepService {
         this.checkoutRepo = checkoutRepo;
         this.qrLinkRepo = qrLinkRepo;
         this.roomReservations = roomReservations;
+        this.txTemplate = new TransactionTemplate(txManager);
         this.clock = clock;
     }
 
@@ -90,15 +95,11 @@ public class QueueSweepService {
         var today = now.atZone(ClockConfig.STUDIO_ZONE).toLocalDate();
         for (var studio : studioRepo.findAll()) {
             try {
-                operatingDayRepo.findByStudioIdAndDayDate(studio.getId(), today).ifPresent(day -> {
-                    try {
-                        sweepStudioDay(studio.getId(), day, now, false);
-                    } catch (Exception ex) {
-                        log.debug("Sweep skipped for studio {}: {}", studio.getId(), ex.getMessage());
-                    }
-                });
+                txTemplate.executeWithoutResult(status ->
+                        operatingDayRepo.findByStudioIdAndDayDate(studio.getId(), today)
+                                .ifPresent(day -> sweepStudioDay(studio.getId(), day, now, false)));
             } catch (Exception ex) {
-                log.debug("Sweep lookup skipped for studio {}: {}", studio.getId(), ex.getMessage());
+                log.warn("Scheduled sweep failed for studio {}: {}", studio.getId(), ex.getMessage());
             }
         }
     }
@@ -156,8 +157,29 @@ public class QueueSweepService {
         OperatingDay lockedDay = alreadyLocked ? day : operatingDays.lockFresh(day);
         boolean mutated = false;
 
-        for (Booking b : toCancel) {
-            List<Session> freshSessions = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(b.getId());
+        // Re-check every candidate Booking AFTER acquiring the PESSIMISTIC_WRITE day lock
+        // so concurrent counter Arrivals or Starts are never overwritten.
+        for (Booking candidate : toCancel) {
+            Booking freshBooking = bookingRepo.findByIdAndStudioId(candidate.getId(), studioId).orElse(null);
+            if (freshBooking == null || freshBooking.getArrivedAt() != null) continue;
+            List<Session> freshSessions = sessionRepo.findByBookingIdOrderBySequenceOrderAscIdAsc(freshBooking.getId());
+            boolean hasProgressed = freshSessions.stream().anyMatch(s ->
+                    s.getStatus() == SessionStatus.ON_AIR
+                            || s.getStatus() == SessionStatus.REMIND
+                            || s.getStatus() == SessionStatus.DONE);
+            if (hasProgressed) continue;
+            Instant earliestStart = null;
+            for (Session s : freshSessions) {
+                if (s.getStatus() == SessionStatus.WAITING) {
+                    Instant startInst = ZonedDateTime.of(
+                            lockedDay.getDayDate(), s.getScheduledStart(), ClockConfig.STUDIO_ZONE).toInstant();
+                    if (earliestStart == null || startInst.isBefore(earliestStart)) {
+                        earliestStart = startInst;
+                    }
+                }
+            }
+            if (!isAutoCancelDue(earliestStart, freshBooking.getCreatedAt(), now)) continue;
+
             List<Long> canceledIds = new ArrayList<>();
             for (Session s : freshSessions) {
                 if (s.getStatus() == SessionStatus.WAITING) {
@@ -171,7 +193,7 @@ public class QueueSweepService {
             }
             if (!canceledIds.isEmpty()) {
                 roomReservations.releaseForSessions(canceledIds, now);
-                qrLinkRepo.findByBookingIdAndStudioId(b.getId(), studioId).ifPresent(qr -> {
+                qrLinkRepo.findByBookingIdAndStudioId(freshBooking.getId(), studioId).ifPresent(qr -> {
                     Instant recalculated = QrLinkExpirationCalculator.computeExpiresAt(lockedDay, freshSessions, now);
                     if (!recalculated.equals(qr.getExpiresAt())) {
                         qr.setExpiresAt(recalculated);
@@ -181,13 +203,17 @@ public class QueueSweepService {
             }
         }
 
-        for (BookingCheckout c : expiredCheckouts) {
-            if ((c.getStatus() == BookingCheckout.Status.OPEN
-                    || c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
-                    && !now.isBefore(c.getExpiresAt())) {
-                c.setStatus(BookingCheckout.Status.CANCELED);
-                checkoutRepo.save(c);
-                roomReservations.releaseForCheckout(c.getToken(), now);
+        // Re-load each Checkout AFTER acquiring the day lock so concurrent transfer submissions (+30m)
+        // or Staff confirmations (COMPLETED) are never overwritten by stale pre-lock rows.
+        for (BookingCheckout candidate : expiredCheckouts) {
+            BookingCheckout fresh = checkoutRepo.findById(candidate.getToken()).orElse(null);
+            if (fresh == null) continue;
+            if ((fresh.getStatus() == BookingCheckout.Status.OPEN
+                    || fresh.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
+                    && !now.isBefore(fresh.getExpiresAt())) {
+                fresh.setStatus(BookingCheckout.Status.CANCELED);
+                checkoutRepo.save(fresh);
+                roomReservations.releaseForCheckout(fresh.getToken(), now);
                 mutated = true;
             }
         }

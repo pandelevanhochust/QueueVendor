@@ -23,9 +23,9 @@ public enum ListingStatus {
         String normalized = action == null ? "" : action.trim().toUpperCase();
         return switch (normalized) {
             case "APPROVE" -> {
-                if (this != SUBMITTED && this != SUSPENDED && this != REJECTED) {
+                if (this != SUBMITTED && this != SUSPENDED) {
                     throw new ApiException(HttpStatus.CONFLICT, "INVALID_LISTING_TRANSITION",
-                            "Chỉ có thể phê duyệt Hồ sơ đang chờ duyệt, bị từ chối hoặc đang tạm ẩn");
+                            "Chỉ có thể phê duyệt Hồ sơ đang chờ duyệt hoặc đang tạm ẩn");
                 }
                 yield APPROVED;
             }

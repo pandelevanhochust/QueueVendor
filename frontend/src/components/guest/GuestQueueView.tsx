@@ -215,6 +215,7 @@ export function GuestQueueView({
     }
   }, [
     currentSignalKey,
+    isCalled,
     activeSession?.roomName,
     activeStatus,
     activeQueuePosition,
@@ -815,10 +816,21 @@ export function GuestQueueView({
                   </div>
 
                   <div className="guest-itinerary-meta">
-                    <span>
-                      {item.scheduledStart}–{item.scheduledEnd} GMT+7 (
-                      {t('guest:itinerary.duration', { minutes: item.durationMinutes })})
-                    </span>
+                    {isLiveBooking && item.status === 'WAITING' ? (
+                      <span>
+                        {item.waitRangeMin != null && item.waitRangeMax != null
+                          ? t('guest:estimatedWaitRange', {
+                              min: item.waitRangeMin,
+                              max: item.waitRangeMax,
+                            })
+                          : t('guest:itinerary.duration', { minutes: item.durationMinutes })}
+                      </span>
+                    ) : (
+                      <span>
+                        {item.scheduledStart}–{item.scheduledEnd} GMT+7 (
+                        {t('guest:itinerary.duration', { minutes: item.durationMinutes })})
+                      </span>
+                    )}
                     {item.themeName || item.roomBackdropTheme ? (
                       <span>· {item.themeName || item.roomBackdropTheme}</span>
                     ) : null}
