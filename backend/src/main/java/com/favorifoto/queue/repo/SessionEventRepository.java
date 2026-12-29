@@ -16,6 +16,9 @@ public interface SessionEventRepository extends JpaRepository<SessionEvent, Long
     List<SessionEvent> findByStudioIdAndOperatingDayIdAndRoomIdAndIdGreaterThanAndUndoneAtIsNull(
             Long studioId, Long operatingDayId, Long roomId, Long id);
 
+    List<SessionEvent> findByStudioIdAndOperatingDayIdAndBookingIdAndIdGreaterThanAndUndoneAtIsNull(
+            Long studioId, Long operatingDayId, Long bookingId, Long id);
+
     @Modifying
     @Query("delete from SessionEvent e where e.studioId = :studioId")
     int deleteByStudioId(@Param("studioId") long studioId);

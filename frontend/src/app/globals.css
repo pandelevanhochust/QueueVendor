@@ -5997,3 +5997,142 @@ select.native-select option:checked {
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- Live Queue operations (R4/R5/Undo) & Guest Called Banner ---- */
+.booking-type-toggle {
+  display: inline-flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.booking-type-btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #d6ddd8);
+  background: var(--surface, #fff);
+  color: var(--ink, #1f2a22);
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 40px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.booking-type-btn.is-active {
+  background: var(--brand, #2f6b47);
+  border-color: var(--brand, #2f6b47);
+  color: #fff;
+}
+
+.room-card-live-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-card-live-row .room-card-live-strip {
+  flex: 1;
+  min-width: 140px;
+}
+
+.room-card-called-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #edf7f1;
+  border: 1px solid #9fd1b2;
+}
+
+.room-card-called-box.is-timeout {
+  background: #fff4ec;
+  border-color: #e4976b;
+}
+
+.room-card-called-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-card-called-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.room-card-called-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-card-r4-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.meta-pill--hold {
+  background: #eef4ff;
+  color: #21498a;
+  border-color: #bdd1f5;
+}
+
+.meta-pill--warn {
+  background: #fff4ec;
+  color: #9e3d12;
+  border-color: #f0b592;
+  cursor: pointer;
+}
+
+.undo-toast-bar {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: #1c2821;
+  color: #f8fbf9;
+  box-shadow: 0 12px 32px rgba(15, 25, 19, 0.28);
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.guest-called-banner {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #e9f8ef;
+  border: 2px solid #2f6b47;
+  color: #153c25;
+  margin-bottom: 12px;
+}
+
+.guest-called-banner strong {
+  display: block;
+  font-size: 1.05rem;
+  margin-bottom: 4px;
+}
+
+.guest-called-banner p {
+  margin: 0;
+}
+
+.guest-arrival-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}

@@ -1,6 +1,7 @@
 package com.favorifoto.queue.service;
 
 import com.favorifoto.queue.entity.Booking;
+import com.favorifoto.queue.entity.BookingType;
 import com.favorifoto.queue.entity.OperatingDay;
 import com.favorifoto.queue.entity.Room;
 import com.favorifoto.queue.entity.RoomTheme;
@@ -65,32 +66,43 @@ public class BookingPlacement {
 
     /** Validates blocks in the order the Guest will visit them. {@code checkoutToken} may claim its own hold. */
     public List<Segment> plan(OperatingDay day, List<SegmentInput> inputs, String checkoutToken, Instant now) {
+        return plan(day, inputs, BookingType.FIXED_TIME, checkoutToken, now);
+    }
+
+    public List<Segment> plan(
+            OperatingDay day,
+            List<SegmentInput> inputs,
+            BookingType bookingType,
+            String checkoutToken,
+            Instant now) {
         if (inputs == null || inputs.isEmpty() || inputs.size() > MAX_SEGMENTS) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_SEGMENTS",
                     "Vui lòng chọn từ 1 đến 12 ca chụp cho Lượt đặt");
         }
         List<Segment> plan = new ArrayList<>(inputs.size());
-        for (SegmentInput input : inputs) plan.add(resolve(day, input));
-        plan.sort(Comparator.comparingInt(Segment::startMin).thenComparingInt(Segment::endMin));
+        for (SegmentInput input : inputs) plan.add(resolve(day, input, bookingType, now));
+        if (bookingType != BookingType.LIVE) {
+            plan.sort(Comparator.comparingInt(Segment::startMin).thenComparingInt(Segment::endMin));
 
-        for (int i = 1; i < plan.size(); i++) {
-            if (plan.get(i).startMin() < plan.get(i - 1).endMin()) {
-                throw new ApiException(HttpStatus.CONFLICT, "BOOKING_OVERLAP",
-                        "Các ca chụp trong cùng một Lượt đặt không thể chồng chéo thời gian");
-            }
-        }
-
-        List<Session> active = sessions.findByStudioIdAndOperatingDayIdAndStatusIn(
-                day.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
-        for (Segment seg : plan) {
-            for (Session s : active) {
-                int start = toMinutes(s.getScheduledStart());
-                if (s.getRoomId().equals(seg.room().getId())
-                        && seg.startMin() < start + s.getDurationMinutes() && start < seg.endMin()) {
-                    throw slotConflict(seg.room(), seg.start());
+            for (int i = 1; i < plan.size(); i++) {
+                if (plan.get(i).startMin() < plan.get(i - 1).endMin()) {
+                    throw new ApiException(HttpStatus.CONFLICT, "BOOKING_OVERLAP",
+                            "Các ca chụp trong cùng một Lượt đặt không thể chồng chéo thời gian");
                 }
             }
-            requireNotHeld(day, seg.room(), seg.start(), seg.durationMinutes(), checkoutToken, now);
+
+            List<Session> active = sessions.findByStudioIdAndOperatingDayIdAndStatusIn(
+                    day.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
+            for (Segment seg : plan) {
+                for (Session s : active) {
+                    int start = toMinutes(s.getScheduledStart());
+                    if (s.getRoomId().equals(seg.room().getId())
+                            && seg.startMin() < start + s.getDurationMinutes() && start < seg.endMin()) {
+                        throw slotConflict(seg.room(), seg.start());
+                    }
+                }
+                requireNotHeld(day, seg.room(), seg.start(), seg.durationMinutes(), checkoutToken, now);
+            }
         }
         return plan;
     }
@@ -106,6 +118,17 @@ public class BookingPlacement {
         operatingDays.save(day);
         bookings.saveAndFlush(booking);
 
+        Map<Long, Integer> nextQueuePosByRoom = new HashMap<>();
+        if (booking.getType() == BookingType.LIVE) {
+            List<Session> waiting = sessions.findByStudioIdAndOperatingDayIdAndStatusIn(
+                    day.getStudioId(), day.getId(), List.of(SessionStatus.WAITING));
+            for (Session ws : waiting) {
+                if (ws.getQueuePosition() != null) {
+                    nextQueuePosByRoom.merge(ws.getRoomId(), ws.getQueuePosition(), Math::max);
+                }
+            }
+        }
+
         List<Session> created = new ArrayList<>(plan.size());
         for (Segment seg : plan) {
             Session s = new Session();
@@ -117,6 +140,10 @@ public class BookingPlacement {
             s.setScheduledStart(seg.start());
             s.setDurationMinutes(seg.durationMinutes());
             s.setShootCount(seg.shootCount());
+            if (booking.getType() == BookingType.LIVE) {
+                int pos = nextQueuePosByRoom.merge(seg.room().getId(), 1, Integer::sum);
+                s.setQueuePosition(pos);
+            }
             if (seg.theme() != null) {
                 s.setThemeId(seg.theme().getId());
                 s.setThemeName(seg.theme().getName());
@@ -170,7 +197,7 @@ public class BookingPlacement {
         return t.getHour() * 60 + t.getMinute();
     }
 
-    private Segment resolve(OperatingDay day, SegmentInput input) {
+    private Segment resolve(OperatingDay day, SegmentInput input, BookingType bookingType, Instant now) {
         if (input == null || input.roomId() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_SEGMENTS",
                     "Vui lòng chọn Phòng hợp lệ cho từng ca chụp");
@@ -182,7 +209,6 @@ public class BookingPlacement {
             throw new ApiException(HttpStatus.CONFLICT, "ROOM_ARCHIVED", Map.of("roomName", room.getName()),
                     "Phòng này đã được lưu trữ và không thể nhận Lượt đặt mới");
         }
-        LocalTime start = parseStart(input.scheduledStart());
         int shoots = input.shootCount() == null ? 1 : input.shootCount();
         if (shoots < 1 || shoots > SessionDurationPolicy.MAX_SHOOTS) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_SHOOT_COUNT",
@@ -197,11 +223,20 @@ public class BookingPlacement {
                             "max", SessionDurationPolicy.MAX_SESSION_MINUTES),
                     "Thời lượng chụp phải từ 5 đến 480 phút");
         }
+        LocalTime start;
+        if (bookingType == BookingType.LIVE && (input.scheduledStart() == null || input.scheduledStart().isBlank())) {
+            int nowMin = Math.max(toMinutes(day.getOpenTime()), RoomQueueBridge.toDayMinute(day, now));
+            start = RoomQueueBridge.fromMinutes(Math.min(nowMin, Math.max(0, toMinutes(day.getCloseTime()) - minutes)));
+        } else {
+            start = parseStart(input.scheduledStart());
+        }
         RoomTheme theme = input.themeId() == null
                 ? null
                 : themes.requireInRoom(day.getStudioId(), room.getId(), input.themeId());
         Segment seg = new Segment(room, theme, start, minutes, shoots);
-        requireWithinHours(day, seg.startMin(), seg.endMin());
+        if (bookingType != BookingType.LIVE) {
+            requireWithinHours(day, seg.startMin(), seg.endMin());
+        }
         return seg;
     }
 

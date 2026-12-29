@@ -160,6 +160,7 @@ final class ApiModels {
     record CreateBookingRequest(
             @Schema(nullable = true, example = "Lan") String guestName,
             @Schema(nullable = true, example = "Birthday shoot") String staffNote,
+            @Schema(nullable = true, allowableValues = {"LIVE", "FIXED_TIME"}, example = "FIXED_TIME") String type,
             List<BookingSegmentRequest> segments) {}
 
     record BookingView(
@@ -200,10 +201,15 @@ final class ApiModels {
             @Schema(nullable = true) Long themeId,
             @Schema(nullable = true) String themeName,
             @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}, example = "WAITING") String status,
+            @Schema(nullable = true) String calledAt,
+            @Schema(nullable = true) Integer queuePosition,
+            int missedCalls,
             @Schema(nullable = true) String startedAt,
             @Schema(nullable = true) String finishedAt,
             @Schema(example = "false") boolean overrideUsed,
             @Schema(example = "false") boolean overrunWarning,
+            @Schema(example = "false") boolean arrivalWindowExpired,
+            @Schema(example = "false") boolean callTimedOut,
             @Schema(nullable = true) String createdAt) {}
 
     record NextGuestReminderView(

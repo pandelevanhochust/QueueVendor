@@ -20,7 +20,36 @@
     "overrideMove": "Ghi đè giờ",
     "openQr": "Mở Liên kết QR",
     "previewGuest": "Xem trước màn hình Khách",
-    "jumpToNow": "Tới hiện tại"
+    "jumpToNow": "Tới hiện tại",
+    "recordArrival": "Xác nhận đã đến",
+    "callNext": "Gọi lượt kế",
+    "callGuest": "Gọi Khách",
+    "overrideCall": "Gọi ưu tiên (ghi đè)",
+    "finishAndCallNext": "Xong & gọi kế",
+    "missedCall": "Gọi nhỡ",
+    "convertToLive": "Chuyển sang Hàng chờ",
+    "undo": "Hoàn tác"
+  },
+  "bookingTypes": {
+    "live": "Hàng chờ trực tiếp",
+    "fixedTime": "Đặt giờ cố định"
+  },
+  "liveQueue": {
+    "arrived": "Đã đến",
+    "notArrived": "Chưa đến",
+    "called": "Đang gọi",
+    "callTimedOut": "Quá hạn gọi",
+    "arrivalWindowClosed": "Quá khung giờ nhận lượt",
+    "waitRange": "Chờ ~{{min}}–{{max}} phút",
+    "liveClosed": "Đã đóng Hàng chờ",
+    "holdingForFixed": "Đang giữ chỗ cho #{{ticket}}",
+    "windowClosedFor": "#{{ticket}} đã quá giờ nhận lượt",
+    "callRecommended": "Gọi #{{ticket}}",
+    "arrivedToast": "Đã xác nhận #{{ticket}} có mặt",
+    "calledToast": "Đã gọi #{{ticket}} vào {{room}}",
+    "missedCallToast": "Đã xử lý gọi nhỡ cho #{{ticket}}",
+    "undoneToast": "Đã hoàn tác thao tác",
+    "undoBanner": "Thao tác vừa rồi: {{action}} (#{{ticket}}) · Có thể hoàn tác"
   },
   "views": {
     "staff": "Giao diện nhân viên",
@@ -71,6 +100,9 @@
   "bookingModal": {
     "title": "Tạo Lượt đặt mới",
     "subtitle": "Một số thứ tự (#{{ticket}}) cho 1 hoặc nhiều ca chụp liên tiếp cùng Phòng hoặc nối tiếp nhiều Phòng.",
+    "bookingTypeLabel": "Hình thức đặt lượt",
+    "liveTypeHint": "Vào Hàng chờ trực tiếp ngay (tự động đánh dấu đã đến tại quầy; giờ dự kiến tự điều chỉnh).",
+    "fixedTypeHint": "Giữ khung giờ cố định trên lịch Phòng (tự động đánh dấu đã đến tại quầy).",
     "guestNameLabel": "Tên Khách",
     "guestNamePlaceholder": "Ví dụ: Lan (để trống mặc định là Khách)",
     "staffNoteLabel": "Ghi chú nhân viên (không bắt buộc)",

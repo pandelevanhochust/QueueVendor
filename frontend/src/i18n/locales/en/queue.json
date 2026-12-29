@@ -20,7 +20,36 @@
     "overrideMove": "Override move",
     "openQr": "Open QR Link",
     "previewGuest": "Preview Guest View",
-    "jumpToNow": "Jump to Now"
+    "jumpToNow": "Jump to Now",
+    "recordArrival": "Mark Arrived",
+    "callNext": "Call next",
+    "callGuest": "Call Guest",
+    "overrideCall": "Call anyway (override)",
+    "finishAndCallNext": "Finish & call next",
+    "missedCall": "Missed call",
+    "convertToLive": "Move to Live Queue",
+    "undo": "Undo"
+  },
+  "bookingTypes": {
+    "live": "Live Queue",
+    "fixedTime": "Fixed Time"
+  },
+  "liveQueue": {
+    "arrived": "Arrived",
+    "notArrived": "Not arrived",
+    "called": "Called",
+    "callTimedOut": "Call timed out",
+    "arrivalWindowClosed": "Arrival Window closed",
+    "waitRange": "Wait ~{{min}}–{{max}} min",
+    "liveClosed": "Live Queue closed",
+    "holdingForFixed": "Holding for fixed #{{ticket}}",
+    "windowClosedFor": "Arrival Window closed for #{{ticket}}",
+    "callRecommended": "Call #{{ticket}}",
+    "arrivedToast": "Marked #{{ticket}} as arrived",
+    "calledToast": "Called #{{ticket}} to {{room}}",
+    "missedCallToast": "Updated missed call for #{{ticket}}",
+    "undoneToast": "Action undone",
+    "undoBanner": "Last action: {{action}} (#{{ticket}}) · Undo available"
   },
   "views": {
     "staff": "Staff view",
@@ -71,6 +100,9 @@
   "bookingModal": {
     "title": "Create Booking",
     "subtitle": "One ticket (#{{ticket}}) covering 1 or more consecutive Sessions in the same Room or chained across Rooms.",
+    "bookingTypeLabel": "Booking type",
+    "liveTypeHint": "Joins the Live Queue immediately (marked arrived at counter; estimated start adjusts dynamically).",
+    "fixedTypeHint": "Reserves a specific promised time slot on the Room schedule (marked arrived at counter).",
     "guestNameLabel": "Guest name",
     "guestNamePlaceholder": "e.g., Lan (optional)",
     "staffNoteLabel": "Staff note (optional)",
