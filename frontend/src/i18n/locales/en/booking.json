@@ -14,7 +14,9 @@
   "room": {
     "title": "Choose a Room",
     "subtitle": "You can book from {{minutes}} minutes ahead.",
-    "nextStart": "Earliest {{time}}",
+    "nextStart": "Earliest fixed {{time}}",
+    "waitRange": "Live wait ~{{min}}–{{max}} min",
+    "liveOnly": "Live Queue open",
     "full": "Fully booked today"
   },
   "theme": {
@@ -27,9 +29,15 @@
     "meta": "{{shoots}} × shoot · about {{minutes}} minutes"
   },
   "time": {
-    "title": "Choose a time",
-    "subtitle": "Earlier times are kept for people already at the Studio.",
-    "none": "No time left today for this Package. Try a shorter Package or another Room.",
+    "title": "Choose how to book",
+    "subtitle": "Join the Live Queue now or reserve a Fixed Time (offered from {{minutes}} min ahead).",
+    "modeAria": "Booking mode",
+    "liveMode": "Join Live Queue",
+    "fixedMode": "Book Fixed Time",
+    "liveEstimate": "Estimated wait right now: {{min}}–{{max}} minutes. Check in at the counter when you arrive.",
+    "liveSummary": "Live Queue (~{{min}}–{{max}} min wait)",
+    "liveClosed": "Live Queue is closed before closing time. Please choose a Fixed Time or another Room.",
+    "none": "No fixed times left today for this Package. Try Live Queue, a shorter Package, or another Room.",
     "book": "Book now",
     "toPayment": "Continue to payment"
   },

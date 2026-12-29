@@ -53,15 +53,18 @@ public class BookingPlacement {
     private final SessionRepository sessions;
     private final OperatingDayRepository operatingDays;
     private final RoomSchedule schedule;
+    private final RoomReservationService roomReservations;
 
     public BookingPlacement(RoomRepository rooms, RoomThemeService themes, BookingRepository bookings,
-                            SessionRepository sessions, OperatingDayRepository operatingDays, RoomSchedule schedule) {
+                            SessionRepository sessions, OperatingDayRepository operatingDays, RoomSchedule schedule,
+                            RoomReservationService roomReservations) {
         this.rooms = rooms;
         this.themes = themes;
         this.bookings = bookings;
         this.sessions = sessions;
         this.operatingDays = operatingDays;
         this.schedule = schedule;
+        this.roomReservations = roomReservations;
     }
 
     /** Validates blocks in the order the Guest will visit them. {@code checkoutToken} may claim its own hold. */
@@ -109,6 +112,15 @@ public class BookingPlacement {
 
     /** Takes the next ticket number and saves the Booking (its Guest and payment fields already set) with Sessions. */
     public List<Session> commit(OperatingDay day, Booking booking, List<Segment> plan, Instant now) {
+        return commit(day, booking, plan, null, now);
+    }
+
+    /**
+     * Takes the next ticket number, saves Booking + Sessions, and creates (or promotes from {@code checkoutToken})
+     * PostgreSQL {@code room_reservation} rows for FIXED_TIME Sessions. LIVE Bookings never create reservations.
+     */
+    public List<Session> commit(
+            OperatingDay day, Booking booking, List<Segment> plan, String checkoutToken, Instant now) {
         booking.setStudioId(day.getStudioId());
         booking.setOperatingDayId(day.getId());
         booking.setTicketNumber(day.getNextTicketNumber());
@@ -130,7 +142,8 @@ public class BookingPlacement {
         }
 
         List<Session> created = new ArrayList<>(plan.size());
-        for (Segment seg : plan) {
+        for (int i = 0; i < plan.size(); i++) {
+            Segment seg = plan.get(i);
             Session s = new Session();
             s.setStudioId(day.getStudioId());
             s.setOperatingDayId(day.getId());
@@ -150,9 +163,19 @@ public class BookingPlacement {
             }
             s.setStatus(SessionStatus.WAITING);
             s.setCreatedAt(now);
-            created.add(sessions.save(s));
+            Session saved = sessions.saveAndFlush(s);
+            created.add(saved);
+
+            if (booking.getType() == BookingType.FIXED_TIME) {
+                boolean promoted = checkoutToken != null
+                        && i == 0
+                        && roomReservations.promoteCheckoutToSession(checkoutToken, saved.getId());
+                if (!promoted) {
+                    roomReservations.reserveForSession(
+                            day, seg.room(), saved.getId(), seg.start(), seg.durationMinutes(), now);
+                }
+            }
         }
-        sessions.flush();
         return created;
     }
 

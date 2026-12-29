@@ -596,6 +596,9 @@ export interface PublicRoom {
   description: string;
   waitingCount: number;
   nextStart: string | null;
+  waitRangeMin?: number;
+  waitRangeMax?: number;
+  liveQueueOpen?: boolean;
   minutesByPackage: Record<string, number>;
   themes: PublicTheme[];
 }
@@ -620,6 +623,9 @@ export interface PublicSlot {
 export interface PublicSlots {
   durationMinutes: number;
   slots: PublicSlot[];
+  liveQueueOpen?: boolean;
+  waitRangeMin?: number;
+  waitRangeMax?: number;
 }
 
 export interface PublicBookingResult {

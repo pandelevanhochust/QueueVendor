@@ -1,10 +1,13 @@
 package com.favorifoto.queue.service;
 
 import com.favorifoto.queue.config.ClockConfig;
+import com.favorifoto.queue.domain.scheduler.RoomScheduler;
+import com.favorifoto.queue.domain.scheduler.RoomScheduler.FixedReservation;
 import com.favorifoto.queue.entity.Booking;
 import com.favorifoto.queue.entity.BookingCheckout;
 import com.favorifoto.queue.entity.BookingPackage;
 import com.favorifoto.queue.entity.BookingSource;
+import com.favorifoto.queue.entity.BookingType;
 import com.favorifoto.queue.entity.OperatingDay;
 import com.favorifoto.queue.entity.PaymentStatus;
 import com.favorifoto.queue.entity.Room;
@@ -20,6 +23,7 @@ import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.StudioRepository;
 import com.favorifoto.queue.service.BookingPlacement.Segment;
 import com.favorifoto.queue.service.BookingPlacement.SegmentInput;
+import com.favorifoto.queue.service.RoomQueueBridge.RoomEvaluation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,6 +31,7 @@ import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,7 +58,12 @@ public class GuestBookingService {
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
 
     public record BookingRequest(String guestPhone, String guestName, Long roomId, Long themeId,
-                                 Long packageId, String scheduledStart) {}
+                                 Long packageId, String scheduledStart, BookingType bookingType) {
+        public BookingRequest(String guestPhone, String guestName, Long roomId, Long themeId,
+                              Long packageId, String scheduledStart) {
+            this(guestPhone, guestName, roomId, themeId, packageId, scheduledStart, BookingType.FIXED_TIME);
+        }
+    }
 
     private final StudioRepository studios;
     private final OperatingDayService operatingDays;
@@ -67,13 +77,18 @@ public class GuestBookingService {
     private final RoomSchedule schedule;
     private final BookingPlacement placement;
     private final QrLinkService qrLinks;
+    private final RoomQueueBridge queueBridge;
+    private final RoomReservationService roomReservations;
+    private final QueueSweepService queueSweep;
     private final Clock clock;
 
     public GuestBookingService(StudioRepository studios, OperatingDayService operatingDays,
                                OperatingDayRepository operatingDayRepo, RoomRepository rooms, RoomThemeService themes,
                                BookingPackageRepository packages, BookingRepository bookings,
                                SessionRepository sessions, BookingCheckoutRepository checkouts, RoomSchedule schedule,
-                               BookingPlacement placement, QrLinkService qrLinks, Clock clock) {
+                               BookingPlacement placement, QrLinkService qrLinks,
+                               RoomQueueBridge queueBridge, RoomReservationService roomReservations,
+                               QueueSweepService queueSweep, Clock clock) {
         this.studios = studios;
         this.operatingDays = operatingDays;
         this.operatingDayRepo = operatingDayRepo;
@@ -86,6 +101,9 @@ public class GuestBookingService {
         this.schedule = schedule;
         this.placement = placement;
         this.qrLinks = qrLinks;
+        this.queueBridge = queueBridge;
+        this.roomReservations = roomReservations;
+        this.queueSweep = queueSweep;
         this.clock = clock;
     }
 
@@ -103,8 +121,14 @@ public class GuestBookingService {
 
         OperatingDay day = operatingDays.getOrCreateToday(studio.getId());
         Instant now = Instant.now(clock);
-        List<Session> waiting = sessions.findByStudioIdAndOperatingDayIdAndStatusIn(
-                studio.getId(), day.getId(), List.of(SessionStatus.WAITING));
+        day = queueSweep.sweepStudioDay(studio.getId(), day, now, false);
+        List<Session> daySessions = sessions.findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(
+                studio.getId(), day.getId());
+        Map<Long, Booking> bookingsById = new HashMap<>();
+        for (Booking b : bookings.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studio.getId(), day.getId())) {
+            bookingsById.put(b.getId(), b);
+        }
+        List<Session> waiting = daySessions.stream().filter(s -> s.getStatus() == SessionStatus.WAITING).toList();
         Map<Long, List<Map<String, Object>>> themesByRoom = themes.viewsByRoom(studio.getId());
 
         List<Map<String, Object>> roomViews = new ArrayList<>();
@@ -119,7 +143,8 @@ public class GuestBookingService {
                 t.put("waitingCount", inRoom.stream().filter(s -> theme.get("id").equals(s.getThemeId())).count());
                 themeViews.add(t);
             }
-            List<Integer> starts = suggestedStarts(day, room, SessionDurationPolicy.single(room), now);
+            RoomEvaluation eval = queueBridge.evaluateRoom(studio, day, room, bookingsById, daySessions, now);
+            List<Integer> starts = offeredFixedStartsForRoom(day, room, eval, SessionDurationPolicy.single(room), now);
             Map<Long, Integer> minutesByPackage = new LinkedHashMap<>();
             for (BookingPackage p : offered) {
                 minutesByPackage.put(p.getId(), SessionDurationPolicy.minutesFor(room, p.getShootCount()));
@@ -130,6 +155,9 @@ public class GuestBookingService {
             r.put("description", room.getDescription());
             r.put("waitingCount", inRoom.size());
             r.put("nextStart", starts.isEmpty() ? null : format(starts.get(0)));
+            r.put("waitRangeMin", eval.waitForNewLive().minMinutes());
+            r.put("waitRangeMax", eval.waitForNewLive().maxMinutes());
+            r.put("liveQueueOpen", eval.acceptsLiveBooking());
             r.put("minutesByPackage", minutesByPackage);
             r.put("themes", themeViews);
             roomViews.add(r);
@@ -150,13 +178,32 @@ public class GuestBookingService {
         Room room = findRoom(studio.getId(), roomId);
         int minutes = SessionDurationPolicy.minutesFor(room, findPackage(studio.getId(), packageId).getShootCount());
         OperatingDay day = operatingDays.getOrCreateToday(studio.getId());
+        Instant now = Instant.now(clock);
+        day = queueSweep.sweepStudioDay(studio.getId(), day, now, false);
+
+        List<Session> daySessions = sessions.findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(
+                studio.getId(), day.getId());
+        Map<Long, Booking> bookingsById = new HashMap<>();
+        for (Booking b : bookings.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studio.getId(), day.getId())) {
+            bookingsById.put(b.getId(), b);
+        }
+        RoomEvaluation eval = queueBridge.evaluateRoom(studio, day, room, bookingsById, daySessions, now);
+        boolean liveOpen = RoomScheduler.acceptsLiveBooking(
+                eval.safeTimeline().liveQueueEndMinute(),
+                BookingPlacement.toMinutes(day.getCloseTime()),
+                minutes,
+                room.getChangeoverMinutes());
+
         List<Map<String, Object>> views = new ArrayList<>();
-        for (int start : suggestedStarts(day, room, minutes, Instant.now(clock))) {
+        for (int start : offeredFixedStartsForRoom(day, room, eval, minutes, now)) {
             views.add(Map.of("start", format(start), "end", format(start + minutes)));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("durationMinutes", minutes);
         out.put("slots", views);
+        out.put("liveQueueOpen", liveOpen);
+        out.put("waitRangeMin", eval.waitForNewLive().minMinutes());
+        out.put("waitRangeMax", eval.waitForNewLive().maxMinutes());
         return out;
     }
 
@@ -170,26 +217,92 @@ public class GuestBookingService {
         }
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studio.getId());
         Instant now = Instant.now(clock);
+        day = queueSweep.sweepStudioDay(studio.getId(), day, now, true);
+
+        Room room = findRoom(studio.getId(), in.roomId());
         BookingPackage pack = findPackage(studio.getId(), in.packageId());
         if (in.themeId() == null && !themes.viewsForRoom(studio.getId(), in.roomId()).isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "THEME_REQUIRED", "Vui lòng chọn chủ đề chụp");
         }
+        BookingType type = in.bookingType() == null ? BookingType.FIXED_TIME : in.bookingType();
+        int minutes = SessionDurationPolicy.minutesFor(room, pack.getShootCount());
+        requirePhoneQuota(day, phone, now);
+
+        List<Session> daySessions = sessions.findByStudioIdAndOperatingDayIdOrderByScheduledStartAscSequenceOrderAscIdAsc(
+                studio.getId(), day.getId());
+        Map<Long, Booking> bookingsById = new HashMap<>();
+        for (Booking b : bookings.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studio.getId(), day.getId())) {
+            bookingsById.put(b.getId(), b);
+        }
+        RoomEvaluation eval = queueBridge.evaluateRoom(studio, day, room, bookingsById, daySessions, now);
+
+        if (type == BookingType.LIVE) {
+            if (!RoomScheduler.acceptsLiveBooking(
+                    eval.safeTimeline().liveQueueEndMinute(),
+                    BookingPlacement.toMinutes(day.getCloseTime()),
+                    minutes,
+                    room.getChangeoverMinutes())) {
+                throw new ApiException(HttpStatus.CONFLICT, "LIVE_QUEUE_CLOSED",
+                        Map.of("roomName", room.getName()),
+                        "Hàng chờ trực tiếp cho Phòng này đã đóng trước giờ đóng cửa");
+            }
+            List<Segment> plan = placement.plan(
+                    day,
+                    List.of(new SegmentInput(in.roomId(), null, minutes, pack.getShootCount(), in.themeId())),
+                    BookingType.LIVE,
+                    null,
+                    now);
+            if (studio.isPaymentEnabled() && pack.getPriceVnd() > 0) {
+                BookingCheckout held = hold(day, plan.get(0), pack, phone, in.guestName(), BookingType.LIVE, now);
+                return Map.of("status", "AWAITING_PAYMENT", "checkoutToken", held.getToken());
+            }
+            Booking booking = onlineBooking(phone, QueueBoardService.sanitizeGuestName(in.guestName()),
+                    pack.getName(), pack.getPriceVnd(), BookingType.LIVE);
+            placement.commit(day, booking, plan, null, now);
+            return booked(booking);
+        }
+
         LocalTime start = BookingPlacement.parseStart(in.scheduledStart());
         if (startInstant(day, start).isBefore(now.plus(Duration.ofMinutes(LEAD_MINUTES)))) {
             throw new ApiException(HttpStatus.CONFLICT, "SLOT_TOO_SOON", Map.of("minutes", LEAD_MINUTES),
                     "Vui lòng chọn giờ cách hiện tại ít nhất " + LEAD_MINUTES + " phút");
         }
-        requirePhoneQuota(day, phone, now);
-        List<Segment> plan = placement.plan(day, List.of(new SegmentInput(
-                in.roomId(), in.scheduledStart(), null, pack.getShootCount(), in.themeId())), null, now);
+
+        List<Integer> offered = offeredFixedStartsForRoom(day, room, eval, minutes, now);
+        List<String> alternatives = offered.stream().limit(6).map(GuestBookingService::format).toList();
+        int requestedMin = BookingPlacement.toMinutes(start);
+        if (!offered.contains(requestedMin)) {
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("roomName", room.getName());
+            params.put("scheduledStart", HHMM.format(start));
+            if (!alternatives.isEmpty()) params.put("alternatives", alternatives);
+            throw new ApiException(HttpStatus.CONFLICT, "SLOT_CONFLICT", params,
+                    "Khung giờ này không còn trống. Vui lòng chọn một khung giờ khác");
+        }
+
+        List<Segment> plan;
+        try {
+            plan = placement.plan(day, List.of(new SegmentInput(
+                    in.roomId(), in.scheduledStart(), minutes, pack.getShootCount(), in.themeId())),
+                    BookingType.FIXED_TIME, null, now);
+        } catch (ApiException ex) {
+            if (ex.getStatus() == HttpStatus.CONFLICT && !alternatives.isEmpty()) {
+                Map<String, Object> enriched = new LinkedHashMap<>(ex.getParams());
+                enriched.put("alternatives", alternatives);
+                throw new ApiException(ex.getStatus(), ex.getCode(), enriched, ex.getMessage());
+            }
+            throw ex;
+        }
 
         if (studio.isPaymentEnabled() && pack.getPriceVnd() > 0) {
-            BookingCheckout held = hold(day, plan.get(0), pack, phone, in.guestName(), now);
+            BookingCheckout held = hold(day, plan.get(0), pack, phone, in.guestName(), BookingType.FIXED_TIME, now);
+            roomReservations.reserveForCheckout(
+                    day, room, held.getToken(), plan.get(0).start(), plan.get(0).durationMinutes(), now, alternatives);
             return Map.of("status", "AWAITING_PAYMENT", "checkoutToken", held.getToken());
         }
         Booking booking = onlineBooking(phone, QueueBoardService.sanitizeGuestName(in.guestName()),
-                pack.getName(), pack.getPriceVnd());
-        placement.commit(day, booking, plan, now);
+                pack.getName(), pack.getPriceVnd(), BookingType.FIXED_TIME);
+        placement.commit(day, booking, plan, null, now);
         return booked(booking);
     }
 
@@ -222,14 +335,15 @@ public class GuestBookingService {
         List<Segment> plan;
         try {
             plan = placement.plan(day, List.of(new SegmentInput(c.getRoomId(), HHMM.format(c.getScheduledStart()),
-                    c.getDurationMinutes(), c.getShootCount(), c.getThemeId())), c.getToken(), now);
+                    c.getDurationMinutes(), c.getShootCount(), c.getThemeId())), c.getBookingType(), c.getToken(), now);
         } catch (ApiException e) {
             throw slotLost(c);
         }
-        Booking booking = onlineBooking(c.getGuestPhone(), c.getGuestName(), c.getPackageName(), c.getPriceVnd());
+        Booking booking = onlineBooking(
+                c.getGuestPhone(), c.getGuestName(), c.getPackageName(), c.getPriceVnd(), c.getBookingType());
         booking.setPaymentStatus(PaymentStatus.TO_VERIFY);
         booking.setPaymentRef(c.getPaymentRef());
-        placement.commit(day, booking, plan, now);
+        placement.commit(day, booking, plan, c.getToken(), now);
         c.setStatus(BookingCheckout.Status.COMPLETED);
         c.setBookingId(booking.getId());
         checkouts.save(c);
@@ -241,14 +355,16 @@ public class GuestBookingService {
     public Map<String, Object> cancel(String token) {
         long studioId = checkouts.findStudioId(token).orElseThrow(GuestBookingService::checkoutNotFound);
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Instant now = Instant.now(clock);
         BookingCheckout c = checkouts.findById(token).orElseThrow(GuestBookingService::checkoutNotFound);
         if (c.getStatus() == BookingCheckout.Status.OPEN) {
             c.setStatus(BookingCheckout.Status.CANCELED);
             checkouts.save(c);
+            roomReservations.releaseForCheckout(c.getToken(), now);
             day.bumpRevision();
             operatingDayRepo.save(day);
         }
-        return toView(c, Instant.now(clock));
+        return toView(c, now);
     }
 
     /** Keeps Vietnamese numbers as 0xxxxxxxxx and visitors' numbers in +country form. */
@@ -262,18 +378,26 @@ public class GuestBookingService {
         return s;
     }
 
-    private List<Integer> suggestedStarts(OperatingDay day, Room room, int minutes, Instant now) {
+    private List<Integer> offeredFixedStartsForRoom(
+            OperatingDay day, Room room, RoomEvaluation eval, int minutes, Instant now) {
         ZonedDateTime earliest = now.atZone(ClockConfig.STUDIO_ZONE)
                 .plusMinutes(LEAD_MINUTES + LEAD_BUFFER_MINUTES);
         if (!earliest.toLocalDate().equals(day.getDayDate())) return List.of();
         int fromNow = (earliest.getHour() * 60 + earliest.getMinute()) / GRID_MINUTES * GRID_MINUTES + GRID_MINUTES;
         int from = Math.max(BookingPlacement.toMinutes(day.getOpenTime()), fromNow);
-        return RoomSchedule.freeStarts(schedule.busy(day.getStudioId(), day.getId(), room.getId(), now),
-                from, BookingPlacement.toMinutes(day.getCloseTime()), minutes);
+        List<FixedReservation> activeReservations = roomReservations.findActiveReservations(day, room.getId());
+        return RoomScheduler.offeredFixedStarts(
+                from,
+                BookingPlacement.toMinutes(day.getCloseTime()),
+                eval.safeTimeline().liveQueueEndMinute(),
+                minutes,
+                room.getChangeoverMinutes(),
+                room.getMaxFixedPerHour(),
+                activeReservations);
     }
 
     private BookingCheckout hold(OperatingDay day, Segment seg, BookingPackage pack, String phone, String guestName,
-                                 Instant now) {
+                                 BookingType bookingType, Instant now) {
         BookingCheckout c = new BookingCheckout();
         c.setToken(PublicTokens.urlToken());
         c.setStudioId(day.getStudioId());
@@ -287,12 +411,13 @@ public class GuestBookingService {
         c.setPriceVnd(pack.getPriceVnd());
         c.setScheduledStart(seg.start());
         c.setDurationMinutes(seg.durationMinutes());
+        c.setBookingType(bookingType);
         c.setPaymentRef("FF" + PublicTokens.readable(6));
         c.setExpiresAt(now.plus(Duration.ofMinutes(HOLD_MINUTES)));
         c.setCreatedAt(now);
         day.bumpRevision();
         operatingDayRepo.save(day);
-        return checkouts.save(c);
+        return checkouts.saveAndFlush(c);
     }
 
     /** Stops one phone number from filling the day; finished or canceled visits no longer count. */
@@ -313,9 +438,11 @@ public class GuestBookingService {
         }
     }
 
-    private static Booking onlineBooking(String phone, String guestName, String packageName, long priceVnd) {
+    private static Booking onlineBooking(
+            String phone, String guestName, String packageName, long priceVnd, BookingType bookingType) {
         Booking b = new Booking();
         b.setSource(BookingSource.BOOKING_LINK);
+        b.setType(bookingType);
         b.setGuestPhone(phone);
         b.setGuestName(guestName);
         b.setPackageName(packageName);

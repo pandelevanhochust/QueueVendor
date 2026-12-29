@@ -80,6 +80,7 @@ interface BoardValue {
     segments: BookingSegmentInput[];
   }) => Promise<CreateBookingResult>;
   recordArrival: (bookingId: number) => Promise<SessionActionResult>;
+  convertToLive: (bookingId: number) => Promise<SessionActionResult>;
   callNext: (
     roomId: number,
     options?: { sessionId?: number; override?: boolean },
@@ -423,6 +424,11 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [runSessionAction],
   );
 
+  const convertToLive = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/convert-to-live`),
+    [runSessionAction],
+  );
+
   const callNext = useCallback(
     (roomId: number, options?: { sessionId?: number; override?: boolean }) =>
       runSessionAction(`/api/board/rooms/${roomId}/call-next`, options ?? {}),
@@ -532,6 +538,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       syncNow,
       createBooking,
       recordArrival,
+      convertToLive,
       callNext,
       startSession,
       finishSession,
@@ -565,6 +572,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       syncNow,
       createBooking,
       recordArrival,
+      convertToLive,
       callNext,
       startSession,
       finishSession,
