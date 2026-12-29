@@ -76,5 +76,31 @@
   "closed": {
     "title": "Chưa mở đặt lịch online",
     "description": "Studio hiện chưa nhận đặt lịch online. Bạn vẫn có thể ghé trực tiếp và lấy số tại quầy."
+  },
+  "explore": {
+    "title": "Chọn studio chụp ảnh đang mở",
+    "subtitle": "Xem thời gian chờ thực tế, chủ đề phòng và khung giờ cố định tại các studio đối tác Favori Foto.",
+    "searchPlaceholder": "Tìm tên studio, chủ đề hoặc quận/huyện…",
+    "districtFilterAria": "Lọc studio theo quận/huyện",
+    "allDistricts": "Tất cả khu vực",
+    "studiosListAria": "Danh sách studio được phê duyệt",
+    "waitRangeShort": "Chờ trực tiếp {{min}}–{{max}} phút",
+    "fixedOnlyShort": "Chỉ đặt giờ cố định",
+    "liveClosedShort": "Đã đóng hàng chờ",
+    "fromPrice": "Từ {{price}}",
+    "viewShowtimes": "Xem phòng & giờ",
+    "bookNow": "Đặt lịch",
+    "bookAtStudio": "Đặt lịch tại {{studio}}",
+    "backToDirectory": "Tất cả studio",
+    "galleryAria": "Thư viện ảnh studio",
+    "hoursLine": "Mở cửa {{open}}–{{close}} GMT+7",
+    "roomsShowtimesHeading": "Phòng chụp & Khung giờ trực tiếp",
+    "fixedShowtimesLabel": "Giờ cố định kế tiếp",
+    "noFixedSlots": "Hôm nay chỉ nhận hàng chờ trực tiếp hoặc tại quầy",
+    "counterOnly": "Studio hiện chỉ nhận lấy số trực tiếp tại quầy.",
+    "emptyTitle": "Chưa tìm thấy studio phù hợp",
+    "emptyDesc": "Hãy thử từ khóa khác hoặc bỏ lọc khu vực.",
+    "unavailableTitle": "Trang khám phá studio chưa khả dụng",
+    "unavailableDesc": "Tính năng khám phá công khai hiện chưa mở. Nếu bạn có Liên kết đặt lịch của Studio, hãy mở trực tiếp nhé."
   }
 }

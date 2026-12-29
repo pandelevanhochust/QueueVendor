@@ -709,3 +709,46 @@ export interface PublicCheckout {
     qrPayload: string;
   };
 }
+
+export interface ExploreRoomSummary {
+  id: number;
+  name: string;
+  description: string;
+  defaultDurationMinutes: number;
+  waitRangeMin: number;
+  waitRangeMax: number;
+  liveQueueOpen: boolean;
+  themes: string[] | RoomTheme[];
+  offeredFixedStarts?: string[];
+  nextFixedStart?: string | null;
+}
+
+export interface ExploreStudioCard {
+  id: number;
+  studioName: string;
+  bookingCode: string | null;
+  onlineBookingEnabled: boolean;
+  tagline: string;
+  address: string;
+  district: string;
+  city: string;
+  description: string;
+  coverImageUrl: string | null;
+  galleryUrls: string[];
+  openTime: string;
+  closeTime: string;
+  startingPriceVnd: number | null;
+  shortestWaitMin: number | null;
+  shortestWaitMax: number | null;
+  liveQueueOpen: boolean;
+  rooms: ExploreRoomSummary[];
+  packages?: BookingPackage[];
+  serverNow?: string;
+}
+
+export interface ExploreDirectoryResponse {
+  enabled: boolean;
+  serverNow: string;
+  districts: string[];
+  studios: ExploreStudioCard[];
+}
