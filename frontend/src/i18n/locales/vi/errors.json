@@ -104,5 +104,13 @@
   "CHECKOUT_NOT_FOUND": "Không tìm thấy giao dịch này. Vui lòng đặt lại.",
   "CHECKOUT_EXPIRED": "Thời gian giữ chỗ thanh toán đã hết hạn. Vui lòng chọn lại lượt mới hoặc đưa mã {{paymentRef}} tại quầy nếu bạn đã chuyển khoản.",
   "INVALID_CHECKOUT_STATUS": "Giao dịch này đã hoàn tất và không thể thay đổi.",
-  "CHECKOUT_SLOT_LOST": "Khung giờ này không còn trống. Nếu bạn đã chuyển khoản, hãy đưa mã {{paymentRef}} cho nhân viên tại quầy để được hỗ trợ."
+  "CHECKOUT_SLOT_LOST": "Khung giờ này không còn trống. Nếu bạn đã chuyển khoản, hãy đưa mã {{paymentRef}} cho nhân viên tại quầy để được hỗ trợ.",
+  "LISTING_NOT_FOUND": "Không tìm thấy Hồ sơ Studio này.",
+  "LISTING_INCOMPLETE": "Vui lòng điền đầy đủ địa chỉ, quận/huyện, thành phố và mô tả trước khi gửi duyệt.",
+  "LISTING_NOT_APPROVED": "Chỉ có thể bật hoặc tắt hiển thị sau khi Hồ sơ đã được duyệt.",
+  "INVALID_LISTING_TRANSITION": "Không thể chuyển trạng thái Hồ sơ từ trạng thái hiện tại.",
+  "INVALID_REVIEW_ACTION": "Hành động kiểm duyệt không hợp lệ.",
+  "REVIEW_NOTE_REQUIRED": "Vui lòng nhập lý do từ chối để Chủ Studio chỉnh sửa.",
+  "GALLERY_LIMIT_REACHED": "Thư viện ảnh chỉ tối đa {{max}} ảnh.",
+  "INVALID_IMAGE_SLOT": "Vị trí ảnh phải là cover hoặc gallery."
 }

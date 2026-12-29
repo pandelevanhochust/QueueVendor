@@ -116,7 +116,7 @@ public class AuthController {
     })
     @PostMapping("/api/auth/password")
     public ResponseEntity<Map<String, Object>> changePassword(@RequestBody JsonNode body, HttpServletRequest req) {
-        AuthPrincipal caller = auth.requireAuthenticated(req);
+        AuthPrincipal caller = auth.requireAnyAuthenticated(req);
         String freshToken = authService.changeOwnPassword(caller, text(body, "currentPassword"), text(body, "newPassword"));
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, Cookies.session(req, AuthService.COOKIE, freshToken, authService.ttl()))

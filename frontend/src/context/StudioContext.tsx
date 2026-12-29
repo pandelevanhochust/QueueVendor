@@ -139,10 +139,13 @@ function sectionFromPathname(pathname: string | null): NavSection {
   return 'queue';
 }
 
-function adminTabFromPathname(pathname: string | null, isAdmin: boolean): AdminTab {
+function adminTabFromPathname(pathname: string | null, isAdmin: boolean, isOwnerAdmin: boolean): AdminTab {
   if (!isAdmin) return 'guest-preview';
   if (!pathname) return 'rooms-hours';
   if (pathname === '/admin/online-booking') return 'online-booking';
+  if (pathname === '/admin/listing' || pathname.startsWith('/admin/listing/')) {
+    return isOwnerAdmin ? 'listing' : 'rooms-hours';
+  }
   if (pathname === '/admin/team' || pathname.startsWith('/admin/team/')) return 'team';
   if (pathname === '/admin/reports' || pathname.startsWith('/admin/reports/')) return 'reports';
   if (pathname === '/admin/guest-preview' || pathname.startsWith('/admin/guest-preview/')) {
@@ -170,8 +173,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const studioId = auth.studio?.id;
   const activeSection = useMemo(() => sectionFromPathname(pathname), [pathname]);
   const adminTab = useMemo(
-    () => adminTabFromPathname(pathname, auth.isAdmin),
-    [pathname, auth.isAdmin],
+    () => adminTabFromPathname(pathname, auth.isAdmin, auth.isOwnerAdmin),
+    [pathname, auth.isAdmin, auth.isOwnerAdmin],
   );
 
   const setActiveSection = useCallback(
@@ -194,7 +197,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!auth.isAuthed) {
+    if (!auth.isAuthed || auth.isPlatformAdmin) {
       setReady(false);
       setRooms([]);
       setOperatingDay(null);
@@ -213,7 +216,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [auth.isAuthed, studioId]);
 
   const refreshTasks = useCallback(async () => {
-    if (!authRef.current.isAuthed) return;
+    if (!authRef.current.isAuthed || authRef.current.isPlatformAdmin) return;
     try {
       const r = await api('/api/task');
       if (r.status === 401) {
@@ -229,7 +232,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refreshStudio = useCallback(async () => {
-    if (!authRef.current.isAuthed) return;
+    if (!authRef.current.isAuthed || authRef.current.isPlatformAdmin) return;
     try {
       const [roomsRes, dayRes, settingsRes] = await Promise.all([
         api('/api/rooms'),
@@ -259,13 +262,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, [refreshTasks]);
 
   useEffect(() => {
-    if (!auth.isAuthed) return;
+    if (!auth.isAuthed || auth.isPlatformAdmin) return;
     void refreshStudio();
-  }, [auth.isAuthed, studioId, refreshStudio]);
+  }, [auth.isAuthed, auth.isPlatformAdmin, studioId, refreshStudio]);
 
   // Gentle shared Studio Task polling (15s + focus/visibility)
   useEffect(() => {
-    if (!auth.isAuthed) return;
+    if (!auth.isAuthed || auth.isPlatformAdmin) return;
     const tick = () => {
       if (!document.hidden) void refreshTasks();
     };
