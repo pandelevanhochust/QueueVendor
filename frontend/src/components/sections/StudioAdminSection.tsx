@@ -9,6 +9,7 @@ import { useNotify } from '@/lib/notify';
 import type { AdminTab } from '@/lib/types';
 import { DailyReportsPanel } from '../admin/DailyReportsPanel';
 import { GuestScreenPreviewPanel } from '../admin/GuestScreenPreviewPanel';
+import { ListingEditorPanel } from '../admin/ListingEditorPanel';
 import { OnlineBookingPanel } from '../admin/OnlineBookingPanel';
 import { RoomsHoursPanel } from '../admin/RoomsHoursPanel';
 import { TeamPanel } from '../admin/TeamPanel';
@@ -29,6 +30,7 @@ export function StudioAdminSection() {
     ? [
         { id: 'rooms-hours', label: t('admin:tabs.roomsHours') },
         { id: 'online-booking', label: t('admin:tabs.onlineBooking') },
+        ...(auth.isOwnerAdmin ? [{ id: 'listing' as AdminTab, label: t('admin:tabs.listing') }] : []),
         { id: 'team', label: t('admin:tabs.team') },
         { id: 'reports', label: t('admin:tabs.reports') },
         { id: 'guest-preview', label: t('admin:tabs.guestPreview') },
@@ -100,6 +102,7 @@ export function StudioAdminSection() {
       >
         {auth.isAdmin && activeTab === 'rooms-hours' && <RoomsHoursPanel />}
         {auth.isAdmin && activeTab === 'online-booking' && <OnlineBookingPanel />}
+        {auth.isOwnerAdmin && activeTab === 'listing' && <ListingEditorPanel />}
         {auth.isAdmin && activeTab === 'team' && <TeamPanel />}
         {auth.isAdmin && activeTab === 'reports' && <DailyReportsPanel />}
         {activeTab === 'guest-preview' && (

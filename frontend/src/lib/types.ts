@@ -1,8 +1,8 @@
-export type AccountRole = 'OWNER_ADMIN' | 'CO_ADMIN' | 'STAFF';
+export type AccountRole = 'OWNER_ADMIN' | 'CO_ADMIN' | 'STAFF' | 'PLATFORM_ADMIN';
 
 export interface AuthAccount {
   id: number;
-  studioId: number;
+  studioId: number | null;
   loginId: string;
   displayName: string;
   role: AccountRole;
@@ -224,7 +224,38 @@ export type BookingType = 'LIVE' | 'FIXED_TIME';
 export type PaymentStatus = 'NOT_REQUIRED' | 'TO_VERIFY' | 'PAID';
 
 export type NavSection = 'queue' | 'shifts' | 'guests' | 'admin';
-export type AdminTab = 'rooms-hours' | 'online-booking' | 'team' | 'reports' | 'guest-preview';
+export type AdminTab = 'rooms-hours' | 'online-booking' | 'listing' | 'team' | 'reports' | 'guest-preview';
+
+export type ListingStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' | 'SUSPENDED';
+
+export interface ListingImage {
+  key: string;
+  url: string;
+}
+
+export interface StudioListing {
+  id: number;
+  studioId: number;
+  studioName: string;
+  bookingCode: string | null;
+  onlineBookingEnabled: boolean;
+  activeRoomCount: number;
+  startingPriceVnd: number | null;
+  status: ListingStatus;
+  visible: boolean;
+  tagline: string;
+  address: string;
+  district: string;
+  city: string;
+  description: string;
+  coverImageKey: string | null;
+  coverImageUrl: string | null;
+  gallery: ListingImage[];
+  reviewNote: string | null;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  updatedAt: string | null;
+}
 
 export type SessionStatus = 'WAITING' | 'ON_AIR' | 'REMIND' | 'DONE' | 'CANCELED' | 'NO_SHOW';
 

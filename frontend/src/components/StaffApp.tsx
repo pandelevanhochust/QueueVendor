@@ -1,7 +1,8 @@
 'use client';
 
 import { Spin } from 'antd';
-import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { BoardProvider } from '@/context/BoardContext';
 import { StudioProvider, useStudio } from '@/context/StudioContext';
@@ -11,8 +12,15 @@ import { LoginScreen } from './auth/LoginScreen';
 function Inner({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const studio = useStudio();
+  const router = useRouter();
 
-  if (!auth.ready) {
+  useEffect(() => {
+    if (auth.ready && auth.isPlatformAdmin) {
+      router.replace('/platform');
+    }
+  }, [auth.ready, auth.isPlatformAdmin, router]);
+
+  if (!auth.ready || auth.isPlatformAdmin) {
     return (
       <main aria-label="Favori Foto" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
         <Spin size="large" />

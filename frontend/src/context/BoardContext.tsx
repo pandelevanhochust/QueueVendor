@@ -229,7 +229,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   );
 
   const syncNow = useCallback(async () => {
-    if (!authRef.current.isAuthed) return;
+    if (!authRef.current.isAuthed || authRef.current.isPlatformAdmin) return;
     try {
       const r = await api<QueueBoardSnapshot>('/api/board');
       if (r.status === 401) {
@@ -251,7 +251,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   // Reset on sign-out / studio switch
   useEffect(() => {
-    if (!auth.isAuthed) {
+    if (!auth.isAuthed || auth.isPlatformAdmin) {
       revisionRef.current = -1;
       dayDateRef.current = null;
       setReady(false);
@@ -300,7 +300,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   // 2-second foreground delta polling (?since=<revision>)
   useEffect(() => {
-    if (!auth.isAuthed || !ready) return;
+    if (!auth.isAuthed || auth.isPlatformAdmin || !ready) return;
     let busy = false;
     let lastPollAt = 0;
     const poll = async () => {

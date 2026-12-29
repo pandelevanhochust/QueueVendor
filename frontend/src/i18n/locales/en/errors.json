@@ -104,5 +104,13 @@
   "CHECKOUT_NOT_FOUND": "We could not find this payment. Please book again.",
   "CHECKOUT_EXPIRED": "Your payment hold has expired. Please pick a new time or show reference {{paymentRef}} at the counter if you already transferred.",
   "INVALID_CHECKOUT_STATUS": "This transfer has already been finalized and can no longer be changed.",
-  "CHECKOUT_SLOT_LOST": "This time is no longer available. If you already sent the transfer, show the code {{paymentRef}} at the counter and the Studio will help you."
+  "CHECKOUT_SLOT_LOST": "This time is no longer available. If you already sent the transfer, show the code {{paymentRef}} at the counter and the Studio will help you.",
+  "LISTING_NOT_FOUND": "Studio Listing not found.",
+  "LISTING_INCOMPLETE": "Please complete address, district, city, and description before submitting.",
+  "LISTING_NOT_APPROVED": "Listing visibility can only be changed after approval.",
+  "INVALID_LISTING_TRANSITION": "This Listing status transition is not allowed.",
+  "INVALID_REVIEW_ACTION": "Invalid review action.",
+  "REVIEW_NOTE_REQUIRED": "Please enter a review note explaining why the Listing was rejected.",
+  "GALLERY_LIMIT_REACHED": "Gallery can contain at most {{max}} photos.",
+  "INVALID_IMAGE_SLOT": "Image slot must be cover or gallery."
 }

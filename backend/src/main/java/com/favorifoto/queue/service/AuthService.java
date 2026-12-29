@@ -45,16 +45,24 @@ public class AuthService {
 
     public record AuthPrincipal(
             long accountId,
-            long studioId,
+            Long studioIdOrNull,
             AccountRole role,
             String displayName,
             String loginId,
             String studioName,
             LocalTime defaultOpenTime,
             LocalTime defaultCloseTime) {
+        public long studioId() {
+            if (studioIdOrNull == null) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                        "Tài khoản Quản trị nền tảng không có ngữ cảnh Studio");
+            }
+            return studioIdOrNull;
+        }
         public boolean isAdmin() { return role.isAdmin(); }
         public boolean isOwnerAdmin() { return role.isOwnerAdmin(); }
         public boolean isStaff() { return role == AccountRole.STAFF; }
+        public boolean isPlatformAdmin() { return role.isPlatformAdmin(); }
     }
 
     public record AuthResult(String token, AuthPrincipal principal) {}
@@ -77,6 +85,7 @@ public class AuthService {
     private final BookingPackageRepository packages;
     private final RoomThemeRepository themes;
     private final RoomThemeService themeService;
+    private final ListingService listingService;
     private final Clock clock;
     private final Duration ttl;
 
@@ -99,6 +108,7 @@ public class AuthService {
             BookingPackageRepository packages,
             RoomThemeRepository themes,
             RoomThemeService themeService,
+            ListingService listingService,
             Clock clock,
             @Value("${app.session-hours:12}") long ttlHours) {
         this.studios = studios;
@@ -119,6 +129,7 @@ public class AuthService {
         this.packages = packages;
         this.themes = themes;
         this.themeService = themeService;
+        this.listingService = listingService;
         this.clock = clock;
         this.ttl = Duration.ofHours(ttlHours);
     }
@@ -132,6 +143,19 @@ public class AuthService {
     @Transactional
     public Optional<AuthPrincipal> authenticate(String token) {
         return sessions.find(token, ttl).flatMap(info -> {
+            if (info.role() == AccountRole.PLATFORM_ADMIN) {
+                Optional<Account> accOpt = accounts.findById(info.accountId())
+                        .filter(a -> a.isActive() && a.getRole() == AccountRole.PLATFORM_ADMIN && a.getStudioId() == null);
+                if (accOpt.isEmpty()) {
+                    sessions.delete(token);
+                    return Optional.empty();
+                }
+                return Optional.of(toPlatformPrincipal(accOpt.get()));
+            }
+            if (info.studioId() == null) {
+                sessions.delete(token);
+                return Optional.empty();
+            }
             Optional<Account> accOpt = accounts.findByIdAndStudioId(info.accountId(), info.studioId());
             if (accOpt.isEmpty() || !accOpt.get().isActive()) {
                 sessions.delete(token);
@@ -226,6 +250,10 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
                     "Tên đăng nhập hoặc mật khẩu không đúng");
         }
+        if (acc.getRole() == AccountRole.PLATFORM_ADMIN) {
+            String token = sessions.create(acc.getId(), null, acc.getRole(), ttl);
+            return new AuthResult(token, toPlatformPrincipal(acc));
+        }
         Studio studio = studios.findById(acc.getStudioId())
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
                         "Tên đăng nhập hoặc mật khẩu không đúng"));
@@ -244,14 +272,16 @@ public class AuthService {
      */
     @Transactional
     public String changeOwnPassword(AuthPrincipal caller, String currentPassword, String newPassword) {
-        Account acc = accounts.findByIdAndStudioId(caller.accountId(), caller.studioId())
+        Account acc = (caller.isPlatformAdmin()
+                ? accounts.findById(caller.accountId())
+                : accounts.findByIdAndStudioId(caller.accountId(), caller.studioId()))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED",
                         "Vui lòng đăng nhập để tiếp tục"));
         if (currentPassword == null || !PasswordHasher.matches(currentPassword, acc.getPasswordSalt(), acc.getPasswordHash())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD",
                     "Mật khẩu hiện tại không đúng");
         }
-        int minLen = acc.getRole().isAdmin() ? 8 : 6;
+        int minLen = (acc.getRole().isAdmin() || acc.getRole().isPlatformAdmin()) ? 8 : 6;
         validatePassword(newPassword, minLen);
 
         acc.setPasswordSalt(PasswordHasher.newSalt());
@@ -272,6 +302,7 @@ public class AuthService {
         // Delete child rows in explicit dependency order (portable across H2 and PostgreSQL;
         // avoids session.room_id FK violation when deleting Studio + Rooms together).
         themeService.imageKeys(studioId, null).forEach(themeService::deleteImageAfterCommit);
+        listingService.deleteForStudio(studioId);
         sessionEvents.deleteByStudioId(studioId);
         roomReservations.deleteByStudioId(studioId);
         checkouts.deleteByStudioId(studioId);
@@ -311,20 +342,36 @@ public class AuthService {
         out.put("authenticated", true);
         Map<String, Object> acc = new LinkedHashMap<>();
         acc.put("id", p.accountId());
-        acc.put("studioId", p.studioId());
+        acc.put("studioId", p.studioIdOrNull());
         acc.put("loginId", p.loginId());
         acc.put("displayName", p.displayName());
         acc.put("role", p.role().name());
         acc.put("active", true);
         out.put("account", acc);
 
-        Map<String, Object> studio = new LinkedHashMap<>();
-        studio.put("id", p.studioId());
-        studio.put("name", p.studioName());
-        studio.put("defaultOpenTime", HHMM.format(p.defaultOpenTime()));
-        studio.put("defaultCloseTime", HHMM.format(p.defaultCloseTime()));
-        out.put("studio", studio);
+        if (p.isPlatformAdmin() || p.studioIdOrNull() == null) {
+            out.put("studio", null);
+        } else {
+            Map<String, Object> studio = new LinkedHashMap<>();
+            studio.put("id", p.studioIdOrNull());
+            studio.put("name", p.studioName());
+            studio.put("defaultOpenTime", HHMM.format(p.defaultOpenTime()));
+            studio.put("defaultCloseTime", HHMM.format(p.defaultCloseTime()));
+            out.put("studio", studio);
+        }
         return out;
+    }
+
+    private static AuthPrincipal toPlatformPrincipal(Account acc) {
+        return new AuthPrincipal(
+                acc.getId(),
+                null,
+                acc.getRole(),
+                acc.getDisplayName(),
+                acc.getLoginId(),
+                null,
+                null,
+                null);
     }
 
     private static AuthPrincipal toPrincipal(Account acc, Studio studio) {

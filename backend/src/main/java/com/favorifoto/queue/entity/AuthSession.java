@@ -18,7 +18,7 @@ public class AuthSession {
     @Column(name = "account_id", nullable = false)
     private Long accountId;
 
-    @Column(name = "studio_id", nullable = false)
+    @Column(name = "studio_id")
     private Long studioId;
 
     @Enumerated(EnumType.STRING)

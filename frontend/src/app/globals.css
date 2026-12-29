@@ -6164,3 +6164,163 @@ select.native-select option:checked {
   gap: 8px;
   margin-top: 6px;
 }
+
+/* ---- Owner Listing Editor & Platform Admin Moderation Console (Ticket 06) ---- */
+.listing-meta-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.listing-visibility-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.listing-photo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.listing-cover-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.listing-cover-preview img {
+  width: 240px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border, #d6ddd8);
+}
+
+.listing-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.listing-gallery-tile {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border, #d6ddd8);
+}
+
+.listing-gallery-tile img {
+  width: 100%;
+  height: 110px;
+  object-fit: cover;
+  display: block;
+}
+
+.listing-gallery-tile button {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.listing-upload-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px dashed var(--brand, #2f6b47);
+  color: var(--brand, #2f6b47);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.platform-console-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.platform-console-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.platform-console-header h1 {
+  margin: 6px 0 4px;
+  font-size: 1.6rem;
+}
+
+.platform-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.platform-listing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 18px;
+}
+
+.platform-listing-card {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.platform-listing-cover {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  display: block;
+}
+
+.platform-listing-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.platform-listing-body h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.platform-listing-address {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.platform-listing-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink-muted, #516056);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.platform-listing-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 8px;
+}
