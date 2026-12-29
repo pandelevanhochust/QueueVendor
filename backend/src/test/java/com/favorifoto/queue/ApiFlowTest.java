@@ -26,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_test;DB_CLOSE_DELAY=-1",
         "app.public-url=http://test.local"
 })
 class ApiFlowTest {

@@ -34,7 +34,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 @Import(ReusableGuestQrAndLiveQueueTest.TestConfig.class)
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_qr_links_test;DB_CLOSE_DELAY=-1",
         "app.public-url=http://test.local"
 })
 class ReusableGuestQrAndLiveQueueTest {

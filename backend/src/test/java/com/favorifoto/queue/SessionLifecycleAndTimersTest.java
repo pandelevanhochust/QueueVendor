@@ -33,9 +33,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(SessionLifecycleAndTimersTest.TestConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_lifecycle_timers_test;DB_CLOSE_DELAY=-1"
-})
 class SessionLifecycleAndTimersTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

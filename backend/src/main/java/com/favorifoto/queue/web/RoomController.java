@@ -82,7 +82,9 @@ public class RoomController {
                 text(body, "backdropTheme"),
                 boolVal(body, "fixedDuration"),
                 intVal(body, "defaultDurationMinutes"),
-                intVal(body, "displayOrder"));
+                intVal(body, "displayOrder"),
+                intVal(body, "changeoverMinutes"),
+                intVal(body, "maxFixedPerHour"));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -106,7 +108,9 @@ public class RoomController {
                 text(body, "backdropTheme"),
                 boolVal(body, "fixedDuration"),
                 intVal(body, "defaultDurationMinutes"),
-                intVal(body, "displayOrder"));
+                intVal(body, "displayOrder"),
+                intVal(body, "changeoverMinutes"),
+                intVal(body, "maxFixedPerHour"));
     }
 
     @Operation(summary = "Reorder Rooms in the caller's Studio (Admin only)", security = @SecurityRequirement(name = "sessionCookie"))

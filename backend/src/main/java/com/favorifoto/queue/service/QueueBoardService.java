@@ -712,7 +712,7 @@ public class QueueBoardService {
         Instant now = Instant.now(clock);
         boolean changed = false;
         for (Booking b : bookingRepo.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(studioId, day.getId())) {
-            if (b.getSource() == BookingSource.ONLINE && b.getSeenAt() == null && bookingIds.contains(b.getId())) {
+            if (b.getSource() == BookingSource.BOOKING_LINK && b.getSeenAt() == null && bookingIds.contains(b.getId())) {
                 b.setSeenAt(now);
                 bookingRepo.save(b);
                 changed = true;
@@ -832,12 +832,14 @@ public class QueueBoardService {
         out.put("createdById", b.getCreatedById());
         out.put("createdAt", b.getCreatedAt() != null ? b.getCreatedAt().toString() : null);
         out.put("source", b.getSource().name());
+        out.put("type", b.getType().name());
+        out.put("arrivedAt", b.getArrivedAt() != null ? b.getArrivedAt().toString() : null);
         out.put("guestPhone", b.getGuestPhone());
         out.put("packageName", b.getPackageName());
         out.put("priceVnd", b.getPriceVnd());
         out.put("paymentStatus", b.getPaymentStatus().name());
         out.put("paymentRef", b.getPaymentRef());
-        out.put("unseen", b.getSource() == BookingSource.ONLINE && b.getSeenAt() == null);
+        out.put("unseen", b.getSource() == BookingSource.BOOKING_LINK && b.getSeenAt() == null);
         out.put("sessionIds", sessionIds);
         out.put("overrunWarning", overrunWarning);
         return out;
@@ -867,6 +869,9 @@ public class QueueBoardService {
         out.put("themeId", s.getThemeId());
         out.put("themeName", s.getThemeName());
         out.put("status", s.getStatus().name());
+        out.put("calledAt", s.getCalledAt() != null ? s.getCalledAt().toString() : null);
+        out.put("queuePosition", s.getQueuePosition());
+        out.put("missedCalls", s.getMissedCalls());
         out.put("startedAt", s.getStartedAt() != null ? s.getStartedAt().toString() : null);
         out.put("finishedAt", s.getFinishedAt() != null ? s.getFinishedAt().toString() : null);
         out.put("overrideUsed", s.isOverrideUsed());

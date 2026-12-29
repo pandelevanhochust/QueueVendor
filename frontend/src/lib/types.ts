@@ -23,6 +23,8 @@ export interface StudioSettings {
   name: string;
   defaultOpenTime: string;
   defaultCloseTime: string;
+  arrivalWindowMinutes?: number;
+  callTimeoutMinutes?: number;
 }
 
 export type ShiftAction = 'IN' | 'OUT';
@@ -199,6 +201,10 @@ export interface StudioRoom {
   fixedDuration?: boolean;
   /** Minutes one shoot needs, before the multi-shoot total is rounded up. */
   sessionMinMinutes?: number;
+  /** Minutes between Sessions, kept separate from Session length. */
+  changeoverMinutes?: number;
+  /** Maximum Fixed-Time starts offered per clock hour. */
+  maxFixedPerHour?: number;
   themes?: RoomTheme[];
   active: boolean;
   displayOrder: number;
@@ -213,7 +219,8 @@ export interface RoomTheme {
   displayOrder: number;
 }
 
-export type BookingSource = 'STAFF' | 'ONLINE';
+export type BookingSource = 'STAFF' | 'BOOKING_LINK';
+export type BookingType = 'LIVE' | 'FIXED_TIME';
 export type PaymentStatus = 'NOT_REQUIRED' | 'TO_VERIFY' | 'PAID';
 
 export type NavSection = 'queue' | 'shifts' | 'guests' | 'admin';
@@ -233,6 +240,8 @@ export interface BoardBooking {
   sessionIds: number[];
   overrunWarning?: boolean;
   source?: BookingSource;
+  type?: BookingType;
+  arrivedAt?: string | null;
   guestPhone?: string | null;
   packageName?: string | null;
   priceVnd?: number | null;
@@ -264,6 +273,9 @@ export interface BoardSession {
   scheduledEnd: string;
   durationMinutes: number;
   status: SessionStatus;
+  calledAt?: string | null;
+  queuePosition?: number | null;
+  missedCalls?: number;
   startedAt?: string | null;
   finishedAt?: string | null;
   overrideUsed: boolean;

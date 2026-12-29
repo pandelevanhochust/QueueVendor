@@ -315,7 +315,7 @@ public class GuestBookingService {
 
     private static Booking onlineBooking(String phone, String guestName, String packageName, long priceVnd) {
         Booking b = new Booking();
-        b.setSource(BookingSource.ONLINE);
+        b.setSource(BookingSource.BOOKING_LINK);
         b.setGuestPhone(phone);
         b.setGuestName(guestName);
         b.setPackageName(packageName);

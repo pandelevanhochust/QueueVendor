@@ -46,7 +46,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @AutoConfigureMockMvc
 @Import(GuestBookingTest.TestConfig.class)
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_guest_booking_test;DB_CLOSE_DELAY=-1",
         "app.local-media-dir=target/test-media"
 })
 class GuestBookingTest {
@@ -111,7 +110,7 @@ class GuestBookingTest {
 
         JsonNode board = board();
         JsonNode booking = board.at("/bookings/0");
-        assertEquals("ONLINE", booking.path("source").asText());
+        assertEquals("BOOKING_LINK", booking.path("source").asText());
         assertEquals("0901234567", booking.path("guestPhone").asText());
         assertTrue(booking.path("unseen").asBoolean());
         assertEquals(15, board.at("/sessions/0/durationMinutes").asInt());

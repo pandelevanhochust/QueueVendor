@@ -1,7 +1,7 @@
 package com.favorifoto.queue.entity;
 
-/** Who created a Booking: a team member at the counter, or the Guest through the booking link. */
+/** Where a Booking came from: Staff at the counter, or a Guest through the Studio's Booking Link. */
 public enum BookingSource {
     STAFF,
-    ONLINE
+    BOOKING_LINK
 }

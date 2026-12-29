@@ -592,7 +592,7 @@ export function QueueTimeline({
                       {s.overrideUsed ? (
                         <span className="timeline-override-chip">⚡</span>
                       ) : null}
-                      {booking?.source === 'ONLINE' ? (
+                      {booking?.source === 'BOOKING_LINK' ? (
                         <span className="timeline-online-chip">{t('queue:online.chip')}</span>
                       ) : null}
                       {booking?.paymentStatus === 'TO_VERIFY' ? (

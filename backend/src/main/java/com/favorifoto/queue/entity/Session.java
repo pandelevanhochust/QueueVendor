@@ -60,6 +60,15 @@ public class Session {
     @Column(name = "finished_at")
     private Instant finishedAt;
 
+    @Column(name = "called_at")
+    private Instant calledAt;
+
+    @Column(name = "queue_position")
+    private Integer queuePosition;
+
+    @Column(name = "missed_calls", nullable = false)
+    private int missedCalls = 0;
+
     @Column(name = "override_used", nullable = false)
     private boolean overrideUsed = false;
 
@@ -93,6 +102,12 @@ public class Session {
     public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
     public Instant getFinishedAt() { return finishedAt; }
     public void setFinishedAt(Instant finishedAt) { this.finishedAt = finishedAt; }
+    public Instant getCalledAt() { return calledAt; }
+    public void setCalledAt(Instant calledAt) { this.calledAt = calledAt; }
+    public Integer getQueuePosition() { return queuePosition; }
+    public void setQueuePosition(Integer queuePosition) { this.queuePosition = queuePosition; }
+    public int getMissedCalls() { return missedCalls; }
+    public void setMissedCalls(int missedCalls) { this.missedCalls = missedCalls; }
     public boolean isOverrideUsed() { return overrideUsed; }
     public void setOverrideUsed(boolean overrideUsed) { this.overrideUsed = overrideUsed; }
     public Instant getCreatedAt() { return createdAt; }

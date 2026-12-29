@@ -31,6 +31,8 @@ export interface RoomInput {
   defaultDurationMinutes?: number;
   fixedDuration?: boolean;
   displayOrder?: number;
+  changeoverMinutes?: number;
+  maxFixedPerHour?: number;
 }
 
 export interface CreateTaskPayload {
@@ -106,6 +108,8 @@ interface StudioValue {
     name?: string;
     defaultOpenTime?: string;
     defaultCloseTime?: string;
+    arrivalWindowMinutes?: number;
+    callTimeoutMinutes?: number;
   }) => Promise<StudioActionResult<StudioSettings>>;
   createRoom: (payload: RoomInput) => Promise<StudioActionResult<StudioRoom>>;
   updateRoom: (id: number, payload: Partial<RoomInput>) => Promise<StudioActionResult<StudioRoom>>;
