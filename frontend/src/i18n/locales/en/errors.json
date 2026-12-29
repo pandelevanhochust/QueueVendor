@@ -112,5 +112,6 @@
   "INVALID_REVIEW_ACTION": "Invalid review action.",
   "REVIEW_NOTE_REQUIRED": "Please enter a review note explaining why the Listing was rejected.",
   "GALLERY_LIMIT_REACHED": "Gallery can contain at most {{max}} photos.",
-  "INVALID_IMAGE_SLOT": "Image slot must be cover or gallery."
+  "INVALID_IMAGE_SLOT": "Image slot must be cover or gallery.",
+  "BOOKING_APP_DISABLED": "The public Booking App directory is currently unavailable."
 }

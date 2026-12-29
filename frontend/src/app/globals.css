@@ -6324,3 +6324,532 @@ select.native-select option:checked {
   margin-top: auto;
   padding-top: 8px;
 }
+
+/* ---- Ticket 07: Cinema-Style Booking App (/explore) ---- */
+.cinema-stage {
+  min-height: 100vh;
+  background: #0c0e0d;
+  color: #f4f1ea;
+}
+
+.cinema-stage ::selection {
+  background: #e2b659;
+  color: #0c0e0d;
+}
+
+.cinema-stage--centered {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.cinema-shell {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 24px 20px 80px;
+}
+
+.cinema-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #222925;
+}
+
+.cinema-brand,
+.cinema-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #f4f1ea;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.cinema-brand:focus-visible,
+.cinema-back-link:focus-visible,
+.cinema-pill:focus-visible,
+.cinema-btn-primary:focus-visible,
+.cinema-link-secondary:focus-visible,
+.cinema-showtime-pill:focus-visible,
+.cinema-gallery-thumb:focus-visible,
+.cinema-search-input:focus-visible {
+  outline: 2px solid #e2b659;
+  outline-offset: 2px;
+}
+
+.cinema-brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2b659;
+}
+
+.cinema-hero {
+  padding: 40px 0 32px;
+}
+
+.cinema-display-title {
+  margin: 0;
+  font-size: clamp(2rem, 4.2vw, 3.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: #f4f1ea;
+  max-width: 22ch;
+  text-wrap: balance;
+}
+
+.cinema-hero-lead {
+  margin: 14px 0 0;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: #c2bdb2;
+  max-width: 62ch;
+}
+
+.cinema-controls {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cinema-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 480px;
+  padding: 0 14px;
+  height: 48px;
+  border-radius: 12px;
+  background: #151917;
+  border: 1px solid #2b342f;
+  color: #c2bdb2;
+}
+
+.cinema-search-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #f4f1ea;
+  font-size: 0.96rem;
+  outline: none;
+}
+
+.cinema-search-input::placeholder {
+  color: #9e9a90;
+}
+
+.cinema-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cinema-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #2b342f;
+  background: #151917;
+  color: #d6d1c6;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 38px;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.cinema-pill.is-active {
+  background: #e2b659;
+  border-color: #e2b659;
+  color: #0c0e0d;
+}
+
+.cinema-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 24px;
+}
+
+.cinema-poster {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: #151917;
+  border: 1px solid #262e29;
+  overflow: hidden;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+
+.cinema-poster:hover {
+  transform: translateY(-3px);
+  border-color: #4a5950;
+}
+
+.cinema-poster-media {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  background: #1c221f;
+  overflow: hidden;
+}
+
+.cinema-poster-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-poster-fallback {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  background: #1a211d;
+  color: #e2b659;
+  font-size: 3rem;
+  font-weight: 700;
+}
+
+.cinema-live-chip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema-live-chip--inline {
+  position: static;
+}
+
+.cinema-live-chip.is-open {
+  background: #12291c;
+  color: #96e3b3;
+  border: 1px solid #2f6b47;
+}
+
+.cinema-live-chip.is-closed {
+  background: #23201b;
+  color: #dfd5bf;
+  border: 1px solid #443d31;
+}
+
+.cinema-poster-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.cinema-poster-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cinema-poster-head h2 {
+  margin: 0;
+  font-size: 1.22rem;
+  line-height: 1.25;
+}
+
+.cinema-poster-head h2 a {
+  color: #f4f1ea;
+  text-decoration: none;
+}
+
+.cinema-price-tag {
+  color: #e2b659;
+  font-weight: 700;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema-poster-tagline {
+  margin: 0;
+  color: #c2bdb2;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.cinema-poster-location {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #b4afa4;
+  font-size: 0.86rem;
+}
+
+.cinema-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema-theme-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cinema-theme-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1f2521;
+  border: 1px solid #2e3832;
+  color: #d7d3c8;
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.cinema-poster-footer {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #222925;
+}
+
+.cinema-link-secondary {
+  color: #d6d1c6;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.cinema-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: #e2b659;
+  color: #0c0e0d;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  min-height: 40px;
+  transition: background-color 0.16s ease;
+}
+
+.cinema-btn-primary:hover {
+  background: #ecc572;
+}
+
+.cinema-btn-primary--lg {
+  padding: 13px 22px;
+  font-size: 0.98rem;
+  min-height: 48px;
+  width: fit-content;
+}
+
+.cinema-showcase-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 36px;
+  padding: 32px 0 40px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .cinema-showcase-hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cinema-showcase-main-img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid #262e29;
+  display: block;
+}
+
+.cinema-gallery-strip {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.cinema-gallery-thumb {
+  width: 78px;
+  height: 54px;
+  padding: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: #151917;
+  cursor: pointer;
+}
+
+.cinema-gallery-thumb.is-active {
+  border-color: #e2b659;
+}
+
+.cinema-gallery-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cinema-showcase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cinema-showcase-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid #222925;
+  border-bottom: 1px solid #222925;
+}
+
+.cinema-fact-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d6d1c6;
+  font-size: 0.94rem;
+}
+
+.cinema-showcase-desc {
+  margin: 0;
+  color: #c2bdb2;
+  line-height: 1.65;
+  max-width: 65ch;
+}
+
+.cinema-showtimes-section {
+  padding-top: 24px;
+  border-top: 1px solid #222925;
+}
+
+.cinema-section-heading {
+  margin: 0 0 20px;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
+}
+
+.cinema-room-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cinema-room-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px;
+  border-radius: 14px;
+  background: #151917;
+  border: 1px solid #262e29;
+  align-items: center;
+}
+
+@media (max-width: 760px) {
+  .cinema-room-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cinema-room-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cinema-room-head h3 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.cinema-room-desc {
+  margin: 8px 0 10px;
+  color: #c2bdb2;
+  font-size: 0.9rem;
+}
+
+.cinema-showtime-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cinema-showtime-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #b4afa4;
+}
+
+.cinema-showtime-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cinema-showtime-pill {
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: #1d231f;
+  border: 1px solid #354139;
+  color: #f4f1ea;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.88rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.cinema-showtime-pill:hover {
+  background: #e2b659;
+  border-color: #e2b659;
+  color: #0c0e0d;
+}
+
+.cinema-unavailable-box,
+.cinema-empty {
+  max-width: 480px;
+  padding: 32px;
+  border-radius: 16px;
+  background: #151917;
+  border: 1px solid #262e29;
+}
+
+.cinema-unavailable-box h1,
+.cinema-empty h2 {
+  margin: 0 0 10px;
+  font-size: 1.4rem;
+}
+
+.cinema-unavailable-box p,
+.cinema-empty p,
+.cinema-status-copy {
+  margin: 0;
+  color: #c2bdb2;
+  line-height: 1.55;
+}

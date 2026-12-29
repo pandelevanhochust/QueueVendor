@@ -112,5 +112,6 @@
   "INVALID_REVIEW_ACTION": "Hành động kiểm duyệt không hợp lệ.",
   "REVIEW_NOTE_REQUIRED": "Vui lòng nhập lý do từ chối để Chủ Studio chỉnh sửa.",
   "GALLERY_LIMIT_REACHED": "Thư viện ảnh chỉ tối đa {{max}} ảnh.",
-  "INVALID_IMAGE_SLOT": "Vị trí ảnh phải là cover hoặc gallery."
+  "INVALID_IMAGE_SLOT": "Vị trí ảnh phải là cover hoặc gallery.",
+  "BOOKING_APP_DISABLED": "Ứng dụng đặt lịch công khai hiện chưa mở."
 }

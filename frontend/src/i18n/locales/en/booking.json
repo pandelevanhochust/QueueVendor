@@ -76,5 +76,31 @@
   "closed": {
     "title": "Online booking is closed",
     "description": "The Studio is not taking online Bookings right now. You can still visit and get a ticket at the counter."
+  },
+  "explore": {
+    "title": "Now showing in self-photo studios",
+    "subtitle": "Live room wait estimates, themes, and fixed showtimes across approved Favori Foto partner studios.",
+    "searchPlaceholder": "Search studio, theme, or district…",
+    "districtFilterAria": "Filter studios by district",
+    "allDistricts": "All districts",
+    "studiosListAria": "Approved photo studios",
+    "waitRangeShort": "Live wait {{min}}–{{max}} min",
+    "fixedOnlyShort": "Fixed times only",
+    "liveClosedShort": "Live queue closed",
+    "fromPrice": "From {{price}}",
+    "viewShowtimes": "Rooms & showtimes",
+    "bookNow": "Book now",
+    "bookAtStudio": "Book at {{studio}}",
+    "backToDirectory": "All studios",
+    "galleryAria": "Studio gallery",
+    "hoursLine": "Open {{open}}–{{close}} GMT+7",
+    "roomsShowtimesHeading": "Rooms & Live Showtimes",
+    "fixedShowtimesLabel": "Next fixed times",
+    "noFixedSlots": "Live queue or counter walk-in only today",
+    "counterOnly": "Walk-in counter booking only right now.",
+    "emptyTitle": "No matching studios",
+    "emptyDesc": "Try another search keyword or clear your district filter.",
+    "unavailableTitle": "Studio directory is not available",
+    "unavailableDesc": "This discovery page is currently unavailable. If you have a Studio Booking Link, open it directly."
   }
 }
