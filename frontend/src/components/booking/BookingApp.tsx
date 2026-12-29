@@ -8,6 +8,7 @@ import { api, translateApiError } from '@/lib/api';
 import { formatVnd } from '@/lib/money';
 import type {
   BookingPackage,
+  BookingType,
   PublicBookingResult,
   PublicCheckout,
   PublicRoom,
@@ -67,6 +68,7 @@ export function BookingApp({ code }: { code: string }) {
   const [roomId, setRoomId] = useState<number | null>(null);
   const [themeId, setThemeId] = useState<number | null>(null);
   const [packageId, setPackageId] = useState<number | null>(null);
+  const [bookingType, setBookingType] = useState<BookingType>('LIVE');
   const [slots, setSlots] = useState<PublicSlots | null>(null);
   const [start, setStart] = useState<string | null>(null);
 
@@ -161,8 +163,12 @@ export function BookingApp({ code }: { code: string }) {
       setStart(null);
       try {
         const r = await api<PublicSlots>(`${base}/slots?roomId=${forRoom}&packageId=${forPackage}`);
-        if (r.ok) setSlots(r.data);
-        else setError(translateApiError(r));
+        if (r.ok) {
+          setSlots(r.data);
+          if (r.data.liveQueueOpen === false) {
+            setBookingType('FIXED_TIME');
+          }
+        } else setError(translateApiError(r));
       } catch {
         setError(translateApiError({ data: { code: 'NETWORK_ERROR' } }));
       }
@@ -198,7 +204,8 @@ export function BookingApp({ code }: { code: string }) {
   };
 
   const handleBook = async () => {
-    if (submitting || roomId === null || packageId === null || !start) return;
+    if (submitting || roomId === null || packageId === null) return;
+    if (bookingType === 'FIXED_TIME' && !start) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -209,7 +216,8 @@ export function BookingApp({ code }: { code: string }) {
           roomId,
           themeId,
           packageId,
-          scheduledStart: start,
+          bookingType,
+          scheduledStart: bookingType === 'FIXED_TIME' ? start : undefined,
         },
       });
       if (!r.ok) {
@@ -375,7 +383,7 @@ export function BookingApp({ code }: { code: string }) {
                 <button
                   type="button"
                   className={`booking-option ${r.id === roomId ? 'is-selected' : ''}`}
-                  disabled={r.nextStart === null}
+                  disabled={r.nextStart === null && r.liveQueueOpen === false}
                   onClick={() => chooseRoom(r)}
                 >
                   {cover ? (
@@ -387,10 +395,20 @@ export function BookingApp({ code }: { code: string }) {
                     {r.description ? <span>{r.description}</span> : null}
                     <span className="booking-option-meta">
                       {waitingBadge(r.waitingCount)}
+                      {r.liveQueueOpen !== false && r.waitRangeMin != null && r.waitRangeMax != null ? (
+                        <span>
+                          {t('booking:room.waitRange', {
+                            min: r.waitRangeMin,
+                            max: r.waitRangeMax,
+                          })}
+                        </span>
+                      ) : null}
                       <span>
                         {r.nextStart
                           ? t('booking:room.nextStart', { time: r.nextStart })
-                          : t('booking:room.full')}
+                          : r.liveQueueOpen === false
+                            ? t('booking:room.full')
+                            : t('booking:room.liveOnly')}
                       </span>
                     </span>
                   </span>
@@ -456,25 +474,70 @@ export function BookingApp({ code }: { code: string }) {
 
       {step === 'time' && room && pack ? (
         <>
+          <div
+            className="booking-type-toggle"
+            role="group"
+            aria-label={t('booking:time.modeAria')}
+            style={{ marginBottom: 14 }}
+          >
+            <button
+              type="button"
+              className={`booking-type-btn ${bookingType === 'LIVE' ? 'is-active' : ''}`}
+              aria-pressed={bookingType === 'LIVE'}
+              disabled={slots?.liveQueueOpen === false}
+              onClick={() => {
+                setError(null);
+                setBookingType('LIVE');
+              }}
+            >
+              {t('booking:time.liveMode')}
+            </button>
+            <button
+              type="button"
+              className={`booking-type-btn ${bookingType === 'FIXED_TIME' ? 'is-active' : ''}`}
+              aria-pressed={bookingType === 'FIXED_TIME'}
+              onClick={() => {
+                setError(null);
+                setBookingType('FIXED_TIME');
+              }}
+            >
+              {t('booking:time.fixedMode')}
+            </button>
+          </div>
+
           {!slots && !error ? <p role="status">{t('common:status.loading')}</p> : null}
-          {slots && slots.slots.length === 0 ? (
-            <InlineAlert variant="info">{t('booking:time.none')}</InlineAlert>
-          ) : null}
-          {Array.from(slotsByHour, ([hour, list]) => (
-            <div key={hour} className="booking-hour" role="group" aria-label={`${hour}:00`}>
-              {list.map((slot) => (
-                <button
-                  key={slot.start}
-                  type="button"
-                  className={`booking-slot ${slot.start === start ? 'is-selected' : ''}`}
-                  aria-pressed={slot.start === start}
-                  onClick={() => setStart(slot.start)}
-                >
-                  {slot.start}
-                </button>
+
+          {bookingType === 'LIVE' ? (
+            <InlineAlert variant="info">
+              {slots?.liveQueueOpen === false
+                ? t('booking:time.liveClosed')
+                : t('booking:time.liveEstimate', {
+                    min: slots?.waitRangeMin ?? room.waitRangeMin ?? 0,
+                    max: slots?.waitRangeMax ?? room.waitRangeMax ?? 5,
+                  })}
+            </InlineAlert>
+          ) : (
+            <>
+              {slots && slots.slots.length === 0 ? (
+                <InlineAlert variant="info">{t('booking:time.none')}</InlineAlert>
+              ) : null}
+              {Array.from(slotsByHour, ([hour, list]) => (
+                <div key={hour} className="booking-hour" role="group" aria-label={`${hour}:00`}>
+                  {list.map((slot) => (
+                    <button
+                      key={slot.start}
+                      type="button"
+                      className={`booking-slot ${slot.start === start ? 'is-selected' : ''}`}
+                      aria-pressed={slot.start === start}
+                      onClick={() => setStart(slot.start)}
+                    >
+                      {slot.start}
+                    </button>
+                  ))}
+                </div>
               ))}
-            </div>
-          ))}
+            </>
+          )}
 
           <dl className="booking-summary">
             <div>
@@ -490,7 +553,16 @@ export function BookingApp({ code }: { code: string }) {
             </div>
             <div>
               <dt>{t('booking:summary.time')}</dt>
-              <dd>{chosenSlot ? `${chosenSlot.start}–${chosenSlot.end}` : '—'}</dd>
+              <dd>
+                {bookingType === 'LIVE'
+                  ? t('booking:time.liveSummary', {
+                      min: slots?.waitRangeMin ?? room.waitRangeMin ?? 0,
+                      max: slots?.waitRangeMax ?? room.waitRangeMax ?? 5,
+                    })
+                  : chosenSlot
+                    ? `${chosenSlot.start}–${chosenSlot.end}`
+                    : '—'}
+              </dd>
             </div>
             <div>
               <dt>{t('booking:summary.price')}</dt>
@@ -503,7 +575,11 @@ export function BookingApp({ code }: { code: string }) {
           <Button
             type="primary"
             className="touch-btn booking-main-btn"
-            disabled={!start}
+            disabled={
+              bookingType === 'LIVE'
+                ? slots?.liveQueueOpen === false
+                : !start
+            }
             loading={submitting}
             onClick={() => void handleBook()}
           >

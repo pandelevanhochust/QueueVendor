@@ -85,6 +85,13 @@ public class BoardController {
         return queueBoard.recordArrival(caller.studioId(), id, caller.accountId());
     }
 
+    @Operation(summary = "Convert a late FIXED_TIME Booking to LIVE, releasing unstarted reservations and preserving ticket & QR Link", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/bookings/{id}/convert-to-live")
+    public Map<String, Object> convertToLive(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.convertBookingToLive(caller.studioId(), id, caller.accountId());
+    }
+
     @Operation(summary = "Call the next eligible Guest into a Room via R4 (or explicit sessionId with override=true)", security = @SecurityRequirement(name = "sessionCookie"))
     @PostMapping("/api/board/rooms/{roomId}/call-next")
     public Map<String, Object> callNext(

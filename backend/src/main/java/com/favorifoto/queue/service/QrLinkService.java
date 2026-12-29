@@ -52,6 +52,7 @@ public class QrLinkService {
     private final OperatingDayRepository operatingDayRepo;
     private final StudioRepository studioRepo;
     private final QueueBoardService queueBoard;
+    private final QueueSweepService queueSweep;
     private final RoomThemeService roomThemes;
     private final RoomQueueBridge queueBridge;
     private final Clock clock;
@@ -72,6 +73,7 @@ public class QrLinkService {
             OperatingDayRepository operatingDayRepo,
             StudioRepository studioRepo,
             QueueBoardService queueBoard,
+            QueueSweepService queueSweep,
             RoomThemeService roomThemes,
             RoomQueueBridge queueBridge,
             Clock clock) {
@@ -82,6 +84,7 @@ public class QrLinkService {
         this.operatingDayRepo = operatingDayRepo;
         this.studioRepo = studioRepo;
         this.queueBoard = queueBoard;
+        this.queueSweep = queueSweep;
         this.roomThemes = roomThemes;
         this.queueBridge = queueBridge;
         this.clock = clock;
@@ -161,8 +164,9 @@ public class QrLinkService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "QR_LINK_NOT_FOUND",
                         "Không tìm thấy Liên kết QR này"));
 
-        // Ensure ON_AIR -> REMIND transition is always up-to-date even without Staff polling /api/board
+        // Ensure ON_AIR -> REMIND and 1-hour auto-cancel sweeps are up-to-date even without Staff polling /api/board
         day = queueBoard.sweepExpiredOnAirSessions(qrLink.getStudioId(), day, now);
+        day = queueSweep.sweepStudioDay(qrLink.getStudioId(), day, now, false);
 
         Studio studio = studioRepo.findById(qrLink.getStudioId()).orElse(null);
         String studioName = studio != null ? studio.getName() : "Favori Foto";

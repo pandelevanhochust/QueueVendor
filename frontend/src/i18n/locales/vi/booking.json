@@ -14,7 +14,9 @@
   "room": {
     "title": "Chọn phòng chụp",
     "subtitle": "Bạn có thể đặt trước từ {{minutes}} phút.",
-    "nextStart": "Sớm nhất {{time}}",
+    "nextStart": "Giờ cố định sớm nhất {{time}}",
+    "waitRange": "Hàng chờ ~{{min}}–{{max}} phút",
+    "liveOnly": "Đang mở Hàng chờ",
     "full": "Hôm nay đã kín lịch"
   },
   "theme": {
@@ -27,9 +29,15 @@
     "meta": "{{shoots}} lượt chụp · khoảng {{minutes}} phút"
   },
   "time": {
-    "title": "Chọn giờ chụp",
-    "subtitle": "Các giờ sớm hơn được dành cho khách đang có mặt tại Studio.",
-    "none": "Hôm nay không còn giờ trống cho gói này. Bạn thử gói ngắn hơn hoặc phòng khác nhé.",
+    "title": "Chọn hình thức chụp",
+    "subtitle": "Vào Hàng chờ trực tiếp ngay hoặc đặt Giờ cố định (từ {{minutes}} phút tới).",
+    "modeAria": "Hình thức đặt lịch",
+    "liveMode": "Vào Hàng chờ trực tiếp",
+    "fixedMode": "Đặt Giờ cố định",
+    "liveEstimate": "Dự kiến chờ hiện tại: {{min}}–{{max}} phút. Vui lòng báo nhân viên tại quầy khi bạn tới nơi.",
+    "liveSummary": "Hàng chờ trực tiếp (~{{min}}–{{max}} phút)",
+    "liveClosed": "Hàng chờ trực tiếp đã đóng trước giờ đóng cửa. Bạn hãy chọn Giờ cố định hoặc phòng khác nhé.",
+    "none": "Hôm nay không còn giờ cố định trống cho gói này. Bạn thử Hàng chờ trực tiếp, gói ngắn hơn hoặc phòng khác nhé.",
     "book": "Đặt lịch",
     "toPayment": "Tiếp tục thanh toán"
   },

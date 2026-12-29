@@ -24,6 +24,9 @@ public interface BookingCheckoutRepository extends JpaRepository<BookingCheckout
 
     boolean existsByRoomIdAndStatusAndExpiresAtAfter(Long roomId, BookingCheckout.Status status, Instant now);
 
+    List<BookingCheckout> findByStudioIdAndOperatingDayIdAndStatusAndExpiresAtLessThanEqual(
+            long studioId, long operatingDayId, BookingCheckout.Status status, Instant now);
+
     @Modifying
     @Query("delete from BookingCheckout c where c.studioId = :studioId")
     int deleteByStudioId(@Param("studioId") long studioId);

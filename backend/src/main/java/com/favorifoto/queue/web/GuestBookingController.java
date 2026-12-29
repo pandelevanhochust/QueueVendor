@@ -1,6 +1,8 @@
 package com.favorifoto.queue.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.favorifoto.queue.entity.BookingType;
+import com.favorifoto.queue.service.ApiException;
 import com.favorifoto.queue.service.BookingThrottle;
 import com.favorifoto.queue.service.GuestBookingService;
 import com.favorifoto.queue.service.GuestBookingService.BookingRequest;
@@ -59,7 +61,18 @@ public class GuestBookingController {
                 id(body, "roomId"),
                 id(body, "themeId"),
                 id(body, "packageId"),
-                text(body, "scheduledStart"))));
+                text(body, "scheduledStart"),
+                parseBookingType(text(body, "bookingType")))));
+    }
+
+    private static BookingType parseBookingType(String raw) {
+        if (raw == null || raw.isBlank()) return BookingType.FIXED_TIME;
+        try {
+            return BookingType.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_TYPE",
+                    "Loại đặt lượt không hợp lệ");
+        }
     }
 
     @Operation(summary = "Read a Checkout; bank details are present only while the slot is held")

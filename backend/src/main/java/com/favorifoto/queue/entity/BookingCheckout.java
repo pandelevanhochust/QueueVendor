@@ -62,6 +62,10 @@ public class BookingCheckout {
     private String paymentRef;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "booking_type", nullable = false, length = 16)
+    private BookingType bookingType = BookingType.FIXED_TIME;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private Status status = Status.OPEN;
 
@@ -104,6 +108,8 @@ public class BookingCheckout {
     public void setDurationMinutes(int durationMinutes) { this.durationMinutes = durationMinutes; }
     public String getPaymentRef() { return paymentRef; }
     public void setPaymentRef(String paymentRef) { this.paymentRef = paymentRef; }
+    public BookingType getBookingType() { return bookingType; }
+    public void setBookingType(BookingType bookingType) { this.bookingType = bookingType; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
     public Instant getExpiresAt() { return expiresAt; }

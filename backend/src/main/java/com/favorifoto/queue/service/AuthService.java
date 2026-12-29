@@ -73,6 +73,7 @@ public class AuthService {
     private final OperatingDayRepository operatingDays;
     private final RoomRepository rooms;
     private final BookingCheckoutRepository checkouts;
+    private final RoomReservationService roomReservations;
     private final BookingPackageRepository packages;
     private final RoomThemeRepository themes;
     private final RoomThemeService themeService;
@@ -94,6 +95,7 @@ public class AuthService {
             OperatingDayRepository operatingDays,
             RoomRepository rooms,
             BookingCheckoutRepository checkouts,
+            RoomReservationService roomReservations,
             BookingPackageRepository packages,
             RoomThemeRepository themes,
             RoomThemeService themeService,
@@ -113,6 +115,7 @@ public class AuthService {
         this.operatingDays = operatingDays;
         this.rooms = rooms;
         this.checkouts = checkouts;
+        this.roomReservations = roomReservations;
         this.packages = packages;
         this.themes = themes;
         this.themeService = themeService;
@@ -270,6 +273,7 @@ public class AuthService {
         // avoids session.room_id FK violation when deleting Studio + Rooms together).
         themeService.imageKeys(studioId, null).forEach(themeService::deleteImageAfterCommit);
         sessionEvents.deleteByStudioId(studioId);
+        roomReservations.deleteByStudioId(studioId);
         checkouts.deleteByStudioId(studioId);
         packages.deleteByStudioId(studioId);
         qrLinks.deleteByStudioId(studioId);

@@ -183,6 +183,22 @@ export function SessionDetailModal({
     }
   };
 
+  const handleConvertToLive = async () => {
+    const bid = booking?.id ?? session.bookingId;
+    setActionError(null);
+    setBusyAction('convert-to-live');
+    try {
+      const res = await board.convertToLive(bid);
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:actions.convertToLive'));
+        return;
+      }
+      notify.warning(t('queue:liveQueue.missedCallToast', { ticket }));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleMissedCall = async () => {
     setActionError(null);
     setBusyAction('missed-call');
@@ -644,6 +660,17 @@ export function SessionDetailModal({
                 </Button>
               </>
             )}
+            {bookingType === 'FIXED_TIME' && !isCalled ? (
+              <Button
+                className="touch-btn"
+                loading={busyAction === 'convert-to-live'}
+                disabled={isBusy}
+                onClick={() => void handleConvertToLive()}
+                data-testid="convert-to-live-btn"
+              >
+                {t('queue:actions.convertToLive')}
+              </Button>
+            ) : null}
             <Button
               className="touch-btn"
               disabled={isBusy}
