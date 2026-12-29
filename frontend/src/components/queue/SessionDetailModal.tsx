@@ -143,6 +143,78 @@ export function SessionDetailModal({
   };
 
   const isBusy = busyAction !== null;
+  const bookingType = booking?.type ?? session.bookingType ?? 'FIXED_TIME';
+  const isArrived = Boolean(booking?.arrivedAt ?? session.arrivedAt);
+  const isCalled = session.status === 'WAITING' && Boolean(session.calledAt);
+
+  const handleRecordArrival = async () => {
+    const bid = booking?.id ?? session.bookingId;
+    setActionError(null);
+    setBusyAction('arrival');
+    try {
+      const res = await board.recordArrival(bid);
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:actions.recordArrival'));
+        return;
+      }
+      notify.success(t('queue:liveQueue.arrivedToast', { ticket }));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCallGuest = async (override: boolean) => {
+    setActionError(null);
+    setBusyAction(override ? 'override-call' : 'call');
+    try {
+      const res = await board.callNext(session.roomId, {
+        sessionId: session.id,
+        override,
+      });
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:actions.callGuest'));
+        return;
+      }
+      notify.success(
+        t('queue:liveQueue.calledToast', { ticket, room: session.roomName }),
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleMissedCall = async () => {
+    setActionError(null);
+    setBusyAction('missed-call');
+    try {
+      const res = await board.missedCall(session.id);
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:actions.missedCall'));
+        return;
+      }
+      notify.warning(t('queue:liveQueue.missedCallToast', { ticket }));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleFinishAndCallNext = async () => {
+    setActionError(null);
+    setConfirmKind(null);
+    setBusyAction('finish-next');
+    try {
+      const res = await board.finishSession(session.id, { callNext: true });
+      if (!res.ok) {
+        setActionError(res.error ?? t('queue:actions.finishAndCallNext'));
+        return;
+      }
+      notify.success(
+        t('queue:sessionDetail.finishedToast', { ticket, guest: guestName }),
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const handleStart = async () => {
     setActionError(null);
@@ -278,6 +350,30 @@ export function SessionDetailModal({
               <span aria-hidden="true">{statusMeta.icon}</span>
               {t(`queue:statuses.${statusMeta.key}`)}
             </span>
+            <span className="meta-pill">
+              {bookingType === 'LIVE'
+                ? t('queue:bookingTypes.live')
+                : t('queue:bookingTypes.fixedTime')}
+            </span>
+            <span
+              className={`status-badge ${isArrived ? 'status-badge--available' : 'status-badge--waiting'}`}
+            >
+              {isArrived ? t('queue:liveQueue.arrived') : t('queue:liveQueue.notArrived')}
+            </span>
+            {isCalled ? (
+              <span
+                className={`status-badge ${session.callTimedOut ? 'status-badge--remind' : 'status-badge--on-air'}`}
+              >
+                {session.callTimedOut
+                  ? t('queue:liveQueue.callTimedOut')
+                  : t('queue:liveQueue.called')}
+              </span>
+            ) : null}
+            {session.arrivalWindowExpired ? (
+              <span className="status-badge status-badge--remind">
+                {t('queue:liveQueue.arrivalWindowClosed')}
+              </span>
+            ) : null}
             {session.overrideUsed ? (
               <span className="status-badge status-badge--override">
                 <span aria-hidden="true">⚡</span> {t('queue:sessionDetail.overrideBadge')}
@@ -491,15 +587,63 @@ export function SessionDetailModal({
         {/* Lifecycle Action Buttons (with loading guards) */}
         {session.status === 'WAITING' ? (
           <div className="session-lifecycle-actions" role="group" aria-label={t('queue:sessionDetail.selectedSession')}>
-            <Button
-              type="primary"
-              className="touch-btn"
-              loading={busyAction === 'start'}
-              disabled={isBusy}
-              onClick={() => void handleStart()}
-            >
-              {t('queue:actions.start')}
-            </Button>
+            {!isArrived ? (
+              <Button
+                type="primary"
+                className="touch-btn"
+                loading={busyAction === 'arrival'}
+                disabled={isBusy}
+                onClick={() => void handleRecordArrival()}
+                data-testid="record-arrival-btn"
+              >
+                {t('queue:actions.recordArrival')}
+              </Button>
+            ) : !isCalled ? (
+              <>
+                <Button
+                  type="primary"
+                  className="touch-btn"
+                  loading={busyAction === 'call'}
+                  disabled={isBusy}
+                  onClick={() => void handleCallGuest(true)}
+                  data-testid="call-guest-btn"
+                >
+                  {t('queue:actions.callGuest')}
+                </Button>
+                <Button
+                  className="touch-btn"
+                  loading={busyAction === 'start'}
+                  disabled={isBusy}
+                  onClick={() => void handleStart()}
+                >
+                  {t('queue:actions.start')}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="primary"
+                  className="touch-btn"
+                  loading={busyAction === 'start'}
+                  disabled={isBusy}
+                  onClick={() => void handleStart()}
+                >
+                  {t('queue:actions.start')}
+                </Button>
+                <Button
+                  danger
+                  className="touch-btn"
+                  loading={busyAction === 'missed-call'}
+                  disabled={isBusy}
+                  onClick={() => void handleMissedCall()}
+                  data-testid="missed-call-btn"
+                >
+                  {bookingType === 'FIXED_TIME'
+                    ? t('queue:actions.convertToLive')
+                    : t('queue:actions.missedCall')}
+                </Button>
+              </>
+            )}
             <Button
               className="touch-btn"
               disabled={isBusy}
@@ -539,6 +683,14 @@ export function SessionDetailModal({
           <div className="session-lifecycle-actions" role="group" aria-label={t('queue:sessionDetail.selectedSession')}>
             <Button
               type="primary"
+              className="touch-btn"
+              loading={busyAction === 'finish-next'}
+              disabled={isBusy}
+              onClick={() => void handleFinishAndCallNext()}
+            >
+              {t('queue:actions.finishAndCallNext')}
+            </Button>
+            <Button
               className="touch-btn"
               disabled={isBusy}
               onClick={() => {

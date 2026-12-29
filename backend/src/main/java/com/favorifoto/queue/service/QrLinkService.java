@@ -1,6 +1,8 @@
 package com.favorifoto.queue.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.favorifoto.queue.domain.scheduler.RoomScheduler;
+import com.favorifoto.queue.domain.scheduler.RoomScheduler.WaitRange;
 import com.favorifoto.queue.entity.Booking;
 import com.favorifoto.queue.entity.OperatingDay;
 import com.favorifoto.queue.entity.QrLink;
@@ -14,6 +16,7 @@ import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.StudioRepository;
+import com.favorifoto.queue.service.RoomQueueBridge.RoomEvaluation;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,6 +53,7 @@ public class QrLinkService {
     private final StudioRepository studioRepo;
     private final QueueBoardService queueBoard;
     private final RoomThemeService roomThemes;
+    private final RoomQueueBridge queueBridge;
     private final Clock clock;
 
     public record QrLinkIssuance(
@@ -69,6 +73,7 @@ public class QrLinkService {
             StudioRepository studioRepo,
             QueueBoardService queueBoard,
             RoomThemeService roomThemes,
+            RoomQueueBridge queueBridge,
             Clock clock) {
         this.qrLinkRepo = qrLinkRepo;
         this.bookingRepo = bookingRepo;
@@ -78,6 +83,7 @@ public class QrLinkService {
         this.studioRepo = studioRepo;
         this.queueBoard = queueBoard;
         this.roomThemes = roomThemes;
+        this.queueBridge = queueBridge;
         this.clock = clock;
     }
 
@@ -174,15 +180,25 @@ public class QrLinkService {
             }
         }
 
-        // Load active Sessions strictly within qrLink.studioId and this OperatingDay, filtered to relevant Rooms only
+        // Load active Sessions strictly within qrLink.studioId and this OperatingDay
+        List<Session> dayActive = sessionRepo.findByStudioIdAndOperatingDayIdAndStatusIn(
+                qrLink.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
         Map<Long, List<Session>> activeByRoom = new HashMap<>();
-        if (!relevantRoomIds.isEmpty()) {
-            List<Session> dayActive = sessionRepo.findByStudioIdAndOperatingDayIdAndStatusIn(
-                    qrLink.getStudioId(), day.getId(), SessionStatus.ACTIVE_STATUSES);
-            for (Session s : dayActive) {
-                if (relevantRoomIds.contains(s.getRoomId())) {
-                    activeByRoom.computeIfAbsent(s.getRoomId(), k -> new ArrayList<>()).add(s);
-                }
+        for (Session s : dayActive) {
+            if (relevantRoomIds.contains(s.getRoomId())) {
+                activeByRoom.computeIfAbsent(s.getRoomId(), k -> new ArrayList<>()).add(s);
+            }
+        }
+        Map<Long, Booking> dayBookingsById = new HashMap<>();
+        for (Booking b : bookingRepo.findByStudioIdAndOperatingDayIdOrderByTicketNumberAscIdAsc(
+                qrLink.getStudioId(), day.getId())) {
+            dayBookingsById.put(b.getId(), b);
+        }
+        Map<Long, RoomEvaluation> evalByRoom = new HashMap<>();
+        for (Long rid : relevantRoomIds) {
+            Room r = roomsById.get(rid);
+            if (r != null) {
+                evalByRoom.put(rid, queueBridge.evaluateRoom(studio, day, r, dayBookingsById, dayActive, now));
             }
         }
 
@@ -192,6 +208,10 @@ public class QrLinkService {
             Room room = roomsById.get(s.getRoomId());
             QueueEstimate est = computeQueueEstimate(
                     s, activeByRoom.getOrDefault(s.getRoomId(), List.of()), dayDate, now);
+            RoomEvaluation eval = evalByRoom.get(s.getRoomId());
+            WaitRange waitRange = (s.getStatus() == SessionStatus.WAITING && eval != null)
+                    ? RoomScheduler.waitEstimateForSession(s.getId(), eval.state(), eval.stats())
+                    : new WaitRange(0, 0);
 
             int endMin = s.getScheduledStart().getHour() * 60 + s.getScheduledStart().getMinute() + s.getDurationMinutes();
             Map<String, Object> sv = new LinkedHashMap<>();
@@ -209,10 +229,14 @@ public class QrLinkService {
             sv.put("scheduledEnd", formatMinutes(endMin));
             sv.put("durationMinutes", s.getDurationMinutes());
             sv.put("status", s.getStatus().name());
+            sv.put("calledAt", s.getCalledAt() != null ? s.getCalledAt().toString() : null);
+            sv.put("isCalled", s.getStatus() == SessionStatus.WAITING && s.getCalledAt() != null);
             sv.put("startedAt", s.getStartedAt() != null ? s.getStartedAt().toString() : null);
             sv.put("finishedAt", s.getFinishedAt() != null ? s.getFinishedAt().toString() : null);
             sv.put("queuePosition", est.turnsAhead());
             sv.put("estimatedWaitMinutes", est.estimatedWaitMinutes());
+            sv.put("waitRangeMin", waitRange.minMinutes());
+            sv.put("waitRangeMax", waitRange.maxMinutes());
             sessionViews.add(sv);
         }
 
@@ -226,6 +250,10 @@ public class QrLinkService {
         bookingView.put("id", booking.getId());
         bookingView.put("ticketNumber", booking.getTicketNumber());
         bookingView.put("guestName", booking.getGuestName());
+        bookingView.put("type", booking.getType().name());
+        bookingView.put("arrived", booking.getArrivedAt() != null);
+        bookingView.put("arrivedAt", booking.getArrivedAt() != null ? booking.getArrivedAt().toString() : null);
+        bookingView.put("arrivalWindowMinutes", studio != null ? studio.getArrivalWindowMinutes() : 5);
         bookingView.put("overallStatus", overallStatus.name());
         bookingView.put("activeSessionId", activeSessionId);
         bookingView.put("allSessionsFinished", allSessionsFinished);

@@ -7,7 +7,7 @@ import { useBoard } from '@/context/BoardContext';
 import { useNotify } from '@/lib/notify';
 import { MAX_SHOOTS, minutesForShoots } from '@/lib/duration';
 import { addMinutesHHmm, minutesToHHmm, timeMinutes } from '@/lib/time';
-import type { BoardBooking, StudioRoom } from '@/lib/types';
+import type { BoardBooking, BookingType, StudioRoom } from '@/lib/types';
 import { Frame } from '../Frame';
 import { InlineAlert } from '../InlineAlert';
 
@@ -59,6 +59,7 @@ export function CreateBookingModal({
 
   const findRoom = (id: number) => rooms.find((r) => r.id === id) ?? rooms[0];
 
+  const [bookingType, setBookingType] = useState<BookingType>('FIXED_TIME');
   const [guestName, setGuestName] = useState('');
   const [staffNote, setStaffNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -137,7 +138,7 @@ export function CreateBookingModal({
       setError(t('queue:bookingModal.noRoomsError'));
       return;
     }
-    if (segments.some((s) => !s.scheduledStart)) {
+    if (bookingType === 'FIXED_TIME' && segments.some((s) => !s.scheduledStart)) {
       setError(t('errors:INVALID_TIME_FORMAT'));
       return;
     }
@@ -159,9 +160,10 @@ export function CreateBookingModal({
       const res = await board.createBooking({
         guestName: guestName.trim(),
         staffNote: staffNote.trim(),
+        type: bookingType,
         segments: segments.map((s) => ({
           roomId: s.roomId,
-          scheduledStart: s.scheduledStart,
+          scheduledStart: bookingType === 'LIVE' ? undefined : s.scheduledStart,
           durationMinutes: s.durationMinutes,
           shootCount: s.shootCount,
           themeId: s.themeId,
@@ -205,6 +207,39 @@ export function CreateBookingModal({
     >
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="booking-modal-form">
         {error ? <InlineAlert variant="error">{error}</InlineAlert> : null}
+
+        <div className="field-group">
+          <label>{t('queue:bookingModal.bookingTypeLabel')}</label>
+          <div className="booking-type-toggle" role="group" aria-label={t('queue:bookingModal.bookingTypeLabel')}>
+            <button
+              type="button"
+              className={`booking-type-btn ${bookingType === 'FIXED_TIME' ? 'is-active' : ''}`}
+              aria-pressed={bookingType === 'FIXED_TIME'}
+              onClick={() => {
+                setError(null);
+                setBookingType('FIXED_TIME');
+              }}
+            >
+              {t('queue:bookingTypes.fixedTime')}
+            </button>
+            <button
+              type="button"
+              className={`booking-type-btn ${bookingType === 'LIVE' ? 'is-active' : ''}`}
+              aria-pressed={bookingType === 'LIVE'}
+              onClick={() => {
+                setError(null);
+                setBookingType('LIVE');
+              }}
+            >
+              {t('queue:bookingTypes.live')}
+            </button>
+          </div>
+          <p className="field-hint">
+            {bookingType === 'LIVE'
+              ? t('queue:bookingModal.liveTypeHint')
+              : t('queue:bookingModal.fixedTypeHint')}
+          </p>
+        </div>
 
         <div className="booking-guest-grid">
           <div className="field-group">
@@ -344,20 +379,22 @@ export function CreateBookingModal({
                     </select>
                   </div>
 
-                  <div className="field-group">
-                    <label htmlFor={`booking-seg-start-${idx}`}>
-                      {t('queue:bookingModal.startTimeLabel', { index: num })}
-                    </label>
-                    <input
-                      id={`booking-seg-start-${idx}`}
-                      type="time"
-                      className="native-select"
-                      min={openTime}
-                      max={closeTime}
-                      value={seg.scheduledStart}
-                      onChange={(e) => updateSegment(idx, { scheduledStart: e.target.value })}
-                    />
-                  </div>
+                  {bookingType === 'FIXED_TIME' ? (
+                    <div className="field-group">
+                      <label htmlFor={`booking-seg-start-${idx}`}>
+                        {t('queue:bookingModal.startTimeLabel', { index: num })}
+                      </label>
+                      <input
+                        id={`booking-seg-start-${idx}`}
+                        type="time"
+                        className="native-select"
+                        min={openTime}
+                        max={closeTime}
+                        value={seg.scheduledStart}
+                        onChange={(e) => updateSegment(idx, { scheduledStart: e.target.value })}
+                      />
+                    </div>
+                  ) : null}
 
                   <div className="field-group">
                     <label htmlFor={`booking-seg-duration-${idx}`}>

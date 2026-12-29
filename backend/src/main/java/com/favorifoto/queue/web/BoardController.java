@@ -1,6 +1,8 @@
 package com.favorifoto.queue.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.favorifoto.queue.entity.BookingType;
+import com.favorifoto.queue.service.ApiException;
 import com.favorifoto.queue.service.AuthService.AuthPrincipal;
 import com.favorifoto.queue.service.QueueBoardService;
 import com.favorifoto.queue.service.BookingPlacement.SegmentInput;
@@ -65,13 +67,36 @@ public class BoardController {
     public ResponseEntity<Map<String, Object>> book(@RequestBody JsonNode body, HttpServletRequest req) {
         AuthPrincipal caller = auth.requireAuthenticated(req);
         List<SegmentInput> segments = parseSegments(body);
+        BookingType type = parseBookingType(text(body, "type"));
         Map<String, Object> result = queueBoard.createBooking(
                 caller.studioId(),
                 caller.accountId(),
                 text(body, "guestName"),
                 text(body, "staffNote"),
+                type,
                 segments);
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
+    }
+
+    @Operation(summary = "Record a Guest's Arrival at the Studio counter (idempotent)", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/bookings/{id}/arrival")
+    public Map<String, Object> recordArrival(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.recordArrival(caller.studioId(), id, caller.accountId());
+    }
+
+    @Operation(summary = "Call the next eligible Guest into a Room via R4 (or explicit sessionId with override=true)", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/rooms/{roomId}/call-next")
+    public Map<String, Object> callNext(
+            @PathVariable long roomId,
+            @RequestBody(required = false) JsonNode body,
+            HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        Long sessionId = body != null && body.has("sessionId") && body.get("sessionId").canConvertToLong()
+                ? body.get("sessionId").asLong()
+                : null;
+        boolean override = body != null && body.path("override").asBoolean(false);
+        return queueBoard.callNext(caller.studioId(), roomId, sessionId, override, caller.accountId());
     }
 
     @Operation(summary = "Start the earliest eligible WAITING Session in a Room (WAITING -> ON_AIR)", security = @SecurityRequirement(name = "sessionCookie"))
@@ -84,10 +109,10 @@ public class BoardController {
     @PostMapping("/api/board/sessions/{id}/start")
     public Map<String, Object> startSession(@PathVariable long id, HttpServletRequest req) {
         AuthPrincipal caller = auth.requireAuthenticated(req);
-        return queueBoard.startSession(caller.studioId(), id);
+        return queueBoard.startSession(caller.studioId(), id, caller.accountId());
     }
 
-    @Operation(summary = "Finish an ON_AIR or REMIND Session (-> DONE); idempotent when already DONE", security = @SecurityRequirement(name = "sessionCookie"))
+    @Operation(summary = "Finish an ON_AIR or REMIND Session (-> DONE), optionally chaining Call Next; idempotent when already DONE", security = @SecurityRequirement(name = "sessionCookie"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.SessionActionResponse.class))),
             @ApiResponse(responseCode = "401", content = @Content(schema = @Schema(implementation = ApiModels.Error.class))),
@@ -95,9 +120,27 @@ public class BoardController {
             @ApiResponse(responseCode = "409", content = @Content(schema = @Schema(implementation = ApiModels.Error.class)))
     })
     @PostMapping("/api/board/sessions/{id}/finish")
-    public Map<String, Object> finishSession(@PathVariable long id, HttpServletRequest req) {
+    public Map<String, Object> finishSession(
+            @PathVariable long id,
+            @RequestBody(required = false) JsonNode body,
+            HttpServletRequest req) {
         AuthPrincipal caller = auth.requireAuthenticated(req);
-        return queueBoard.finishSession(caller.studioId(), id);
+        boolean callNext = body != null && body.path("callNext").asBoolean(false);
+        return queueBoard.finishSession(caller.studioId(), id, callNext, caller.accountId());
+    }
+
+    @Operation(summary = "Handle Missed Call on a currently called Session (R5: +2 places/NO_SHOW for LIVE; Convert to Live for FIXED_TIME)", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/sessions/{id}/missed-call")
+    public Map<String, Object> missedCall(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.missedCall(caller.studioId(), id, caller.accountId());
+    }
+
+    @Operation(summary = "Undo a Staff queue action within 30 seconds if no later dependent event occurred", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/session-events/{id}/undo")
+    public Map<String, Object> undoSessionEvent(@PathVariable long id, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return queueBoard.undoSessionEvent(caller.studioId(), id, caller.accountId());
     }
 
     @Operation(summary = "Cancel a WAITING Session (WAITING -> CANCELED); frees slot and unblocks later Sessions", security = @SecurityRequirement(name = "sessionCookie"))
@@ -219,6 +262,16 @@ public class BoardController {
             out.add(new SegmentInput(roomId, start, duration, shoots, themeId));
         }
         return out;
+    }
+
+    private static BookingType parseBookingType(String raw) {
+        if (raw == null || raw.isBlank()) return BookingType.FIXED_TIME;
+        try {
+            return BookingType.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOOKING_TYPE",
+                    "Loại đặt lịch không hợp lệ (chỉ chấp nhận LIVE hoặc FIXED_TIME)");
+        }
     }
 
     private static String text(JsonNode body, String field) {

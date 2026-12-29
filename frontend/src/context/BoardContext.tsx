@@ -16,10 +16,13 @@ import type {
   BoardHold,
   BoardSession,
   BookingSegmentInput,
+  BookingType,
   NextGuestReminder,
   OperatingDay,
   QueueBoardSnapshot,
+  RoomQueueState,
   StudioRoom,
+  UndoableEvent,
 } from '@/lib/types';
 import { useAuth } from './AuthContext';
 import { useStudio } from './StudioContext';
@@ -60,6 +63,8 @@ interface BoardValue {
   rooms: StudioRoom[];
   bookings: BoardBooking[];
   sessions: BoardSession[];
+  roomQueueStates: RoomQueueState[];
+  latestUndoableEvent: UndoableEvent | null;
   holds: BoardHold[];
   nextGuestReminders: NextGuestReminder[];
   overrunBookingIds: number[];
@@ -71,10 +76,21 @@ interface BoardValue {
   createBooking: (payload: {
     guestName?: string;
     staffNote?: string;
+    type?: BookingType;
     segments: BookingSegmentInput[];
   }) => Promise<CreateBookingResult>;
+  recordArrival: (bookingId: number) => Promise<SessionActionResult>;
+  callNext: (
+    roomId: number,
+    options?: { sessionId?: number; override?: boolean },
+  ) => Promise<SessionActionResult>;
   startSession: (sessionId: number) => Promise<SessionActionResult>;
-  finishSession: (sessionId: number) => Promise<SessionActionResult>;
+  finishSession: (
+    sessionId: number,
+    options?: { callNext?: boolean },
+  ) => Promise<SessionActionResult>;
+  missedCall: (sessionId: number) => Promise<SessionActionResult>;
+  undoEvent: (eventId: number) => Promise<SessionActionResult>;
   cancelSession: (sessionId: number) => Promise<SessionActionResult>;
   noShowSession: (sessionId: number) => Promise<SessionActionResult>;
   moveSession: (
@@ -106,6 +122,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [bookings, setBookings] = useState<BoardBooking[]>([]);
   const [sessions, setSessions] = useState<BoardSession[]>([]);
+  const [roomQueueStates, setRoomQueueStates] = useState<RoomQueueState[]>([]);
+  const [latestUndoableEvent, setLatestUndoableEvent] = useState<UndoableEvent | null>(null);
   const [focusedBookingId, focusBooking] = useState<number | null>(null);
   const [holds, setHolds] = useState<BoardHold[]>([]);
   const [nextGuestReminders, setNextGuestReminders] = useState<NextGuestReminder[]>([]);
@@ -129,6 +147,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const adoptDerivedSignals = useCallback((snap: QueueBoardSnapshot) => {
+    if (Array.isArray(snap.roomQueueStates)) {
+      setRoomQueueStates(snap.roomQueueStates);
+    }
+    if ('latestUndoableEvent' in snap) {
+      setLatestUndoableEvent(snap.latestUndoableEvent ?? null);
+    }
     if (Array.isArray(snap.nextGuestReminders)) {
       setNextGuestReminders(snap.nextGuestReminders);
     }
@@ -227,6 +251,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setBookings([]);
       setSessions([]);
+      setRoomQueueStates([]);
+      setLatestUndoableEvent(null);
       setHolds([]);
       setNextGuestReminders([]);
       setOverrunBookingIds([]);
@@ -392,13 +418,35 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [adoptSnapshot, syncNow],
   );
 
+  const recordArrival = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/arrival`),
+    [runSessionAction],
+  );
+
+  const callNext = useCallback(
+    (roomId: number, options?: { sessionId?: number; override?: boolean }) =>
+      runSessionAction(`/api/board/rooms/${roomId}/call-next`, options ?? {}),
+    [runSessionAction],
+  );
+
   const startSession = useCallback(
     (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/start`),
     [runSessionAction],
   );
 
   const finishSession = useCallback(
-    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/finish`),
+    (sessionId: number, options?: { callNext?: boolean }) =>
+      runSessionAction(`/api/board/sessions/${sessionId}/finish`, options ?? {}),
+    [runSessionAction],
+  );
+
+  const missedCall = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/missed-call`),
+    [runSessionAction],
+  );
+
+  const undoEvent = useCallback(
+    (eventId: number) => runSessionAction(`/api/board/session-events/${eventId}/undo`),
     [runSessionAction],
   );
 
@@ -472,6 +520,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      roomQueueStates,
+      latestUndoableEvent,
       holds,
       nextGuestReminders,
       overrunBookingIds,
@@ -481,8 +531,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       clockOffsetMs,
       syncNow,
       createBooking,
+      recordArrival,
+      callNext,
       startSession,
       finishSession,
+      missedCall,
+      undoEvent,
       cancelSession,
       noShowSession,
       moveSession,
@@ -499,6 +553,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      roomQueueStates,
+      latestUndoableEvent,
       holds,
       nextGuestReminders,
       overrunBookingIds,
@@ -508,8 +564,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       clockOffsetMs,
       syncNow,
       createBooking,
+      recordArrival,
+      callNext,
       startSession,
       finishSession,
+      missedCall,
+      undoEvent,
       cancelSession,
       noShowSession,
       moveSession,

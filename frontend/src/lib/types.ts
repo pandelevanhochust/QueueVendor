@@ -266,6 +266,8 @@ export interface BoardSession {
   bookingId: number;
   ticketNumber: number | null;
   guestName: string;
+  bookingType?: BookingType;
+  arrivedAt?: string | null;
   roomId: number;
   roomName: string;
   sequenceOrder: number;
@@ -280,10 +282,45 @@ export interface BoardSession {
   finishedAt?: string | null;
   overrideUsed: boolean;
   overrunWarning?: boolean;
+  arrivalWindowExpired?: boolean;
+  callTimedOut?: boolean;
   shootCount?: number;
   themeId?: number | null;
   themeName?: string | null;
   createdAt?: string | null;
+}
+
+export type CallDecisionKind =
+  | 'ROOM_OCCUPIED'
+  | 'CALL'
+  | 'HOLD_FOR_FIXED'
+  | 'FIXED_WINDOW_CLOSED'
+  | 'IDLE';
+
+export interface RoomQueueState {
+  roomId: number;
+  decisionKind: CallDecisionKind;
+  recommendedSessionId: number | null;
+  recommendedBookingId: number | null;
+  recommendedTicketNumber: number | null;
+  calledSessionId: number | null;
+  callTimedOut: boolean;
+  waitRangeMin: number;
+  waitRangeMax: number;
+  acceptsLiveBooking: boolean;
+  liveQueueEndMinute: number;
+}
+
+export interface UndoableEvent {
+  id: number;
+  action: string;
+  roomId: number | null;
+  bookingId: number | null;
+  sessionId: number | null;
+  ticketNumber: number | null;
+  guestName: string | null;
+  createdAt: string;
+  expiresAt: string;
 }
 
 export interface NextGuestReminder {
@@ -305,6 +342,8 @@ export interface QueueBoardSnapshot {
   rooms?: StudioRoom[];
   bookings?: BoardBooking[];
   sessions?: BoardSession[];
+  roomQueueStates?: RoomQueueState[];
+  latestUndoableEvent?: UndoableEvent | null;
   holds?: BoardHold[];
   nextGuestReminders?: NextGuestReminder[];
   overrunBookingIds?: number[];
@@ -316,7 +355,7 @@ export interface QueueBoardSnapshot {
 
 export interface BookingSegmentInput {
   roomId: number;
-  scheduledStart: string;
+  scheduledStart?: string;
   /** Leave out to let the server compute it from the Room and shootCount. */
   durationMinutes?: number;
   shootCount?: number;
@@ -347,16 +386,24 @@ export interface GuestQrSession {
   scheduledEnd: string;
   durationMinutes: number;
   status: SessionStatus;
+  calledAt?: string | null;
+  isCalled?: boolean;
   startedAt: string | null;
   finishedAt: string | null;
   queuePosition: number;
   estimatedWaitMinutes: number;
+  waitRangeMin?: number;
+  waitRangeMax?: number;
 }
 
 export interface GuestQrBooking {
   id: number;
   ticketNumber: number;
   guestName: string;
+  type?: BookingType;
+  arrived?: boolean;
+  arrivedAt?: string | null;
+  arrivalWindowMinutes?: number;
   overallStatus: SessionStatus;
   activeSessionId: number | null;
   allSessionsFinished: boolean;
