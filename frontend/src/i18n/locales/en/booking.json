@@ -64,7 +64,14 @@
     "cancel": "Cancel and change my choice",
     "pickAgain": "Choose another time",
     "expiredTitle": "The holding time has ended",
-    "expired": "If you already sent the transfer (reference {{ref}}), tap \"I have sent the transfer\". We will confirm it if the time is still free."
+    "expired": "If you already sent the transfer (reference {{ref}}), tap \"I have sent the transfer\". We will confirm it if the time is still free.",
+    "expiredStrict": "Your 10-minute payment hold has expired and the slot has been released. If you already transferred funds, please show reference {{ref}} at the counter so our team can assist you.",
+    "verifyingTitle": "Waiting for Studio to confirm payment…",
+    "verifyingDesc": "We received your transfer notice ({{amount}}, ref {{ref}}). This page refreshes automatically and will open your ticket as soon as the Studio confirms.",
+    "checkNow": "Check status now",
+    "rejectedTitle": "Transfer could not be confirmed",
+    "rejectedDesc": "The Studio could not verify transfer {{ref}}. Please check with our counter team or book again.",
+    "rejectedWithReason": "Transfer {{ref}} was not confirmed: {{reason}}"
   },
   "closed": {
     "title": "Online booking is closed",

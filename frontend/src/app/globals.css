@@ -6136,3 +6136,31 @@ select.native-select option:checked {
   flex-wrap: wrap;
   margin-bottom: 10px;
 }
+
+/* ---- Pending Payments Inbox (Ticket 05) ---- */
+.pending-payment-item {
+  list-style: none;
+}
+
+.pending-payment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff9f2;
+  border: 1px solid #f0c99e;
+  font-size: 0.85rem;
+}
+
+.pending-payment-card code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #7c3f00;
+}
+
+.pending-payment-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.favorifoto.queue.entity.BookingType;
 import com.favorifoto.queue.service.ApiException;
 import com.favorifoto.queue.service.AuthService.AuthPrincipal;
+import com.favorifoto.queue.service.GuestBookingService;
 import com.favorifoto.queue.service.QueueBoardService;
 import com.favorifoto.queue.service.BookingPlacement.SegmentInput;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,10 +37,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Queue Board")
 public class BoardController {
     private final QueueBoardService queueBoard;
+    private final GuestBookingService guestBookings;
     private final Auth auth;
 
-    public BoardController(QueueBoardService queueBoard, Auth auth) {
+    public BoardController(QueueBoardService queueBoard, GuestBookingService guestBookings, Auth auth) {
         this.queueBoard = queueBoard;
+        this.guestBookings = guestBookings;
         this.auth = auth;
     }
 
@@ -218,6 +221,37 @@ public class BoardController {
                 text(body, "guestName"),
                 hasStaffNote,
                 text(body, "staffNote"));
+    }
+
+    @Operation(summary = "List online Checkouts awaiting Staff bank-transfer verification", security = @SecurityRequirement(name = "sessionCookie"))
+    @GetMapping("/api/board/checkouts/pending")
+    public Map<String, Object> listPendingCheckouts(HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        return Map.of("pendingCheckouts", guestBookings.listPendingCheckouts(caller.studioId()));
+    }
+
+    @Operation(summary = "Confirm payment on a pending Checkout, atomically promoting its reservation into a PAID Booking on the Queue Board", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/checkouts/{token}/confirm-payment")
+    public Map<String, Object> confirmCheckoutPayment(@PathVariable String token, HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        Map<String, Object> res = new java.util.LinkedHashMap<>(
+                guestBookings.confirmCheckoutPayment(caller.studioId(), token, caller.accountId()));
+        res.put("board", queueBoard.getBoard(caller.studioId(), null));
+        return res;
+    }
+
+    @Operation(summary = "Reject a pending Checkout payment and release its reservation", security = @SecurityRequirement(name = "sessionCookie"))
+    @PostMapping("/api/board/checkouts/{token}/reject-payment")
+    public Map<String, Object> rejectCheckoutPayment(
+            @PathVariable String token,
+            @RequestBody(required = false) JsonNode body,
+            HttpServletRequest req) {
+        AuthPrincipal caller = auth.requireAuthenticated(req);
+        String reason = text(body, "reason");
+        Map<String, Object> res = new java.util.LinkedHashMap<>(
+                guestBookings.rejectCheckoutPayment(caller.studioId(), token, caller.accountId(), reason));
+        res.put("board", queueBoard.getBoard(caller.studioId(), null));
+        return res;
     }
 
     @Operation(summary = "Confirm that an online Guest's bank transfer arrived (TO_VERIFY -> PAID)", security = @SecurityRequirement(name = "sessionCookie"))

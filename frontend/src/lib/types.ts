@@ -336,6 +336,25 @@ export interface NextGuestReminder {
   nextScheduledStart: string;
 }
 
+export interface PendingCheckout {
+  token: string;
+  roomId: number;
+  roomName: string;
+  guestName: string;
+  guestPhone: string;
+  packageName: string;
+  shootCount: number;
+  priceVnd: number;
+  bookingType: BookingType;
+  scheduledStart: string;
+  scheduledEnd: string;
+  durationMinutes: number;
+  paymentRef: string;
+  transferSubmittedAt: string | null;
+  expiresAt: string;
+  createdAt: string;
+}
+
 export interface QueueBoardSnapshot {
   unchanged: boolean;
   operatingDay?: OperatingDay;
@@ -344,6 +363,7 @@ export interface QueueBoardSnapshot {
   sessions?: BoardSession[];
   roomQueueStates?: RoomQueueState[];
   latestUndoableEvent?: UndoableEvent | null;
+  pendingCheckouts?: PendingCheckout[];
   holds?: BoardHold[];
   nextGuestReminders?: NextGuestReminder[];
   overrunBookingIds?: number[];
@@ -629,13 +649,15 @@ export interface PublicSlots {
 }
 
 export interface PublicBookingResult {
-  status: 'BOOKED' | 'AWAITING_PAYMENT';
+  status: 'BOOKED' | 'AWAITING_PAYMENT' | 'AWAITING_VERIFICATION';
   guestToken?: string;
   checkoutToken?: string;
+  expiresAt?: string;
 }
 
 export interface PublicCheckout {
-  status: 'OPEN' | 'EXPIRED' | 'COMPLETED' | 'CANCELED';
+  status: 'OPEN' | 'AWAITING_VERIFICATION' | 'EXPIRED' | 'COMPLETED' | 'CANCELED';
+  bookingType?: BookingType;
   studioName: string;
   bookingCode: string;
   roomName: string;
@@ -644,6 +666,9 @@ export interface PublicCheckout {
   scheduledEnd: string;
   priceVnd: number;
   paymentRef: string;
+  transferSubmittedAt?: string | null;
+  rejectedReason?: string | null;
+  guestToken?: string | null;
   expiresAt: string;
   serverNow: string;
   transfer?: {

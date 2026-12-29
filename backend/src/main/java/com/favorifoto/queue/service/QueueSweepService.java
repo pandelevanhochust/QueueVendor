@@ -143,8 +143,11 @@ public class QueueSweepService {
         }
 
         List<BookingCheckout> expiredCheckouts = checkoutRepo
-                .findByStudioIdAndOperatingDayIdAndStatusAndExpiresAtLessThanEqual(
-                        studioId, day.getId(), BookingCheckout.Status.OPEN, now);
+                .findByStudioIdAndOperatingDayIdAndStatusInAndExpiresAtLessThanEqual(
+                        studioId,
+                        day.getId(),
+                        List.of(BookingCheckout.Status.OPEN, BookingCheckout.Status.AWAITING_VERIFICATION),
+                        now);
 
         if (toCancel.isEmpty() && expiredCheckouts.isEmpty()) {
             return day;
@@ -179,7 +182,9 @@ public class QueueSweepService {
         }
 
         for (BookingCheckout c : expiredCheckouts) {
-            if (c.getStatus() == BookingCheckout.Status.OPEN && !now.isBefore(c.getExpiresAt())) {
+            if ((c.getStatus() == BookingCheckout.Status.OPEN
+                    || c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
+                    && !now.isBefore(c.getExpiresAt())) {
                 c.setStatus(BookingCheckout.Status.CANCELED);
                 checkoutRepo.save(c);
                 roomReservations.releaseForCheckout(c.getToken(), now);

@@ -53,6 +53,7 @@ public class GuestBookingService {
     /** Suggested slots start a little later than the limit, so one does not expire while the Guest is deciding. */
     private static final int LEAD_BUFFER_MINUTES = 2;
     static final int HOLD_MINUTES = 10;
+    static final int VERIFICATION_HOLD_MINUTES = 30;
     private static final int MAX_ACTIVE_PER_PHONE = 3;
     private static final int GRID_MINUTES = 5;
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
@@ -306,48 +307,217 @@ public class GuestBookingService {
         return booked(booking);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<String, Object> checkout(String token) {
         BookingCheckout c = checkouts.findById(token).orElseThrow(GuestBookingService::checkoutNotFound);
-        return toView(c, Instant.now(clock));
+        Instant now = Instant.now(clock);
+        if ((c.getStatus() == BookingCheckout.Status.OPEN
+                || c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
+                && !now.isBefore(c.getExpiresAt())) {
+            OperatingDay day = operatingDays.getOrCreateAndLockToday(c.getStudioId());
+            BookingCheckout fresh = checkouts.findById(token).orElseThrow(GuestBookingService::checkoutNotFound);
+            if ((fresh.getStatus() == BookingCheckout.Status.OPEN
+                    || fresh.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION)
+                    && !now.isBefore(fresh.getExpiresAt())) {
+                fresh.setStatus(BookingCheckout.Status.CANCELED);
+                checkouts.saveAndFlush(fresh);
+                roomReservations.releaseForCheckout(fresh.getToken(), now);
+                day.bumpRevision();
+                operatingDayRepo.saveAndFlush(day);
+            }
+            c = fresh;
+        }
+        return toView(c, now);
     }
 
     /**
-     * The Guest says the transfer was sent. There is no bank feed yet, so the Booking is marked for Staff to verify.
-     * Repeating the call returns the same ticket. A late call still succeeds while the slot is free.
+     * Guest reports the bank transfer was sent (ADR-0005):
+     * - Strict 10-minute expiry on OPEN Checkouts: expired OPEN Checkouts are rejected with 409 CHECKOUT_EXPIRED.
+     * - Moves OPEN -> AWAITING_VERIFICATION (30-min hold), keeps room_reservation intact, and does NOT create
+     *   a Booking or Queue Board entry until Staff confirm payment.
+     * - Safe to repeat while AWAITING_VERIFICATION or after COMPLETED.
      */
     @Transactional
     public Map<String, Object> confirm(String token) {
-        // The day lock comes first: two taps must not both read the Checkout as OPEN.
         long studioId = checkouts.findStudioId(token).orElseThrow(GuestBookingService::checkoutNotFound);
         OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Instant now = Instant.now(clock);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
+
         BookingCheckout c = checkouts.findById(token).orElseThrow(GuestBookingService::checkoutNotFound);
-        if (c.getStatus() == BookingCheckout.Status.COMPLETED) {
+        if (c.getStatus() == BookingCheckout.Status.COMPLETED && c.getBookingId() != null) {
             return booked(bookings.findByIdAndStudioId(c.getBookingId(), studioId)
                     .orElseThrow(GuestBookingService::checkoutNotFound));
         }
+        if (c.getStatus() == BookingCheckout.Status.CANCELED || !c.getOperatingDayId().equals(day.getId())) {
+            throw checkoutExpired(c);
+        }
+        if (!now.isBefore(c.getExpiresAt())) {
+            c.setStatus(BookingCheckout.Status.CANCELED);
+            checkouts.saveAndFlush(c);
+            roomReservations.releaseForCheckout(c.getToken(), now);
+            day.bumpRevision();
+            operatingDayRepo.saveAndFlush(day);
+            throw checkoutExpired(c);
+        }
+        if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION) {
+            return Map.of(
+                    "status", "AWAITING_VERIFICATION",
+                    "checkoutToken", c.getToken(),
+                    "expiresAt", c.getExpiresAt().toString());
+        }
+
+        // Strict transition OPEN -> AWAITING_VERIFICATION (30-min verification hold, off Queue Board)
+        c.setStatus(BookingCheckout.Status.AWAITING_VERIFICATION);
+        c.setTransferSubmittedAt(now);
+        c.setExpiresAt(now.plus(Duration.ofMinutes(VERIFICATION_HOLD_MINUTES)));
+        checkouts.saveAndFlush(c);
+        day.bumpRevision();
+        operatingDayRepo.saveAndFlush(day);
+
+        return Map.of(
+                "status", "AWAITING_VERIFICATION",
+                "checkoutToken", c.getToken(),
+                "expiresAt", c.getExpiresAt().toString());
+    }
+
+    /** Lists Checkouts currently awaiting Staff payment verification on today's Operating Day. */
+    @Transactional
+    public List<Map<String, Object>> listPendingCheckouts(long studioId) {
+        OperatingDay day = operatingDays.getOrCreateToday(studioId);
         Instant now = Instant.now(clock);
-        if (c.getStatus() == BookingCheckout.Status.CANCELED
+        day = queueSweep.sweepStudioDay(studioId, day, now, false);
+        Map<Long, String> roomNames = new HashMap<>();
+        for (Room r : rooms.findByStudioIdOrderByDisplayOrderAscIdAsc(studioId)) {
+            roomNames.put(r.getId(), r.getName());
+        }
+        return checkouts.findPendingVerification(studioId, day.getId(), now).stream()
+                .map(c -> toPendingCheckoutView(c, roomNames.getOrDefault(c.getRoomId(), "")))
+                .toList();
+    }
+
+    /**
+     * Staff confirms bank transfer receipt: atomically promotes room_reservation (checkout_token -> session_id),
+     * creates a PAID BOOKING_LINK Booking + persistent QR Link, marks Checkout COMPLETED, and bumps board revision.
+     */
+    @Transactional
+    public Map<String, Object> confirmCheckoutPayment(long studioId, String token, long staffAccountId) {
+        OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Instant now = Instant.now(clock);
+        day = queueSweep.sweepStudioDay(studioId, day, now, true);
+
+        BookingCheckout c = checkouts.findById(token)
+                .filter(ch -> ch.getStudioId().equals(studioId))
+                .orElseThrow(GuestBookingService::checkoutNotFound);
+
+        if (c.getStatus() == BookingCheckout.Status.COMPLETED && c.getBookingId() != null) {
+            Booking existing = bookings.findByIdAndStudioId(c.getBookingId(), studioId)
+                    .orElseThrow(GuestBookingService::checkoutNotFound);
+            return Map.of("ok", true, "changed", false, "bookingId", existing.getId(),
+                    "ticketNumber", existing.getTicketNumber());
+        }
+        if (c.getStatus() != BookingCheckout.Status.AWAITING_VERIFICATION
                 || !c.getOperatingDayId().equals(day.getId())
-                || !startInstant(day, c.getScheduledStart()).isAfter(now)) {
-            throw slotLost(c);
+                || !now.isBefore(c.getExpiresAt())) {
+            if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && !now.isBefore(c.getExpiresAt())) {
+                c.setStatus(BookingCheckout.Status.CANCELED);
+                checkouts.saveAndFlush(c);
+                roomReservations.releaseForCheckout(c.getToken(), now);
+                day.bumpRevision();
+                operatingDayRepo.saveAndFlush(day);
+            }
+            throw checkoutExpired(c);
         }
-        List<Segment> plan;
-        try {
-            plan = placement.plan(day, List.of(new SegmentInput(c.getRoomId(), HHMM.format(c.getScheduledStart()),
-                    c.getDurationMinutes(), c.getShootCount(), c.getThemeId())), c.getBookingType(), c.getToken(), now);
-        } catch (ApiException e) {
-            throw slotLost(c);
-        }
+
+        List<Segment> plan = placement.plan(
+                day,
+                List.of(new SegmentInput(
+                        c.getRoomId(),
+                        c.getBookingType() == BookingType.FIXED_TIME ? HHMM.format(c.getScheduledStart()) : null,
+                        c.getDurationMinutes(),
+                        c.getShootCount(),
+                        c.getThemeId())),
+                c.getBookingType(),
+                c.getToken(),
+                now);
+
         Booking booking = onlineBooking(
                 c.getGuestPhone(), c.getGuestName(), c.getPackageName(), c.getPriceVnd(), c.getBookingType());
-        booking.setPaymentStatus(PaymentStatus.TO_VERIFY);
+        booking.setPaymentStatus(PaymentStatus.PAID);
         booking.setPaymentRef(c.getPaymentRef());
+        booking.setSeenAt(now);
         placement.commit(day, booking, plan, c.getToken(), now);
+        String guestToken = qrLinks.getOrCreateForBooking(studioId, booking.getId()).token();
+
         c.setStatus(BookingCheckout.Status.COMPLETED);
         c.setBookingId(booking.getId());
-        checkouts.save(c);
-        return booked(booking);
+        c.setVerifiedById(staffAccountId);
+        c.setVerifiedAt(now);
+        checkouts.saveAndFlush(c);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("changed", true);
+        out.put("bookingId", booking.getId());
+        out.put("ticketNumber", booking.getTicketNumber());
+        out.put("guestToken", guestToken);
+        return out;
+    }
+
+    /** Staff rejects a pending bank transfer: marks Checkout CANCELED and releases any room_reservation. */
+    @Transactional
+    public Map<String, Object> rejectCheckoutPayment(long studioId, String token, long staffAccountId, String reasonRaw) {
+        OperatingDay day = operatingDays.getOrCreateAndLockToday(studioId);
+        Instant now = Instant.now(clock);
+
+        BookingCheckout c = checkouts.findById(token)
+                .filter(ch -> ch.getStudioId().equals(studioId))
+                .orElseThrow(GuestBookingService::checkoutNotFound);
+
+        if (c.getStatus() == BookingCheckout.Status.CANCELED) {
+            return Map.of("ok", true, "changed", false);
+        }
+        if (c.getStatus() == BookingCheckout.Status.COMPLETED) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_CHECKOUT_STATUS",
+                    "Giao dịch này đã được xác nhận và không thể từ chối");
+        }
+
+        String reason = reasonRaw == null ? null : reasonRaw.trim();
+        if (reason != null && reason.length() > 300) reason = reason.substring(0, 300);
+
+        c.setStatus(BookingCheckout.Status.CANCELED);
+        c.setVerifiedById(staffAccountId);
+        c.setVerifiedAt(now);
+        c.setRejectedReason(reason != null && !reason.isBlank() ? reason : null);
+        checkouts.saveAndFlush(c);
+        roomReservations.releaseForCheckout(c.getToken(), now);
+
+        day.bumpRevision();
+        operatingDayRepo.saveAndFlush(day);
+
+        return Map.of("ok", true, "changed", true);
+    }
+
+    public static Map<String, Object> toPendingCheckoutView(BookingCheckout c, String roomName) {
+        int start = BookingPlacement.toMinutes(c.getScheduledStart());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("token", c.getToken());
+        out.put("roomId", c.getRoomId());
+        out.put("roomName", roomName);
+        out.put("guestName", c.getGuestName());
+        out.put("guestPhone", c.getGuestPhone());
+        out.put("packageName", c.getPackageName());
+        out.put("shootCount", c.getShootCount());
+        out.put("priceVnd", c.getPriceVnd());
+        out.put("bookingType", c.getBookingType().name());
+        out.put("scheduledStart", format(start));
+        out.put("scheduledEnd", format(start + c.getDurationMinutes()));
+        out.put("durationMinutes", c.getDurationMinutes());
+        out.put("paymentRef", c.getPaymentRef());
+        out.put("transferSubmittedAt", c.getTransferSubmittedAt() != null ? c.getTransferSubmittedAt().toString() : null);
+        out.put("expiresAt", c.getExpiresAt().toString());
+        out.put("createdAt", c.getCreatedAt().toString());
+        return out;
     }
 
     /** The Guest went back before paying, so the slot is released at once. Does nothing after completion. */
@@ -457,11 +627,20 @@ public class GuestBookingService {
 
     private Map<String, Object> toView(BookingCheckout c, Instant now) {
         Studio studio = studios.findById(c.getStudioId()).orElseThrow(GuestBookingService::checkoutNotFound);
-        boolean payable = c.holdsSlot(now);
-        String status = c.getStatus() == BookingCheckout.Status.OPEN && !payable ? "EXPIRED" : c.getStatus().name();
+        boolean openPayable = c.getStatus() == BookingCheckout.Status.OPEN && now.isBefore(c.getExpiresAt());
+        boolean awaitingValid = c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && now.isBefore(c.getExpiresAt());
+        String status;
+        if (c.getStatus() == BookingCheckout.Status.OPEN && !openPayable) {
+            status = "EXPIRED";
+        } else if (c.getStatus() == BookingCheckout.Status.AWAITING_VERIFICATION && !awaitingValid) {
+            status = "EXPIRED";
+        } else {
+            status = c.getStatus().name();
+        }
         int start = BookingPlacement.toMinutes(c.getScheduledStart());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("status", status);
+        out.put("bookingType", c.getBookingType().name());
         out.put("studioName", studio.getName());
         out.put("bookingCode", studio.getBookingCode());
         out.put("roomName", rooms.findByIdAndStudioId(c.getRoomId(), c.getStudioId()).map(Room::getName).orElse(""));
@@ -470,10 +649,15 @@ public class GuestBookingService {
         out.put("scheduledEnd", format(start + c.getDurationMinutes()));
         out.put("priceVnd", c.getPriceVnd());
         out.put("paymentRef", c.getPaymentRef());
+        out.put("transferSubmittedAt", c.getTransferSubmittedAt() != null ? c.getTransferSubmittedAt().toString() : null);
+        out.put("rejectedReason", c.getRejectedReason());
         out.put("expiresAt", c.getExpiresAt().toString());
         out.put("serverNow", now.toString());
-        // Without a held slot the bank details are withheld, so nobody pays for a time they no longer have.
-        if (payable && studio.getBankBin() != null && studio.getBankAccountNumber() != null) {
+        if (c.getStatus() == BookingCheckout.Status.COMPLETED && c.getBookingId() != null) {
+            out.put("guestToken", qrLinks.getOrCreateForBooking(c.getStudioId(), c.getBookingId()).token());
+        }
+        // Without a held OPEN slot the bank details are withheld, so nobody pays for an expired checkout.
+        if (openPayable && studio.getBankBin() != null && studio.getBankAccountNumber() != null) {
             Map<String, Object> bank = new LinkedHashMap<>();
             bank.put("bankBin", studio.getBankBin());
             bank.put("accountNumber", studio.getBankAccountNumber());
@@ -526,6 +710,13 @@ public class GuestBookingService {
 
     private static ApiException checkoutNotFound() {
         return new ApiException(HttpStatus.NOT_FOUND, "CHECKOUT_NOT_FOUND", "Không tìm thấy đơn đặt chỗ này");
+    }
+
+    private static ApiException checkoutExpired(BookingCheckout c) {
+        return new ApiException(HttpStatus.CONFLICT, "CHECKOUT_EXPIRED",
+                Map.of("paymentRef", c.getPaymentRef()),
+                "Thời gian giữ chỗ thanh toán đã hết hạn. Vui lòng chọn lại lượt mới hoặc báo mã "
+                        + c.getPaymentRef() + " tại quầy nếu đã chuyển khoản");
     }
 
     private static ApiException slotLost(BookingCheckout c) {
