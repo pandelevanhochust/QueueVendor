@@ -58,7 +58,13 @@
     "flexibleHint": "Mỗi ca kéo dài {{min}}–{{max}} phút; lịch giữ chỗ {{max}} phút.",
     "fixedHint": "Mọi ca chụp trong Phòng này dài đúng số phút này.",
     "multiHint": "2 lượt liên tiếp mất {{two}} phút, 5 lượt mất {{five}} phút.",
-    "flexibleValue": "{{min}}–{{max}} phút"
+    "flexibleValue": "{{min}}–{{max}} phút",
+    "arrivalWindowLabel": "Khung nhận lượt (phút)",
+    "callTimeoutLabel": "Chờ gọi lượt (phút)",
+    "changeoverLabel": "Chuyển ca (phút)",
+    "maxFixedLabel": "Tối đa giờ cố định / giờ",
+    "changeoverValue": "Chuyển ca {{minutes}}p",
+    "maxFixedValue": "≤{{count}} cố định/giờ"
   },
   "quickSetup": {
     "title": "Thiết lập nhanh Studio",

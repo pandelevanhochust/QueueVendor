@@ -24,7 +24,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_foundation_test;DB_CLOSE_DELAY=-1",
         "app.cors-allowed-origins=http://localhost:3000"
 })
 class PlatformFoundationTest {

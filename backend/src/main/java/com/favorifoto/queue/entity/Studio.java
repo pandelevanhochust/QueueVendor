@@ -28,6 +28,12 @@ public class Studio {
     @Column(name = "default_tags_seeded", nullable = false)
     private boolean defaultTagsSeeded = false;
 
+    @Column(name = "arrival_window_minutes", nullable = false)
+    private int arrivalWindowMinutes = 5;
+
+    @Column(name = "call_timeout_minutes", nullable = false)
+    private int callTimeoutMinutes = 3;
+
     /** Public code in the Guest booking link (/book/{code}). */
     @Column(name = "booking_code", length = 24, unique = true)
     private String bookingCode;
@@ -59,6 +65,10 @@ public class Studio {
     public void setDefaultCloseTime(LocalTime defaultCloseTime) { this.defaultCloseTime = defaultCloseTime; }
     public boolean isDefaultTagsSeeded() { return defaultTagsSeeded; }
     public void setDefaultTagsSeeded(boolean defaultTagsSeeded) { this.defaultTagsSeeded = defaultTagsSeeded; }
+    public int getArrivalWindowMinutes() { return arrivalWindowMinutes; }
+    public void setArrivalWindowMinutes(int arrivalWindowMinutes) { this.arrivalWindowMinutes = arrivalWindowMinutes; }
+    public int getCallTimeoutMinutes() { return callTimeoutMinutes; }
+    public void setCallTimeoutMinutes(int callTimeoutMinutes) { this.callTimeoutMinutes = callTimeoutMinutes; }
     public String getBookingCode() { return bookingCode; }
     public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
     public boolean isOnlineBookingEnabled() { return onlineBookingEnabled; }

@@ -42,9 +42,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(GuestsReportsTest.TestConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_guests_reports_test;DB_CLOSE_DELAY=-1"
-})
 class GuestsReportsTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

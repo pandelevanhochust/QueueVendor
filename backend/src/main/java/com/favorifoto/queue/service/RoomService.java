@@ -20,6 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class RoomService {
+    public static final int MIN_CHANGEOVER_MINUTES = 0;
+    public static final int MAX_CHANGEOVER_MINUTES = 30;
+    public static final int MIN_MAX_FIXED_PER_HOUR = 0;
+    public static final int MAX_MAX_FIXED_PER_HOUR = 12;
+
     private final RoomRepository rooms;
     private final OperatingDayService operatingDays;
     private final RoomSessionGuard sessionGuard;
@@ -50,6 +55,14 @@ public class RoomService {
     public Map<String, Object> create(long studioId, String nameRaw, String descriptionRaw,
                                       String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
                                       Integer displayOrder) {
+        return create(studioId, nameRaw, descriptionRaw, backdropThemeRaw, fixedDuration, durationMinutes,
+                displayOrder, null, null);
+    }
+
+    @Transactional
+    public Map<String, Object> create(long studioId, String nameRaw, String descriptionRaw,
+                                      String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
+                                      Integer displayOrder, Integer changeoverMinutes, Integer maxFixedPerHour) {
         String name = validateName(nameRaw);
         String description = sanitizeText(descriptionRaw, 500);
         String backdropTheme = sanitizeText(backdropThemeRaw, 200);
@@ -70,6 +83,8 @@ public class RoomService {
         room.setFixedDuration(false);
         room.setDefaultDurationMinutes(SessionDurationPolicy.MAX_SHOOT_MINUTES);
         applyDuration(room, fixedDuration, durationMinutes);
+        if (changeoverMinutes != null) room.setChangeoverMinutes(validateChangeover(changeoverMinutes));
+        if (maxFixedPerHour != null) room.setMaxFixedPerHour(validateMaxFixedPerHour(maxFixedPerHour));
         room.setActive(true);
         room.setDisplayOrder(nextOrder);
         room.setCreatedAt(Instant.now(clock));
@@ -83,11 +98,21 @@ public class RoomService {
     public Map<String, Object> update(long studioId, long roomId, String nameRaw, String descriptionRaw,
                                       String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
                                       Integer displayOrder) {
+        return update(studioId, roomId, nameRaw, descriptionRaw, backdropThemeRaw, fixedDuration, durationMinutes,
+                displayOrder, null, null);
+    }
+
+    @Transactional
+    public Map<String, Object> update(long studioId, long roomId, String nameRaw, String descriptionRaw,
+                                      String backdropThemeRaw, Boolean fixedDuration, Integer durationMinutes,
+                                      Integer displayOrder, Integer changeoverMinutes, Integer maxFixedPerHour) {
         Room room = findOwned(studioId, roomId);
         if (nameRaw != null) room.setName(validateName(nameRaw));
         if (descriptionRaw != null) room.setDescription(sanitizeText(descriptionRaw, 500));
         applyDuration(room, fixedDuration, durationMinutes);
         if (displayOrder != null) room.setDisplayOrder(Math.max(0, displayOrder));
+        if (changeoverMinutes != null) room.setChangeoverMinutes(validateChangeover(changeoverMinutes));
+        if (maxFixedPerHour != null) room.setMaxFixedPerHour(validateMaxFixedPerHour(maxFixedPerHour));
         Room saved = rooms.saveAndFlush(room);
         String backdropTheme = backdropThemeRaw == null ? null : sanitizeText(backdropThemeRaw, 200);
         if (backdropTheme != null && !backdropTheme.equals(room.getBackdropTheme())) {
@@ -203,6 +228,24 @@ public class RoomService {
         }
     }
 
+    private static int validateChangeover(int minutes) {
+        if (minutes < MIN_CHANGEOVER_MINUTES || minutes > MAX_CHANGEOVER_MINUTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CHANGEOVER",
+                    Map.of("min", MIN_CHANGEOVER_MINUTES, "max", MAX_CHANGEOVER_MINUTES),
+                    "Thời gian chuyển ca phải từ 0 đến 30 phút");
+        }
+        return minutes;
+    }
+
+    private static int validateMaxFixedPerHour(int cap) {
+        if (cap < MIN_MAX_FIXED_PER_HOUR || cap > MAX_MAX_FIXED_PER_HOUR) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MAX_FIXED",
+                    Map.of("min", MIN_MAX_FIXED_PER_HOUR, "max", MAX_MAX_FIXED_PER_HOUR),
+                    "Số lượt cố định tối đa mỗi giờ phải từ 0 đến 12");
+        }
+        return cap;
+    }
+
     private Map<String, Object> toView(Room r) {
         return toView(r, themes.viewsForRoom(r.getStudioId(), r.getId()));
     }
@@ -218,6 +261,8 @@ public class RoomService {
         out.put("fixedDuration", r.isFixedDuration());
         out.put("defaultDurationMinutes", SessionDurationPolicy.single(r));
         out.put("sessionMinMinutes", SessionDurationPolicy.perShoot(r));
+        out.put("changeoverMinutes", r.getChangeoverMinutes());
+        out.put("maxFixedPerHour", r.getMaxFixedPerHour());
         out.put("active", r.isActive());
         out.put("displayOrder", r.getDisplayOrder());
         out.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : null);

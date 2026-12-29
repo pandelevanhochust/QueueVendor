@@ -34,6 +34,12 @@ public class Room {
     @Column(name = "fixed_duration", nullable = false)
     private boolean fixedDuration = false;
 
+    @Column(name = "changeover_minutes", nullable = false)
+    private int changeoverMinutes = 2;
+
+    @Column(name = "max_fixed_per_hour", nullable = false)
+    private int maxFixedPerHour = 2;
+
     @Column(nullable = false)
     private boolean active = true;
 
@@ -56,6 +62,10 @@ public class Room {
     public void setDefaultDurationMinutes(int defaultDurationMinutes) { this.defaultDurationMinutes = defaultDurationMinutes; }
     public boolean isFixedDuration() { return fixedDuration; }
     public void setFixedDuration(boolean fixedDuration) { this.fixedDuration = fixedDuration; }
+    public int getChangeoverMinutes() { return changeoverMinutes; }
+    public void setChangeoverMinutes(int changeoverMinutes) { this.changeoverMinutes = changeoverMinutes; }
+    public int getMaxFixedPerHour() { return maxFixedPerHour; }
+    public void setMaxFixedPerHour(int maxFixedPerHour) { this.maxFixedPerHour = maxFixedPerHour; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
     public int getDisplayOrder() { return displayOrder; }

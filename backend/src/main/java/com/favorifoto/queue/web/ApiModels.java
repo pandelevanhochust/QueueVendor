@@ -77,12 +77,16 @@ final class ApiModels {
             @Schema(example = "1") long id,
             @Schema(example = "Favori Studio Q1") String name,
             @Schema(example = "09:00") String defaultOpenTime,
-            @Schema(example = "21:00") String defaultCloseTime) {}
+            @Schema(example = "21:00") String defaultCloseTime,
+            @Schema(example = "5") int arrivalWindowMinutes,
+            @Schema(example = "3") int callTimeoutMinutes) {}
 
     record UpdateStudioSettingsRequest(
             @Schema(nullable = true, example = "Favori Studio Q1") String name,
             @Schema(nullable = true, example = "08:30") String defaultOpenTime,
-            @Schema(nullable = true, example = "22:00") String defaultCloseTime) {}
+            @Schema(nullable = true, example = "22:00") String defaultCloseTime,
+            @Schema(nullable = true, example = "5") Integer arrivalWindowMinutes,
+            @Schema(nullable = true, example = "3") Integer callTimeoutMinutes) {}
 
     record OperatingDayView(
             @Schema(example = "1") long id,
@@ -105,6 +109,8 @@ final class ApiModels {
             @Schema(description = "false = flexible 7-10 minutes", example = "false") boolean fixedDuration,
             @Schema(description = "Minutes reserved for one shoot", example = "10") int defaultDurationMinutes,
             @Schema(description = "Minutes per shoot summed for 2+ shoots, then rounded up to 5", example = "7") int sessionMinMinutes,
+            @Schema(description = "Minutes between Sessions kept separate from Session length", example = "2") int changeoverMinutes,
+            @Schema(description = "Max Fixed-Time starts offered per clock hour", example = "2") int maxFixedPerHour,
             @Schema(example = "true") boolean active,
             @Schema(example = "0") int displayOrder,
             @Schema(nullable = true) String createdAt) {}
@@ -126,7 +132,9 @@ final class ApiModels {
             @Schema(nullable = true, example = "Botanical Green") String backdropTheme,
             @Schema(nullable = true, description = "true = every shoot takes defaultDurationMinutes; false = flexible 7-10", example = "true") Boolean fixedDuration,
             @Schema(nullable = true, example = "15") Integer defaultDurationMinutes,
-            @Schema(nullable = true, example = "0") Integer displayOrder) {}
+            @Schema(nullable = true, example = "0") Integer displayOrder,
+            @Schema(nullable = true, example = "2") Integer changeoverMinutes,
+            @Schema(nullable = true, example = "2") Integer maxFixedPerHour) {}
 
     record UpdateRoomRequest(
             @Schema(nullable = true, example = "Sunlit Garden") String name,
@@ -134,7 +142,9 @@ final class ApiModels {
             @Schema(nullable = true, example = "Olive & Linen") String backdropTheme,
             @Schema(nullable = true, example = "true") Boolean fixedDuration,
             @Schema(nullable = true, example = "20") Integer defaultDurationMinutes,
-            @Schema(nullable = true, example = "1") Integer displayOrder) {}
+            @Schema(nullable = true, example = "1") Integer displayOrder,
+            @Schema(nullable = true, example = "2") Integer changeoverMinutes,
+            @Schema(nullable = true, example = "2") Integer maxFixedPerHour) {}
 
     record ReorderRoomsRequest(List<Long> roomIds) {}
 
@@ -161,7 +171,9 @@ final class ApiModels {
             @Schema(example = "Birthday shoot") String staffNote,
             @Schema(nullable = true, example = "5") Long createdById,
             @Schema(nullable = true) String createdAt,
-            @Schema(allowableValues = {"STAFF", "ONLINE"}, example = "ONLINE") String source,
+            @Schema(allowableValues = {"STAFF", "BOOKING_LINK"}, example = "BOOKING_LINK") String source,
+            @Schema(allowableValues = {"LIVE", "FIXED_TIME"}, example = "FIXED_TIME") String type,
+            @Schema(nullable = true) String arrivedAt,
             @Schema(nullable = true, example = "0901234567") String guestPhone,
             @Schema(nullable = true, example = "Couple") String packageName,
             @Schema(nullable = true, example = "150000") Long priceVnd,

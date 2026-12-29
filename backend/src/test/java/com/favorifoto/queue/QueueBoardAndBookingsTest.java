@@ -30,9 +30,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(QueueBoardAndBookingsTest.TestConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_board_bookings_test;DB_CLOSE_DELAY=-1"
-})
 class QueueBoardAndBookingsTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

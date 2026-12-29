@@ -12,6 +12,7 @@ import com.favorifoto.queue.repo.OperatingDayRepository;
 import com.favorifoto.queue.repo.QrLinkRepository;
 import com.favorifoto.queue.repo.RoomRepository;
 import com.favorifoto.queue.repo.RoomThemeRepository;
+import com.favorifoto.queue.repo.SessionEventRepository;
 import com.favorifoto.queue.repo.SessionRepository;
 import com.favorifoto.queue.repo.ShiftRepository;
 import com.favorifoto.queue.repo.StudioRepository;
@@ -63,6 +64,7 @@ public class AuthService {
     private final SessionStore sessions;
     private final QrLinkRepository qrLinks;
     private final SessionRepository queueSessions;
+    private final SessionEventRepository sessionEvents;
     private final BookingRepository bookings;
     private final ShiftRepository shifts;
     private final StudioTaskCompletionRepository taskCompletions;
@@ -83,6 +85,7 @@ public class AuthService {
             SessionStore sessions,
             QrLinkRepository qrLinks,
             SessionRepository queueSessions,
+            SessionEventRepository sessionEvents,
             BookingRepository bookings,
             ShiftRepository shifts,
             StudioTaskCompletionRepository taskCompletions,
@@ -101,6 +104,7 @@ public class AuthService {
         this.sessions = sessions;
         this.qrLinks = qrLinks;
         this.queueSessions = queueSessions;
+        this.sessionEvents = sessionEvents;
         this.bookings = bookings;
         this.shifts = shifts;
         this.taskCompletions = taskCompletions;
@@ -265,6 +269,7 @@ public class AuthService {
         // Delete child rows in explicit dependency order (portable across H2 and PostgreSQL;
         // avoids session.room_id FK violation when deleting Studio + Rooms together).
         themeService.imageKeys(studioId, null).forEach(themeService::deleteImageAfterCommit);
+        sessionEvents.deleteByStudioId(studioId);
         checkouts.deleteByStudioId(studioId);
         packages.deleteByStudioId(studioId);
         qrLinks.deleteByStudioId(studioId);

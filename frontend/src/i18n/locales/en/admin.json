@@ -58,7 +58,13 @@
     "flexibleHint": "One Session takes {{min}}–{{max}} minutes; the board keeps {{max}} free.",
     "fixedHint": "Every Session in this Room takes exactly this long.",
     "multiHint": "2 in a row take {{two}} minutes, 5 take {{five}}.",
-    "flexibleValue": "{{min}}–{{max}} min"
+    "flexibleValue": "{{min}}–{{max}} min",
+    "arrivalWindowLabel": "Arrival Window (min)",
+    "callTimeoutLabel": "Call timeout (min)",
+    "changeoverLabel": "Changeover (min)",
+    "maxFixedLabel": "Max fixed starts / hour",
+    "changeoverValue": "{{minutes}}m changeover",
+    "maxFixedValue": "≤{{count}} fixed/h"
   },
   "quickSetup": {
     "title": "Studio Quick Setup",

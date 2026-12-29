@@ -39,6 +39,13 @@ public class Booking {
     @Column(nullable = false, length = 16)
     private BookingSource source = BookingSource.STAFF;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private BookingType type = BookingType.FIXED_TIME;
+
+    @Column(name = "arrived_at")
+    private Instant arrivedAt;
+
     @Column(name = "guest_phone", length = 20)
     private String guestPhone;
 
@@ -78,6 +85,10 @@ public class Booking {
     public void setCreatedById(Long createdById) { this.createdById = createdById; }
     public BookingSource getSource() { return source; }
     public void setSource(BookingSource source) { this.source = source; }
+    public BookingType getType() { return type; }
+    public void setType(BookingType type) { this.type = type; }
+    public Instant getArrivedAt() { return arrivedAt; }
+    public void setArrivedAt(Instant arrivedAt) { this.arrivedAt = arrivedAt; }
     public String getGuestPhone() { return guestPhone; }
     public void setGuestPhone(String guestPhone) { this.guestPhone = guestPhone; }
     public String getPackageName() { return packageName; }
