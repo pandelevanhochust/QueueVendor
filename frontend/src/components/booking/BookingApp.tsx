@@ -121,15 +121,9 @@ export function BookingApp({ code }: { code: string }) {
       .then(async (r) => {
         if (!active) return;
         const status = r.ok ? r.data.status : null;
-        // An expired hold is shown too: the guest may have sent the transfer before the time ran out.
-        if (status === 'OPEN' || status === 'EXPIRED') setCheckoutToken(token);
-        else if (status === 'COMPLETED') {
-          // The ticket exists but its answer never arrived; confirming again returns the same ticket.
-          const again = await api<PublicBookingResult>(
-            `/api/public/checkouts/${encodeURIComponent(token)}/confirm`,
-            { method: 'POST' },
-          );
-          if (active && again.ok && again.data.guestToken) openTicket(again.data.guestToken);
+        if (status === 'OPEN' || status === 'AWAITING_VERIFICATION') setCheckoutToken(token);
+        else if (status === 'COMPLETED' && r.data.guestToken) {
+          openTicket(r.data.guestToken);
         } else if (r.ok || r.status === 404) savedCheckout.write(code, null);
       })
       .catch(() => undefined)

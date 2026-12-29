@@ -19,6 +19,7 @@ import type {
   BookingType,
   NextGuestReminder,
   OperatingDay,
+  PendingCheckout,
   QueueBoardSnapshot,
   RoomQueueState,
   StudioRoom,
@@ -65,6 +66,7 @@ interface BoardValue {
   sessions: BoardSession[];
   roomQueueStates: RoomQueueState[];
   latestUndoableEvent: UndoableEvent | null;
+  pendingCheckouts: PendingCheckout[];
   holds: BoardHold[];
   nextGuestReminders: NextGuestReminder[];
   overrunBookingIds: number[];
@@ -103,6 +105,8 @@ interface BoardValue {
     payload: { guestName?: string; staffNote?: string },
   ) => Promise<UpdateBookingResult>;
   verifyPayment: (bookingId: number) => Promise<SessionActionResult>;
+  confirmCheckoutPayment: (token: string) => Promise<SessionActionResult>;
+  rejectCheckoutPayment: (token: string, reason?: string) => Promise<SessionActionResult>;
   markOnlineBookingsSeen: (bookingIds: number[]) => Promise<SessionActionResult>;
   /** Booking the Queue Board should open next, for example from the notification bell. */
   focusedBookingId: number | null;
@@ -125,6 +129,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<BoardSession[]>([]);
   const [roomQueueStates, setRoomQueueStates] = useState<RoomQueueState[]>([]);
   const [latestUndoableEvent, setLatestUndoableEvent] = useState<UndoableEvent | null>(null);
+  const [pendingCheckouts, setPendingCheckouts] = useState<PendingCheckout[]>([]);
   const [focusedBookingId, focusBooking] = useState<number | null>(null);
   const [holds, setHolds] = useState<BoardHold[]>([]);
   const [nextGuestReminders, setNextGuestReminders] = useState<NextGuestReminder[]>([]);
@@ -153,6 +158,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     }
     if ('latestUndoableEvent' in snap) {
       setLatestUndoableEvent(snap.latestUndoableEvent ?? null);
+    }
+    if (Array.isArray(snap.pendingCheckouts)) {
+      setPendingCheckouts(snap.pendingCheckouts);
     }
     if (Array.isArray(snap.nextGuestReminders)) {
       setNextGuestReminders(snap.nextGuestReminders);
@@ -254,6 +262,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       setSessions([]);
       setRoomQueueStates([]);
       setLatestUndoableEvent(null);
+      setPendingCheckouts([]);
       setHolds([]);
       setNextGuestReminders([]);
       setOverrunBookingIds([]);
@@ -476,6 +485,20 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [runSessionAction],
   );
 
+  const confirmCheckoutPayment = useCallback(
+    (token: string) =>
+      runSessionAction(`/api/board/checkouts/${encodeURIComponent(token)}/confirm-payment`),
+    [runSessionAction],
+  );
+
+  const rejectCheckoutPayment = useCallback(
+    (token: string, reason?: string) =>
+      runSessionAction(`/api/board/checkouts/${encodeURIComponent(token)}/reject-payment`, {
+        reason,
+      }),
+    [runSessionAction],
+  );
+
   const markOnlineBookingsSeen = useCallback(
     (bookingIds: number[]) => runSessionAction('/api/board/online-bookings/seen', { bookingIds }),
     [runSessionAction],
@@ -528,6 +551,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       sessions,
       roomQueueStates,
       latestUndoableEvent,
+      pendingCheckouts,
       holds,
       nextGuestReminders,
       overrunBookingIds,
@@ -549,6 +573,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       moveSession,
       updateBooking,
       verifyPayment,
+      confirmCheckoutPayment,
+      rejectCheckoutPayment,
       markOnlineBookingsSeen,
       focusedBookingId,
       focusBooking,
@@ -562,6 +588,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       sessions,
       roomQueueStates,
       latestUndoableEvent,
+      pendingCheckouts,
       holds,
       nextGuestReminders,
       overrunBookingIds,
@@ -583,6 +610,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       moveSession,
       updateBooking,
       verifyPayment,
+      confirmCheckoutPayment,
+      rejectCheckoutPayment,
       markOnlineBookingsSeen,
       focusedBookingId,
     ],

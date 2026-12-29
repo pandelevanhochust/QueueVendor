@@ -64,7 +64,14 @@
     "cancel": "Hủy và chọn lại",
     "pickAgain": "Chọn giờ khác",
     "expiredTitle": "Đã hết thời gian giữ chỗ",
-    "expired": "Nếu bạn đã chuyển khoản (nội dung {{ref}}), hãy nhấn \"Tôi đã chuyển khoản\". Chúng mình sẽ xác nhận nếu giờ đó vẫn còn trống."
+    "expired": "Nếu bạn đã chuyển khoản (nội dung {{ref}}), hãy nhấn \"Tôi đã chuyển khoản\". Chúng mình sẽ xác nhận nếu giờ đó vẫn còn trống.",
+    "expiredStrict": "Thời gian giữ chỗ thanh toán 10 phút đã hết và khung giờ đã được mở lại. Nếu bạn đã chuyển khoản, hãy đưa mã {{ref}} cho nhân viên tại quầy để được hỗ trợ ngay nhé.",
+    "verifyingTitle": "Đang chờ Studio xác nhận chuyển khoản…",
+    "verifyingDesc": "Chúng mình đã nhận thông báo chuyển khoản ({{amount}}, mã {{ref}}). Màn hình sẽ tự động cập nhật và mở vé của bạn ngay khi Studio xác nhận.",
+    "checkNow": "Kiểm tra ngay",
+    "rejectedTitle": "Chưa thể xác nhận chuyển khoản",
+    "rejectedDesc": "Studio chưa thể xác nhận giao dịch {{ref}}. Bạn vui lòng liên hệ quầy hoặc đặt lại lượt mới nhé.",
+    "rejectedWithReason": "Giao dịch {{ref}} chưa được xác nhận: {{reason}}"
   },
   "closed": {
     "title": "Chưa mở đặt lịch online",

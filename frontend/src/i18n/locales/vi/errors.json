@@ -102,5 +102,7 @@
   "PHONE_BOOKING_LIMIT": "Số điện thoại này đã có {{max}} Lượt đặt đang chờ trong hôm nay.",
   "BOOKING_RATE_LIMITED": "Bạn thao tác quá nhiều lần. Vui lòng thử lại sau {{minutes}} phút.",
   "CHECKOUT_NOT_FOUND": "Không tìm thấy giao dịch này. Vui lòng đặt lại.",
+  "CHECKOUT_EXPIRED": "Thời gian giữ chỗ thanh toán đã hết hạn. Vui lòng chọn lại lượt mới hoặc đưa mã {{paymentRef}} tại quầy nếu bạn đã chuyển khoản.",
+  "INVALID_CHECKOUT_STATUS": "Giao dịch này đã hoàn tất và không thể thay đổi.",
   "CHECKOUT_SLOT_LOST": "Khung giờ này không còn trống. Nếu bạn đã chuyển khoản, hãy đưa mã {{paymentRef}} cho nhân viên tại quầy để được hỗ trợ."
 }

@@ -148,6 +148,12 @@ public class QueueBoardService {
             List<Map<String, Object>> roomQueueStates = buildRoomQueueViews(
                     studio, day, activeRooms, bookingsById, sessionRows, now);
             Map<String, Object> latestUndo = findLatestUndoableEvent(studioId, day.getId(), bookingsById, now);
+            Map<Long, String> roomNameMap = new HashMap<>();
+            for (Room r : activeRooms) roomNameMap.put(r.getId(), r.getName());
+            List<Map<String, Object>> pendingCheckouts = checkoutRepo
+                    .findPendingVerification(studioId, day.getId(), now).stream()
+                    .map(c -> GuestBookingService.toPendingCheckoutView(c, roomNameMap.getOrDefault(c.getRoomId(), "")))
+                    .toList();
 
             Map<String, Object> unchanged = new LinkedHashMap<>();
             unchanged.put("unchanged", true);
@@ -156,6 +162,7 @@ public class QueueBoardService {
             unchanged.put("dayDate", day.getDayDate().toString());
             unchanged.put("roomQueueStates", roomQueueStates);
             unchanged.put("latestUndoableEvent", latestUndo);
+            unchanged.put("pendingCheckouts", pendingCheckouts);
             unchanged.put("nextGuestReminders", reminders);
             unchanged.put("overrunBookingIds", overruns.bookingIds().stream().sorted().toList());
             unchanged.put("overrunSessionIds", overruns.sessionIds().stream().sorted().toList());
@@ -1510,6 +1517,11 @@ public class QueueBoardService {
                     callTimedOut));
         }
 
+        List<Map<String, Object>> pendingCheckouts = checkoutRepo
+                .findPendingVerification(studioId, day.getId(), now).stream()
+                .map(c -> GuestBookingService.toPendingCheckoutView(c, roomNames.getOrDefault(c.getRoomId(), "")))
+                .toList();
+
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("unchanged", false);
         out.put("operatingDay", operatingDays.toView(day));
@@ -1518,6 +1530,7 @@ public class QueueBoardService {
         out.put("sessions", sessionViews);
         out.put("roomQueueStates", roomQueueStates);
         out.put("latestUndoableEvent", latestUndo);
+        out.put("pendingCheckouts", pendingCheckouts);
         out.put("holds", checkoutRepo.findHolding(studioId, day.getId(), now).stream()
                 .map(QueueBoardService::toHoldView).toList());
         out.put("nextGuestReminders", reminders);

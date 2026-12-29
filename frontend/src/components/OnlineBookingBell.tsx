@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { useBoard } from '@/context/BoardContext';
 import { useStudio } from '@/context/StudioContext';
 import { playChime } from '@/lib/chime';
+import { formatVnd } from '@/lib/money';
 import { useNotify } from '@/lib/notify';
+import { useLanguage } from './I18nProvider';
 
 const permission = (): NotificationPermission | 'unsupported' =>
   typeof window !== 'undefined' && 'Notification' in window
@@ -14,23 +16,28 @@ const permission = (): NotificationPermission | 'unsupported' =>
     : 'unsupported';
 
 /**
- * Tells staff about online Bookings nobody has opened yet: badge, toast, chime and, if allowed, a desktop
- * notification. It reads the board the app already polls, so it works on every page.
+ * Staff Pending Payments inbox & online Booking notification bell.
+ * Unverified bank-transfer Checkouts stay completely off the Queue Board until Staff confirm them here.
  */
 export function OnlineBookingBell() {
   const { t } = useTranslation(['queue', 'common']);
+  const { language } = useLanguage();
   const board = useBoard();
   const studio = useStudio();
   const notify = useNotify();
 
   const [open, setOpen] = useState(false);
+  const [busyToken, setBusyToken] = useState<string | null>(null);
   const [desktop, setDesktop] = useState<NotificationPermission | 'unsupported'>('unsupported');
   const wrapRef = useRef<HTMLDivElement>(null);
-  const knownIdsRef = useRef<Set<number> | null>(null);
+  const knownBookingIdsRef = useRef<Set<number> | null>(null);
+  const knownPendingRef = useRef<Set<string> | null>(null);
 
   useEffect(() => setDesktop(permission()), []);
 
-  const items = useMemo(
+  const pendingPayments = board.pendingCheckouts;
+
+  const unseenItems = useMemo(
     () =>
       board.bookings
         .filter((b) => b.unseen)
@@ -42,13 +49,49 @@ export function OnlineBookingBell() {
     [board.bookings, board.sessions],
   );
 
+  const totalCount = pendingPayments.length + unseenItems.length;
+
   useEffect(() => {
     if (!board.ready || !board.operatingDay) return;
-    const known = knownIdsRef.current;
-    knownIdsRef.current = new Set([...(known ?? []), ...items.map((i) => i.booking.id)]);
-    // Bookings already waiting when the page opens only show in the badge.
+    const known = knownPendingRef.current;
+    knownPendingRef.current = new Set([
+      ...(known ?? []),
+      ...pendingPayments.map((p) => p.token),
+    ]);
     if (!known) return;
-    const fresh = items.filter((i) => !known.has(i.booking.id));
+    const fresh = pendingPayments.filter((p) => !known.has(p.token));
+    if (fresh.length === 0) return;
+
+    playChime();
+    for (const p of fresh) {
+      const text = t('queue:online.pendingPaymentToast', {
+        guest: p.guestName,
+        amount: formatVnd(p.priceVnd, language),
+        ref: p.paymentRef,
+      });
+      notify.warning(text, 8);
+      if (document.hidden && permission() === 'granted') {
+        try {
+          new Notification(t('queue:online.pendingPaymentsTitle'), {
+            body: text,
+            tag: `pending-${p.token}`,
+          });
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }, [pendingPayments, board.ready, board.operatingDay, language, notify, t]);
+
+  useEffect(() => {
+    if (!board.ready || !board.operatingDay) return;
+    const known = knownBookingIdsRef.current;
+    knownBookingIdsRef.current = new Set([
+      ...(known ?? []),
+      ...unseenItems.map((i) => i.booking.id),
+    ]);
+    if (!known) return;
+    const fresh = unseenItems.filter((i) => !known.has(i.booking.id));
     if (fresh.length === 0) return;
 
     playChime();
@@ -59,15 +102,8 @@ export function OnlineBookingBell() {
         time: session?.scheduledStart ?? '',
       });
       notify.info(text, 8);
-      if (document.hidden && permission() === 'granted') {
-        try {
-          new Notification(t('queue:online.bellTitle'), { body: text, tag: `booking-${booking.id}` });
-        } catch {
-          /* some mobile browsers only allow notifications from a service worker */
-        }
-      }
     }
-  }, [items, board.ready, board.operatingDay, notify, t]);
+  }, [unseenItems, board.ready, board.operatingDay, notify, t]);
 
   useEffect(() => {
     if (!open) return;
@@ -85,13 +121,41 @@ export function OnlineBookingBell() {
     };
   }, [open]);
 
+  const handleConfirmPending = async (token: string, guestName: string) => {
+    setBusyToken(`confirm-${token}`);
+    try {
+      const res = await board.confirmCheckoutPayment(token);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:online.confirmPaymentBtn'));
+        return;
+      }
+      notify.success(t('queue:online.pendingConfirmedToast', { guest: guestName }));
+    } finally {
+      setBusyToken(null);
+    }
+  };
+
+  const handleRejectPending = async (token: string, guestName: string) => {
+    setBusyToken(`reject-${token}`);
+    try {
+      const res = await board.rejectCheckoutPayment(token);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:online.rejectPaymentBtn'));
+        return;
+      }
+      notify.warning(t('queue:online.pendingRejectedToast', { guest: guestName }));
+    } finally {
+      setBusyToken(null);
+    }
+  };
+
   return (
     <div className="booking-bell-wrap" ref={wrapRef}>
       <button
         type="button"
-        className={`booking-bell ${items.length > 0 ? 'has-items' : ''}`}
+        className={`booking-bell ${totalCount > 0 ? 'has-items' : ''}`}
         aria-expanded={open}
-        aria-label={t('queue:online.bellAria', { count: items.length })}
+        aria-label={t('queue:online.bellAria', { count: totalCount })}
         data-testid="online-booking-bell"
         onClick={() => setOpen((v) => !v)}
       >
@@ -104,49 +168,98 @@ export function OnlineBookingBell() {
             strokeLinejoin="round"
           />
         </svg>
-        {items.length > 0 ? <span className="booking-bell-count">{items.length}</span> : null}
+        {totalCount > 0 ? <span className="booking-bell-count">{totalCount}</span> : null}
       </button>
 
       {open ? (
-        <div className="booking-bell-popover">
-          <strong>{t('queue:online.bellTitle')}</strong>
-          {items.length === 0 ? (
-            <p className="field-hint">{t('queue:online.bellEmpty')}</p>
+        <div className="booking-bell-popover" data-testid="pending-payments-popover">
+          <strong>
+            {t('queue:online.pendingPaymentsTitle')} ({pendingPayments.length})
+          </strong>
+          {pendingPayments.length === 0 ? (
+            <p className="field-hint">{t('queue:online.pendingPaymentsEmpty')}</p>
           ) : (
             <ul className="booking-bell-list">
-              {items.map(({ booking, session }) => (
-                <li key={booking.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      board.focusBooking(booking.id);
-                      studio.setActiveSection('queue');
-                    }}
-                  >
+              {pendingPayments.map((p) => (
+                <li key={p.token} className="pending-payment-item" data-testid={`pending-checkout-${p.token}`}>
+                  <div className="pending-payment-card">
                     <strong>
-                      #{booking.ticketNumber} {booking.guestName}
+                      {p.guestName} · {p.guestPhone}
                     </strong>
                     <span>
-                      {session ? `${session.scheduledStart} · ${session.roomName}` : ''}
-                      {booking.packageName ? ` · ${booking.packageName}` : ''}
+                      {p.roomName} ·{' '}
+                      {p.bookingType === 'LIVE'
+                        ? t('queue:bookingTypes.live')
+                        : `${p.scheduledStart}–${p.scheduledEnd}`}
                     </span>
-                    {booking.paymentStatus === 'TO_VERIFY' ? (
-                      <span className="timeline-unpaid-chip">{t('queue:online.toVerifyChip')}</span>
-                    ) : null}
-                  </button>
+                    <span>
+                      {p.packageName} · <b>{formatVnd(p.priceVnd, language)}</b> ·{' '}
+                      <code>{p.paymentRef}</code>
+                    </span>
+                    <div className="pending-payment-actions">
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={busyToken === `confirm-${p.token}`}
+                        disabled={busyToken !== null}
+                        onClick={() => void handleConfirmPending(p.token, p.guestName)}
+                        data-testid={`confirm-payment-${p.token}`}
+                      >
+                        {t('queue:online.confirmPaymentBtn')}
+                      </Button>
+                      <Button
+                        size="small"
+                        danger
+                        loading={busyToken === `reject-${p.token}`}
+                        disabled={busyToken !== null}
+                        onClick={() => void handleRejectPending(p.token, p.guestName)}
+                        data-testid={`reject-payment-${p.token}`}
+                      >
+                        {t('queue:online.rejectPaymentBtn')}
+                      </Button>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
-          {items.length > 0 ? (
-            <Button
-              className="touch-btn-sm"
-              onClick={() => void board.markOnlineBookingsSeen(items.map((i) => i.booking.id))}
-            >
-              {t('queue:online.markAllSeen')}
-            </Button>
+
+          {unseenItems.length > 0 ? (
+            <>
+              <strong style={{ marginTop: 8, display: 'block' }}>{t('queue:online.bellTitle')}</strong>
+              <ul className="booking-bell-list">
+                {unseenItems.map(({ booking, session }) => (
+                  <li key={booking.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        board.focusBooking(booking.id);
+                        studio.setActiveSection('queue');
+                      }}
+                    >
+                      <strong>
+                        #{booking.ticketNumber} {booking.guestName}
+                      </strong>
+                      <span>
+                        {session ? `${session.scheduledStart} · ${session.roomName}` : ''}
+                        {booking.packageName ? ` · ${booking.packageName}` : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Button
+                className="touch-btn-sm"
+                onClick={() =>
+                  void board.markOnlineBookingsSeen(unseenItems.map((i) => i.booking.id))
+                }
+              >
+                {t('queue:online.markAllSeen')}
+              </Button>
+            </>
           ) : null}
+
           {desktop === 'default' ? (
             <Button
               className="touch-btn-sm"

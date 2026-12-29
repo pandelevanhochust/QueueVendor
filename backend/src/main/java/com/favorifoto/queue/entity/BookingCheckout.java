@@ -16,7 +16,7 @@ import java.time.LocalTime;
 @Entity
 @Table(name = "booking_checkout")
 public class BookingCheckout {
-    public enum Status { OPEN, COMPLETED, CANCELED }
+    public enum Status { OPEN, AWAITING_VERIFICATION, COMPLETED, CANCELED }
 
     @Id
     @Column(length = 64)
@@ -66,8 +66,20 @@ public class BookingCheckout {
     private BookingType bookingType = BookingType.FIXED_TIME;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
+    @Column(nullable = false, length = 24)
     private Status status = Status.OPEN;
+
+    @Column(name = "transfer_submitted_at")
+    private Instant transferSubmittedAt;
+
+    @Column(name = "verified_by_id")
+    private Long verifiedById;
+
+    @Column(name = "verified_at")
+    private Instant verifiedAt;
+
+    @Column(name = "rejected_reason", length = 300)
+    private String rejectedReason;
 
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
@@ -75,9 +87,9 @@ public class BookingCheckout {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    /** True while this Checkout still reserves its slot against other bookings. */
+    /** True while this Checkout still reserves its slot against other bookings (OPEN or AWAITING_VERIFICATION). */
     public boolean holdsSlot(Instant now) {
-        return status == Status.OPEN && now.isBefore(expiresAt);
+        return (status == Status.OPEN || status == Status.AWAITING_VERIFICATION) && now.isBefore(expiresAt);
     }
 
     public String getToken() { return token; }
@@ -112,6 +124,14 @@ public class BookingCheckout {
     public void setBookingType(BookingType bookingType) { this.bookingType = bookingType; }
     public Status getStatus() { return status; }
     public void setStatus(Status status) { this.status = status; }
+    public Instant getTransferSubmittedAt() { return transferSubmittedAt; }
+    public void setTransferSubmittedAt(Instant transferSubmittedAt) { this.transferSubmittedAt = transferSubmittedAt; }
+    public Long getVerifiedById() { return verifiedById; }
+    public void setVerifiedById(Long verifiedById) { this.verifiedById = verifiedById; }
+    public Instant getVerifiedAt() { return verifiedAt; }
+    public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
+    public String getRejectedReason() { return rejectedReason; }
+    public void setRejectedReason(String rejectedReason) { this.rejectedReason = rejectedReason; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
     public Instant getCreatedAt() { return createdAt; }
