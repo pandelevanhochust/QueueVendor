@@ -88,8 +88,9 @@ public class RoomQueueBridge {
             Map<Long, Booking> bookingsById,
             List<Session> daySessions,
             Instant now) {
-        int nowMin = toDayMinute(day, now);
+        int openMin = toMinutes(day.getOpenTime());
         int closeMin = toMinutes(day.getCloseTime());
+        int nowMin = Math.max(openMin, toDayMinute(day, now));
         int arrivalWindow = studio != null ? studio.getArrivalWindowMinutes() : 5;
         int callTimeout = studio != null ? studio.getCallTimeoutMinutes() : 3;
 
@@ -193,6 +194,8 @@ public class RoomQueueBridge {
             bookingsById.put(b.getId(), b);
         }
         boolean anyChanged = false;
+        int openMin = toMinutes(day.getOpenTime());
+        int closeMin = toMinutes(day.getCloseTime());
         for (Long rid : roomIds) {
             Room room = roomRepo.findByIdAndStudioId(rid, studioId).orElse(null);
             if (room == null) continue;
@@ -204,7 +207,9 @@ public class RoomQueueBridge {
                 if (b == null || b.getType() != BookingType.LIVE) continue;
                 Integer estMin = estStarts.get(s.getId());
                 if (estMin != null) {
-                    LocalTime estTime = fromMinutes(estMin);
+                    int maxStart = Math.max(openMin, closeMin - s.getDurationMinutes());
+                    int clamped = Math.max(openMin, Math.min(maxStart, estMin));
+                    LocalTime estTime = fromMinutes(clamped);
                     if (!estTime.equals(s.getScheduledStart())) {
                         s.setScheduledStart(estTime);
                         sessionRepo.save(s);

@@ -769,10 +769,6 @@ export function QueueBoardSection() {
           closeTime={closeTime}
           clockOffsetMs={board.clockOffsetMs}
           onSelectSession={(id) => setSelectedSessionId(id)}
-          onOpenQr={(target) => {
-            setSelectedSessionId(null);
-            setQrTarget(target);
-          }}
           onClose={() => setSelectedSessionId(null)}
         />
       ) : null}

@@ -33,7 +33,6 @@ interface SessionDetailModalProps {
   closeTime: string;
   clockOffsetMs: number;
   onSelectSession: (sessionId: number) => void;
-  onOpenQr?: (target: { bookingId: number; ticketNumber: number; guestName: string }) => void;
   onClose: () => void;
 }
 
@@ -46,7 +45,6 @@ export function SessionDetailModal({
   closeTime,
   clockOffsetMs,
   onSelectSession,
-  onOpenQr,
   onClose,
 }: SessionDetailModalProps) {
   const { t } = useTranslation(['queue', 'common']);
@@ -59,14 +57,6 @@ export function SessionDetailModal({
   const guestName = booking?.guestName || session.guestName;
   const staffNote = booking?.staffNote || '';
   const statusMeta = SESSION_STATUS_META[session.status] ?? SESSION_STATUS_META.WAITING;
-
-  const isBookingActive = useMemo(
-    () =>
-      bookingSessions.some(
-        (s) => s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND',
-      ),
-    [bookingSessions],
-  );
 
   const isLive = session.status === 'ON_AIR' || session.status === 'REMIND';
   const [tickNow, setTickNow] = useState<number>(() => Date.now());
@@ -90,11 +80,6 @@ export function SessionDetailModal({
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
 
-  // Inline Guest Name & Staff Note editor state
-  const [editingBooking, setEditingBooking] = useState(false);
-  const [editGuestName, setEditGuestName] = useState(guestName);
-  const [editStaffNote, setEditStaffNote] = useState(staffNote);
-
   // Move Session panel state
   const [movingSession, setMovingSession] = useState(false);
   const [moveRoomId, setMoveRoomId] = useState<number>(session.roomId);
@@ -110,11 +95,6 @@ export function SessionDetailModal({
     setMoveStart(session.scheduledStart);
     setMoveOverride(false);
   }, [session.id, session.roomId, session.scheduledStart]);
-
-  useEffect(() => {
-    setEditGuestName(guestName);
-    setEditStaffNote(staffNote);
-  }, [booking?.id, guestName, staffNote]);
 
   // Opening an online Booking is what counts as "staff have seen it".
   const unseenBookingId = booking?.unseen ? booking.id : null;
@@ -297,27 +277,6 @@ export function SessionDetailModal({
     }
   };
 
-  const handleSaveBooking = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!booking) return;
-    setActionError(null);
-    setBusyAction('edit-booking');
-    try {
-      const res = await board.updateBooking(booking.id, {
-        guestName: editGuestName,
-        staffNote: editStaffNote,
-      });
-      if (!res.ok) {
-        setActionError(res.error ?? t('queue:sessionDetail.saveBooking'));
-        return;
-      }
-      setEditingBooking(false);
-      notify.success(t('queue:sessionDetail.bookingUpdatedToast', { ticket }));
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleMoveSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setActionError(null);
@@ -440,64 +399,8 @@ export function SessionDetailModal({
 
         {actionError ? <InlineAlert variant="error">{actionError}</InlineAlert> : null}
 
-        {/* Guest Name & Staff Note (Read or Inline Edit for active Bookings) */}
-        {editingBooking && booking ? (
-          <form className="session-subpanel" onSubmit={handleSaveBooking}>
-            <div className="booking-guest-grid">
-              <div className="field-group">
-                <label htmlFor="edit-booking-guest-name">
-                  {t('queue:bookingModal.guestNameLabel')}
-                </label>
-                <input
-                  id="edit-booking-guest-name"
-                  type="text"
-                  className="native-input"
-                  maxLength={120}
-                  value={editGuestName}
-                  onChange={(e) => setEditGuestName(e.target.value)}
-                  disabled={isBusy}
-                />
-              </div>
-              <div className="field-group">
-                <label htmlFor="edit-booking-staff-note">
-                  {t('queue:bookingModal.staffNoteLabel')}
-                </label>
-                <input
-                  id="edit-booking-staff-note"
-                  type="text"
-                  className="native-input"
-                  maxLength={500}
-                  value={editStaffNote}
-                  onChange={(e) => setEditStaffNote(e.target.value)}
-                  disabled={isBusy}
-                />
-              </div>
-            </div>
-            <div className="session-subpanel-actions">
-              <Button
-                className="touch-btn-sm"
-                onClick={() => {
-                  setEditingBooking(false);
-                  setEditGuestName(guestName);
-                  setEditStaffNote(staffNote);
-                }}
-                disabled={isBusy}
-              >
-                {t('common:actions.cancel')}
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                className="touch-btn-sm"
-                loading={busyAction === 'edit-booking'}
-                disabled={isBusy}
-              >
-                {t('queue:sessionDetail.saveBooking')}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div className="session-booking-summary">
+        {/* Guest Name & Staff Note */}
+        <div className="session-booking-summary">
             <div className="detailgrid">
               <div className="detailbox">
                 <small>{t('queue:sessionDetail.guestLabel')}</small>
@@ -567,40 +470,7 @@ export function SessionDetailModal({
                 {t('queue:online.paid', { ref: booking.paymentRef ?? '' })}
               </span>
             ) : null}
-            <div className="session-edit-trigger-row">
-              {onOpenQr ? (
-                <Button
-                  type="primary"
-                  ghost
-                  className="touch-btn-sm"
-                  data-testid="open-booking-qr-btn"
-                  disabled={isBusy}
-                  onClick={() =>
-                    onOpenQr({
-                      bookingId: booking?.id ?? session.bookingId,
-                      ticketNumber: ticket,
-                      guestName,
-                    })
-                  }
-                >
-                  {t('queue:actions.openQr')}
-                </Button>
-              ) : null}
-              {isBookingActive && booking ? (
-                <Button
-                  className="touch-btn-sm"
-                  onClick={() => {
-                    setActionError(null);
-                    setEditingBooking(true);
-                  }}
-                  disabled={isBusy}
-                >
-                  {t('queue:sessionDetail.editBooking')}
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* Lifecycle Action Buttons (with loading guards) */}
         {session.status === 'WAITING' ? (

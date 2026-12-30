@@ -190,11 +190,25 @@ export function QueueTimeline({
 
       const lanes: BoardSession[][] = [];
       for (const s of visibleSessions) {
-        const sStart = timeMinutes(s.scheduledStart);
+        const rawStart = timeMinutes(s.scheduledStart);
+        // Clamp any Live Queue session whose estimated start predates openTime so it always renders visibly
+        const sStart =
+          rawStart + s.durationMinutes <= openMin
+            ? openMin
+            : rawStart >= closeMin
+              ? Math.max(openMin, closeMin - s.durationMinutes)
+              : rawStart;
         let placed = false;
         for (const lane of lanes) {
           const last = lane[lane.length - 1];
-          const lastEnd = timeMinutes(last.scheduledStart) + last.durationMinutes;
+          const lastRaw = timeMinutes(last.scheduledStart);
+          const lastStart =
+            lastRaw + last.durationMinutes <= openMin
+              ? openMin
+              : lastRaw >= closeMin
+                ? Math.max(openMin, closeMin - last.durationMinutes)
+                : lastRaw;
+          const lastEnd = lastStart + last.durationMinutes;
           if (sStart >= lastEnd) {
             lane.push(s);
             placed = true;
@@ -213,8 +227,14 @@ export function QueueTimeline({
         const cells: RowCell[] = [];
         const taken: (TimeBlock & { session?: BoardSession; hold?: BoardHold })[] = laneSessions.map(
           (session) => {
-            const start = timeMinutes(session.scheduledStart);
-            return { start, end: start + session.durationMinutes, session };
+            const rawStart = timeMinutes(session.scheduledStart);
+            const clampedStart =
+              rawStart + session.durationMinutes <= openMin
+                ? openMin
+                : rawStart >= closeMin
+                  ? Math.max(openMin, closeMin - session.durationMinutes)
+                  : rawStart;
+            return { start: clampedStart, end: clampedStart + session.durationMinutes, session };
           },
         );
         if (laneIndex === 0) {
@@ -591,6 +611,9 @@ export function QueueTimeline({
                       ) : null}
                       {s.overrideUsed ? (
                         <span className="timeline-override-chip">⚡</span>
+                      ) : null}
+                      {(booking?.type ?? s.bookingType) === 'LIVE' ? (
+                        <span className="timeline-online-chip">{t('queue:bookingTypes.live')}</span>
                       ) : null}
                       {booking?.source === 'BOOKING_LINK' ? (
                         <span className="timeline-online-chip">{t('queue:online.chip')}</span>
