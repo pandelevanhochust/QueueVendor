@@ -7,6 +7,7 @@ import viQueue from './locales/vi/queue.json';
 import viShifts from './locales/vi/shifts.json';
 import viAdmin from './locales/vi/admin.json';
 import viGuest from './locales/vi/guest.json';
+import viBooking from './locales/vi/booking.json';
 import viErrors from './locales/vi/errors.json';
 
 import enCommon from './locales/en/common.json';
@@ -15,6 +16,7 @@ import enQueue from './locales/en/queue.json';
 import enShifts from './locales/en/shifts.json';
 import enAdmin from './locales/en/admin.json';
 import enGuest from './locales/en/guest.json';
+import enBooking from './locales/en/booking.json';
 import enErrors from './locales/en/errors.json';
 
 export const SUPPORTED_LANGUAGES = ['vi', 'en'] as const;
@@ -30,6 +32,7 @@ export const I18N_NAMESPACES = [
   'shifts',
   'admin',
   'guest',
+  'booking',
   'errors',
 ] as const;
 
@@ -41,6 +44,7 @@ export const resources = {
     shifts: viShifts,
     admin: viAdmin,
     guest: viGuest,
+    booking: viBooking,
     errors: viErrors,
   },
   en: {
@@ -50,6 +54,7 @@ export const resources = {
     shifts: enShifts,
     admin: enAdmin,
     guest: enGuest,
+    booking: enBooking,
     errors: enErrors,
   },
 } as const;

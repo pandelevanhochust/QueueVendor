@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: ${LOCAL_DB_URL:jdbc:h2:file:./data/favori_foto}
-    username: sa
-    password: ""
+    url: ${LOCAL_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:favori_foto}}
+    username: ${LOCAL_DB_USER:${POSTGRES_USER:postgres}}
+    password: ${LOCAL_DB_PASSWORD:${POSTGRES_PASSWORD:postgres}}
 
 app:
   public-url: ${LOCAL_URL:http://localhost:8000}

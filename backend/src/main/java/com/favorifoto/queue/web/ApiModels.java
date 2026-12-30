@@ -77,12 +77,16 @@ final class ApiModels {
             @Schema(example = "1") long id,
             @Schema(example = "Favori Studio Q1") String name,
             @Schema(example = "09:00") String defaultOpenTime,
-            @Schema(example = "21:00") String defaultCloseTime) {}
+            @Schema(example = "21:00") String defaultCloseTime,
+            @Schema(example = "5") int arrivalWindowMinutes,
+            @Schema(example = "3") int callTimeoutMinutes) {}
 
     record UpdateStudioSettingsRequest(
             @Schema(nullable = true, example = "Favori Studio Q1") String name,
             @Schema(nullable = true, example = "08:30") String defaultOpenTime,
-            @Schema(nullable = true, example = "22:00") String defaultCloseTime) {}
+            @Schema(nullable = true, example = "22:00") String defaultCloseTime,
+            @Schema(nullable = true, example = "5") Integer arrivalWindowMinutes,
+            @Schema(nullable = true, example = "3") Integer callTimeoutMinutes) {}
 
     record OperatingDayView(
             @Schema(example = "1") long id,
@@ -100,11 +104,25 @@ final class ApiModels {
             @Schema(example = "1") long studioId,
             @Schema(example = "Garden Room") String name,
             @Schema(example = "Natural light corner") String description,
-            @Schema(example = "Botanical Green") String backdropTheme,
-            @Schema(example = "15") int defaultDurationMinutes,
+            @Schema(description = "Theme names joined for display", example = "Botanical Green") String backdropTheme,
+            List<RoomThemeView> themes,
+            @Schema(description = "false = flexible 7-10 minutes", example = "false") boolean fixedDuration,
+            @Schema(description = "Minutes reserved for one shoot", example = "10") int defaultDurationMinutes,
+            @Schema(description = "Minutes per shoot summed for 2+ shoots, then rounded up to 5", example = "7") int sessionMinMinutes,
+            @Schema(description = "Minutes between Sessions kept separate from Session length", example = "2") int changeoverMinutes,
+            @Schema(description = "Max Fixed-Time starts offered per clock hour", example = "2") int maxFixedPerHour,
             @Schema(example = "true") boolean active,
             @Schema(example = "0") int displayOrder,
             @Schema(nullable = true) String createdAt) {}
+
+    record RoomThemeView(
+            @Schema(example = "7") long id,
+            @Schema(example = "1") long roomId,
+            @Schema(example = "Botanical Green") String name,
+            @Schema(nullable = true, example = "https://images.example.com/themes/1/7-abc.webp") String previewUrl,
+            @Schema(example = "0") int displayOrder) {}
+
+    record ThemeRequest(@Schema(example = "Botanical Green") String name) {}
 
     record RoomList(List<RoomView> rooms) {}
 
@@ -112,15 +130,21 @@ final class ApiModels {
             @Schema(example = "Garden Room") String name,
             @Schema(nullable = true, example = "Natural light corner") String description,
             @Schema(nullable = true, example = "Botanical Green") String backdropTheme,
+            @Schema(nullable = true, description = "true = every shoot takes defaultDurationMinutes; false = flexible 7-10", example = "true") Boolean fixedDuration,
             @Schema(nullable = true, example = "15") Integer defaultDurationMinutes,
-            @Schema(nullable = true, example = "0") Integer displayOrder) {}
+            @Schema(nullable = true, example = "0") Integer displayOrder,
+            @Schema(nullable = true, example = "2") Integer changeoverMinutes,
+            @Schema(nullable = true, example = "2") Integer maxFixedPerHour) {}
 
     record UpdateRoomRequest(
             @Schema(nullable = true, example = "Sunlit Garden") String name,
             @Schema(nullable = true, example = "Natural light corner") String description,
             @Schema(nullable = true, example = "Olive & Linen") String backdropTheme,
+            @Schema(nullable = true, example = "true") Boolean fixedDuration,
             @Schema(nullable = true, example = "20") Integer defaultDurationMinutes,
-            @Schema(nullable = true, example = "1") Integer displayOrder) {}
+            @Schema(nullable = true, example = "1") Integer displayOrder,
+            @Schema(nullable = true, example = "2") Integer changeoverMinutes,
+            @Schema(nullable = true, example = "2") Integer maxFixedPerHour) {}
 
     record ReorderRoomsRequest(List<Long> roomIds) {}
 
@@ -128,12 +152,15 @@ final class ApiModels {
 
     record BookingSegmentRequest(
             @Schema(example = "1") long roomId,
-            @Schema(description = "24-hour GMT+7 start time in 5-minute steps", example = "10:00") String scheduledStart,
-            @Schema(nullable = true, description = "Optional duration (5-120 min, multiple of 5); defaults to Room defaultDurationMinutes", example = "15") Integer durationMinutes) {}
+            @Schema(description = "24-hour GMT+7 start time, any minute", example = "10:07") String scheduledStart,
+            @Schema(nullable = true, description = "Optional duration (5-480 min); defaults to the Room duration rule for shootCount", example = "15") Integer durationMinutes,
+            @Schema(nullable = true, description = "Back-to-back shoots in this block (1-12)", example = "2") Integer shootCount,
+            @Schema(nullable = true, example = "7") Long themeId) {}
 
     record CreateBookingRequest(
             @Schema(nullable = true, example = "Lan") String guestName,
             @Schema(nullable = true, example = "Birthday shoot") String staffNote,
+            @Schema(nullable = true, allowableValues = {"LIVE", "FIXED_TIME"}, example = "FIXED_TIME") String type,
             List<BookingSegmentRequest> segments) {}
 
     record BookingView(
@@ -145,6 +172,15 @@ final class ApiModels {
             @Schema(example = "Birthday shoot") String staffNote,
             @Schema(nullable = true, example = "5") Long createdById,
             @Schema(nullable = true) String createdAt,
+            @Schema(allowableValues = {"STAFF", "BOOKING_LINK"}, example = "BOOKING_LINK") String source,
+            @Schema(allowableValues = {"LIVE", "FIXED_TIME"}, example = "FIXED_TIME") String type,
+            @Schema(nullable = true) String arrivedAt,
+            @Schema(nullable = true, example = "0901234567") String guestPhone,
+            @Schema(nullable = true, example = "Couple") String packageName,
+            @Schema(nullable = true, example = "150000") Long priceVnd,
+            @Schema(allowableValues = {"NOT_REQUIRED", "TO_VERIFY", "PAID"}) String paymentStatus,
+            @Schema(nullable = true, example = "FF7KQ2MX") String paymentRef,
+            @Schema(description = "Online Booking nobody in the Studio has noticed yet") boolean unseen,
             List<Long> sessionIds,
             @Schema(example = "false") boolean overrunWarning) {}
 
@@ -161,11 +197,19 @@ final class ApiModels {
             @Schema(example = "10:00") String scheduledStart,
             @Schema(example = "10:15") String scheduledEnd,
             @Schema(example = "15") int durationMinutes,
+            @Schema(example = "1") int shootCount,
+            @Schema(nullable = true) Long themeId,
+            @Schema(nullable = true) String themeName,
             @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}, example = "WAITING") String status,
+            @Schema(nullable = true) String calledAt,
+            @Schema(nullable = true) Integer queuePosition,
+            int missedCalls,
             @Schema(nullable = true) String startedAt,
             @Schema(nullable = true) String finishedAt,
             @Schema(example = "false") boolean overrideUsed,
             @Schema(example = "false") boolean overrunWarning,
+            @Schema(example = "false") boolean arrivalWindowExpired,
+            @Schema(example = "false") boolean callTimedOut,
             @Schema(nullable = true) String createdAt) {}
 
     record NextGuestReminderView(
@@ -180,12 +224,23 @@ final class ApiModels {
             @Schema(example = "Huy") String nextGuestName,
             @Schema(example = "10:15") String nextScheduledStart) {}
 
+    record SlotHoldView(
+            @Schema(example = "1") long roomId,
+            @Schema(example = "10:35") String scheduledStart,
+            @Schema(example = "15") int durationMinutes,
+            String expiresAt) {}
+
+    record SeenBookingsRequest(List<Long> bookingIds) {}
+
+    record BoardAck(boolean ok, boolean changed, QueueBoardResponse board, long revision, String serverNow) {}
+
     record QueueBoardResponse(
             @Schema(example = "false") boolean unchanged,
             @Schema(nullable = true) OperatingDayView operatingDay,
             @Schema(nullable = true) List<RoomView> rooms,
             @Schema(nullable = true) List<BookingView> bookings,
             @Schema(nullable = true) List<SessionView> sessions,
+            @Schema(nullable = true, description = "Slots held for online Guests who are paying") List<SlotHoldView> holds,
             List<NextGuestReminderView> nextGuestReminders,
             List<Long> overrunBookingIds,
             List<Long> overrunSessionIds,
@@ -202,7 +257,7 @@ final class ApiModels {
 
     record MoveSessionRequest(
             @Schema(nullable = true, example = "2") Long roomId,
-            @Schema(description = "24-hour GMT+7 start time in 5-minute steps", example = "11:00") String scheduledStart,
+            @Schema(description = "24-hour GMT+7 start time, any minute", example = "11:03") String scheduledStart,
             @Schema(nullable = true, description = "OWNER_ADMIN / CO_ADMIN only: bypass Room overlap within Operating Hours", example = "false") Boolean override) {}
 
     record UpdateBookingRequest(
@@ -365,6 +420,99 @@ final class ApiModels {
             boolean hasMyDue,
             List<TaskCompletionItemView> history) {}
 
+    // ---- online booking ---------------------------------------------------------------------------------
+
+    record PackageView(
+            long id,
+            @Schema(example = "Couple") String name,
+            String description,
+            @Schema(example = "2") int shootCount,
+            @Schema(example = "150000") long priceVnd,
+            boolean active,
+            int displayOrder) {}
+
+    record PackageRequest(
+            @Schema(example = "Couple") String name,
+            @Schema(nullable = true) String description,
+            @Schema(nullable = true, example = "2") Integer shootCount,
+            @Schema(nullable = true, example = "150000") Long priceVnd,
+            @Schema(nullable = true) Boolean active) {}
+
+    record OnlineBookingSettingsRequest(
+            @Schema(nullable = true) Boolean onlineBookingEnabled,
+            @Schema(nullable = true) Boolean paymentEnabled,
+            @Schema(nullable = true, description = "NAPAS BIN of the receiving bank", example = "970436") String bankBin,
+            @Schema(nullable = true) String bankAccountNumber,
+            @Schema(nullable = true) String bankAccountName) {}
+
+    record OnlineBookingSettingsView(
+            @Schema(description = "Last part of the public link /book/{bookingCode}") String bookingCode,
+            boolean onlineBookingEnabled,
+            boolean paymentEnabled,
+            @Schema(nullable = true) String bankBin,
+            @Schema(nullable = true) String bankAccountNumber,
+            @Schema(nullable = true) String bankAccountName,
+            int leadMinutes,
+            int holdMinutes,
+            List<PackageView> packages) {}
+
+    record PublicTheme(long id, String name, @Schema(nullable = true) String previewUrl, long waitingCount) {}
+
+    record PublicRoom(
+            long id,
+            String name,
+            String description,
+            int waitingCount,
+            @Schema(nullable = true, example = "10:35") String nextStart,
+            @Schema(description = "Reserved minutes keyed by package id") Map<String, Integer> minutesByPackage,
+            List<PublicTheme> themes) {}
+
+    @Schema(description = "When bookingOpen is false only studioName and bookingOpen are present")
+    record PublicCatalog(
+            String studioName,
+            boolean bookingOpen,
+            String dayDate,
+            String openTime,
+            String closeTime,
+            int leadMinutes,
+            boolean paymentEnabled,
+            List<PublicRoom> rooms,
+            List<PackageView> packages) {}
+
+    record PublicSlot(@Schema(example = "10:35") String start, @Schema(example = "10:50") String end) {}
+
+    record PublicSlots(int durationMinutes, List<PublicSlot> slots) {}
+
+    record PublicBookingRequest(
+            @Schema(example = "0901234567") String guestPhone,
+            @Schema(nullable = true, example = "Lan") String guestName,
+            long roomId,
+            @Schema(nullable = true, description = "Required when the Room has Themes") Long themeId,
+            long packageId,
+            @Schema(example = "10:35") String scheduledStart) {}
+
+    record PublicBookingResult(
+            @Schema(allowableValues = {"BOOKED", "AWAITING_PAYMENT"}) String status,
+            @Schema(nullable = true, description = "Opens the ticket at /guest?token=") String guestToken,
+            @Schema(nullable = true) String checkoutToken) {}
+
+    record BankTransfer(String bankBin, String accountNumber, String accountName,
+                        @Schema(description = "VietQR text to render as a QR code") String qrPayload) {}
+
+    record CheckoutView(
+            @Schema(allowableValues = {"OPEN", "EXPIRED", "COMPLETED", "CANCELED"}) String status,
+            String studioName,
+            String bookingCode,
+            String roomName,
+            String packageName,
+            String scheduledStart,
+            String scheduledEnd,
+            long priceVnd,
+            String paymentRef,
+            String expiresAt,
+            String serverNow,
+            @Schema(nullable = true, description = "Present only while the slot is held") BankTransfer transfer) {}
+
     // ---- guests ---------------------------------------------------------------------------------------
 
     record BookingQrLinkResponse(
@@ -383,6 +531,9 @@ final class ApiModels {
             String roomName,
             String roomDescription,
             String roomBackdropTheme,
+            @Schema(nullable = true) String themeName,
+            @Schema(nullable = true) String themePreviewUrl,
+            int shootCount,
             @Schema(example = "10:00") String scheduledStart,
             @Schema(example = "10:10") String scheduledEnd,
             int durationMinutes,
@@ -399,6 +550,9 @@ final class ApiModels {
             @Schema(allowableValues = {"WAITING", "ON_AIR", "REMIND", "DONE", "CANCELED", "NO_SHOW"}) String overallStatus,
             @Schema(nullable = true) Long activeSessionId,
             boolean allSessionsFinished,
+            @Schema(nullable = true) String packageName,
+            @Schema(nullable = true) Long priceVnd,
+            @Schema(allowableValues = {"NOT_REQUIRED", "TO_VERIFY", "PAID"}) String paymentStatus,
             List<GuestQrSessionView> sessions) {}
 
     record GuestQrSurveyView(
@@ -442,6 +596,7 @@ final class ApiModels {
             boolean isToday,
             int ticketNumber,
             String guestName,
+            @Schema(nullable = true) String guestPhone,
             @Schema(nullable = true) String profileName,
             String staffNote,
             List<RoomVisitSummary> roomsVisited,

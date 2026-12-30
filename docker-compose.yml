@@ -31,6 +31,17 @@ services:
       DB_NAME: ${POSTGRES_DB}
       DEVELOP_DB_USER: ${POSTGRES_USER}
       DEVELOP_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+      LOCAL_MEDIA_DIR: /data/media
+      BOOKING_APP_ENABLED: ${BOOKING_APP_ENABLED:-false}
+      PLATFORM_ADMIN_LOGIN: ${PLATFORM_ADMIN_LOGIN:-admin}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-admin}
+    volumes:
+      - media:/data/media
     ports:
       - "${QUEUE_BACKEND_PORT}:8080"
     healthcheck:
@@ -59,4 +70,5 @@ services:
       start_period: 10s
 
 volumes:
+  media:
   pgdata:

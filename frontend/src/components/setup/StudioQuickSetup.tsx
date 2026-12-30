@@ -8,9 +8,15 @@ import { useStudio } from '@/context/StudioContext';
 import { api, translateApiError } from '@/lib/api';
 import { useNotify } from '@/lib/notify';
 import type { AccountRole } from '@/lib/types';
+import {
+  DURATION_LIMITS,
+  durationPayload,
+  FLEXIBLE_DURATION,
+  isValidDuration,
+  RoomDurationField,
+  type RoomDuration,
+} from '../admin/RoomDurationField';
 import { InlineAlert } from '../InlineAlert';
-
-const DURATION_OPTIONS = [5, 10, 15, 20, 25, 30, 45, 60, 90, 120];
 
 interface Props {
   onComplete: () => void;
@@ -50,7 +56,7 @@ export function StudioQuickSetup({ onComplete, onSkip }: Props) {
   const [roomName, setRoomName] = useState('');
   const [roomDesc, setRoomDesc] = useState('');
   const [roomBackdrop, setRoomBackdrop] = useState('');
-  const [roomDuration, setRoomDuration] = useState(10);
+  const [roomDuration, setRoomDuration] = useState<RoomDuration>(FLEXIBLE_DURATION);
   const [addingRoom, setAddingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
 
@@ -94,6 +100,10 @@ export function StudioQuickSetup({ onComplete, onSkip }: Props) {
       setRoomError(t('errors:ROOM_NAME_REQUIRED'));
       return;
     }
+    if (!isValidDuration(roomDuration)) {
+      setRoomError(t('errors:INVALID_DURATION', DURATION_LIMITS));
+      return;
+    }
     setRoomError(null);
     setAddingRoom(true);
     try {
@@ -101,7 +111,7 @@ export function StudioQuickSetup({ onComplete, onSkip }: Props) {
         name: trimmed,
         description: roomDesc.trim(),
         backdropTheme: roomBackdrop.trim(),
-        defaultDurationMinutes: roomDuration,
+        ...durationPayload(roomDuration),
       });
       if (!res.ok) {
         setRoomError(res.error || t('errors:BAD_REQUEST'));
@@ -111,7 +121,7 @@ export function StudioQuickSetup({ onComplete, onSkip }: Props) {
       setRoomName('');
       setRoomDesc('');
       setRoomBackdrop('');
-      setRoomDuration(10);
+      setRoomDuration(FLEXIBLE_DURATION);
     } finally {
       setAddingRoom(false);
     }
@@ -300,23 +310,11 @@ export function StudioQuickSetup({ onComplete, onSkip }: Props) {
                 />
               </div>
 
-              <div className="auth-field">
-                <label htmlFor="qs-room-duration" className="auth-label">
-                  {t('admin:roomsHours.durationLabel')}
-                </label>
-                <select
-                  id="qs-room-duration"
-                  className="native-select"
-                  value={roomDuration}
-                  onChange={(e) => setRoomDuration(Number(e.target.value))}
-                >
-                  {DURATION_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {t('admin:roomsHours.durationValue', { minutes: m })}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <RoomDurationField
+                id="qs-room-duration"
+                value={roomDuration}
+                onChange={setRoomDuration}
+              />
             </div>
 
             <div className="quick-setup-actions">

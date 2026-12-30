@@ -1,0 +1,107 @@
+{
+  "eyebrow": "Đặt lịch chụp",
+  "continue": "Tiếp tục",
+  "stepOf": "Bước {{current}} / {{total}}",
+  "waitingNone": "Chưa có ai chờ",
+  "waiting": "{{count}} lượt đang chờ",
+  "phone": {
+    "title": "Số điện thoại của bạn là gì?",
+    "subtitle": "Studio dùng số này để tìm lượt đặt và liên hệ khi cần.",
+    "label": "Số điện thoại",
+    "nameLabel": "Tên của bạn (không bắt buộc)",
+    "invalid": "Vui lòng nhập số điện thoại hợp lệ, ví dụ 0901 234 567."
+  },
+  "room": {
+    "title": "Chọn phòng chụp",
+    "subtitle": "Bạn có thể đặt trước từ {{minutes}} phút.",
+    "nextStart": "Giờ cố định sớm nhất {{time}}",
+    "waitRange": "Hàng chờ ~{{min}}–{{max}} phút",
+    "liveOnly": "Đang mở Hàng chờ",
+    "full": "Hôm nay đã kín lịch"
+  },
+  "theme": {
+    "title": "Chọn chủ đề",
+    "subtitle": "Xem có bao nhiêu lượt đang chờ ở mỗi chủ đề."
+  },
+  "package": {
+    "title": "Chọn gói chụp",
+    "subtitle": "Chụp nhiều lượt liên tiếp sẽ cần thêm thời gian.",
+    "meta": "{{shoots}} lượt chụp · khoảng {{minutes}} phút"
+  },
+  "time": {
+    "title": "Chọn hình thức chụp",
+    "subtitle": "Vào Hàng chờ trực tiếp ngay hoặc đặt Giờ cố định (từ {{minutes}} phút tới).",
+    "modeAria": "Hình thức đặt lịch",
+    "liveMode": "Vào Hàng chờ trực tiếp",
+    "fixedMode": "Đặt Giờ cố định",
+    "liveEstimate": "Dự kiến chờ hiện tại: {{min}}–{{max}} phút. Vui lòng báo nhân viên tại quầy khi bạn tới nơi.",
+    "liveSummary": "Hàng chờ trực tiếp (~{{min}}–{{max}} phút)",
+    "liveClosed": "Hàng chờ trực tiếp đã đóng trước giờ đóng cửa. Bạn hãy chọn Giờ cố định hoặc phòng khác nhé.",
+    "none": "Hôm nay không còn giờ cố định trống cho gói này. Bạn thử Hàng chờ trực tiếp, gói ngắn hơn hoặc phòng khác nhé.",
+    "book": "Đặt lịch",
+    "toPayment": "Tiếp tục thanh toán"
+  },
+  "summary": {
+    "room": "Phòng",
+    "package": "Gói chụp",
+    "time": "Giờ chụp",
+    "price": "Giá",
+    "payAtStudio": "trả tại Studio"
+  },
+  "pay": {
+    "title": "Thanh toán để giữ lịch",
+    "heldFor": "Giờ của bạn được giữ trong",
+    "saveQr": "Lưu ảnh QR",
+    "howTo": "Quét mã bằng ứng dụng ngân hàng, hoặc lưu ảnh rồi mở trong ứng dụng ngân hàng. Vui lòng giữ nguyên nội dung chuyển khoản.",
+    "bank": "Ngân hàng",
+    "accountNumber": "Số tài khoản",
+    "accountName": "Chủ tài khoản",
+    "amount": "Số tiền",
+    "reference": "Nội dung",
+    "copy": "Sao chép",
+    "copyAria": "Sao chép: {{field}}",
+    "confirm": "Tôi đã chuyển khoản",
+    "cancel": "Hủy và chọn lại",
+    "pickAgain": "Chọn giờ khác",
+    "expiredTitle": "Đã hết thời gian giữ chỗ",
+    "expired": "Nếu bạn đã chuyển khoản (nội dung {{ref}}), hãy nhấn \"Tôi đã chuyển khoản\". Chúng mình sẽ xác nhận nếu giờ đó vẫn còn trống.",
+    "expiredStrict": "Thời gian giữ chỗ thanh toán 10 phút đã hết và khung giờ đã được mở lại. Nếu bạn đã chuyển khoản, hãy đưa mã {{ref}} cho nhân viên tại quầy để được hỗ trợ ngay nhé.",
+    "verifyingTitle": "Đang chờ Studio xác nhận chuyển khoản…",
+    "verifyingDesc": "Chúng mình đã nhận thông báo chuyển khoản ({{amount}}, mã {{ref}}). Màn hình sẽ tự động cập nhật và mở vé của bạn ngay khi Studio xác nhận.",
+    "checkNow": "Kiểm tra ngay",
+    "rejectedTitle": "Chưa thể xác nhận chuyển khoản",
+    "rejectedDesc": "Studio chưa thể xác nhận giao dịch {{ref}}. Bạn vui lòng liên hệ quầy hoặc đặt lại lượt mới nhé.",
+    "rejectedWithReason": "Giao dịch {{ref}} chưa được xác nhận: {{reason}}"
+  },
+  "closed": {
+    "title": "Chưa mở đặt lịch online",
+    "description": "Studio hiện chưa nhận đặt lịch online. Bạn vẫn có thể ghé trực tiếp và lấy số tại quầy."
+  },
+  "explore": {
+    "title": "Chọn studio chụp ảnh đang mở",
+    "subtitle": "Xem thời gian chờ thực tế, chủ đề phòng và khung giờ cố định tại các studio đối tác Favori Foto.",
+    "searchPlaceholder": "Tìm tên studio, chủ đề hoặc quận/huyện…",
+    "districtFilterAria": "Lọc studio theo quận/huyện",
+    "allDistricts": "Tất cả khu vực",
+    "studiosListAria": "Danh sách studio được phê duyệt",
+    "waitRangeShort": "Chờ trực tiếp {{min}}–{{max}} phút",
+    "fixedOnlyShort": "Chỉ đặt giờ cố định",
+    "liveClosedShort": "Đã đóng hàng chờ",
+    "fromPrice": "Từ {{price}}",
+    "viewShowtimes": "Xem phòng & giờ",
+    "bookNow": "Đặt lịch",
+    "bookAtStudio": "Đặt lịch tại {{studio}}",
+    "backToDirectory": "Tất cả studio",
+    "galleryAria": "Thư viện ảnh studio",
+    "photoThumbAria": "Xem ảnh Studio số {{index}}",
+    "hoursLine": "Mở cửa {{open}}–{{close}} GMT+7",
+    "roomsShowtimesHeading": "Phòng chụp & Khung giờ trực tiếp",
+    "fixedShowtimesLabel": "Giờ cố định kế tiếp",
+    "noFixedSlots": "Hôm nay chỉ nhận hàng chờ trực tiếp hoặc tại quầy",
+    "counterOnly": "Studio hiện chỉ nhận lấy số trực tiếp tại quầy.",
+    "emptyTitle": "Chưa tìm thấy studio phù hợp",
+    "emptyDesc": "Hãy thử từ khóa khác hoặc bỏ lọc khu vực.",
+    "unavailableTitle": "Trang khám phá studio chưa khả dụng",
+    "unavailableDesc": "Tính năng khám phá công khai hiện chưa mở. Nếu bạn có Liên kết đặt lịch của Studio, hãy mở trực tiếp nhé."
+  }
+}

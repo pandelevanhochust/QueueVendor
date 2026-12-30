@@ -18,7 +18,15 @@
   "turnsAhead": "{{count}} turns ahead of you",
   "upNextLine": "You're next in line — your room will be ready shortly!",
   "estimatedWait": "Estimated wait: ~{{minutes}} min",
+  "estimatedWaitRange": "Estimated wait: {{min}}–{{max}} min",
   "estimatedWaitNow": "Ready to welcome you now",
+  "calledBannerTitle": "You're being called!",
+  "calledBannerDesc": "Please head to {{room}} now — our team is ready to welcome you.",
+  "arrivedPill": "Arrived at Studio",
+  "notArrivedPill": "Let our counter team know when you arrive",
+  "arrivalWindowHint": "Please arrive within {{minutes}} min of your scheduled start.",
+  "liveQueueBadge": "Live Queue",
+  "fixedTimeBadge": "Fixed Time",
   "scheduledAt": "Scheduled: {{start}}–{{end}} GMT+7 ({{minutes}} min)",
   "yourTurn": "It's your turn — have a wonderful photo session!",
   "remainingShootTime": "Remaining shoot time: {{time}}",
@@ -95,5 +103,10 @@
   "connectionLostTitle": "Connection paused",
   "connectionLost": "Connection paused. We'll refresh automatically as soon as you're back online.",
   "expiresAtNote": "This link stays active until {{time}} GMT+7.",
-  "previewNotice": "Guest screen preview mode — changes here are not saved to the server."
+  "previewNotice": "Guest screen preview mode — changes here are not saved to the server.",
+  "shoots": "{{count}} shoots",
+  "payment": {
+    "paid": "Paid: {{amount}}",
+    "toVerify": "{{amount}} · we are checking your transfer. Your place is confirmed."
+  }
 }

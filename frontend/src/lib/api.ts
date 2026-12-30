@@ -31,4 +31,18 @@ export async function api<T = any>(url: string, opts: { method?: string; body?: 
   return { ok: res.ok, status: res.status, data };
 }
 
+/** Sends one file as multipart/form-data (field `file`). The browser sets the boundary header itself. */
+export async function apiUpload<T = any>(url: string, file: File, method = 'PUT'): Promise<ApiResult<T>> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(url, { method, body: form, credentials: 'same-origin', cache: 'no-store' });
+  let data: any = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* empty or non-JSON body */
+  }
+  return { ok: res.ok, status: res.status, data };
+}
+
 export const errorMessage = (r: ApiResult, fallback: string): string => translateApiError(r, fallback);

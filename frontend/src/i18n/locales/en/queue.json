@@ -20,7 +20,45 @@
     "overrideMove": "Override move",
     "openQr": "Open QR Link",
     "previewGuest": "Preview Guest View",
-    "jumpToNow": "Jump to Now"
+    "jumpToNow": "Jump to Now",
+    "recordArrival": "Mark Arrived",
+    "callNext": "Call next",
+    "callGuest": "Call Guest",
+    "overrideCall": "Call anyway (override)",
+    "finishAndCallNext": "Finish & call next",
+    "missedCall": "Missed call",
+    "convertToLive": "Move to Live Queue",
+    "undo": "Undo"
+  },
+  "bookingTypes": {
+    "live": "Live Queue",
+    "fixedTime": "Fixed Time"
+  },
+  "liveQueue": {
+    "arrived": "Arrived",
+    "notArrived": "Not arrived",
+    "called": "Called",
+    "callTimedOut": "Call timed out",
+    "arrivalWindowClosed": "Arrival Window closed",
+    "waitRange": "Wait ~{{min}}–{{max}} min",
+    "liveClosed": "Live Queue closed",
+    "holdingForFixed": "Holding for fixed #{{ticket}}",
+    "windowClosedFor": "Arrival Window closed for #{{ticket}}",
+    "callRecommended": "Call #{{ticket}}",
+    "arrivedToast": "Marked #{{ticket}} as arrived",
+    "calledToast": "Called #{{ticket}} to {{room}}",
+    "missedCallToast": "Updated missed call for #{{ticket}}",
+    "undoneToast": "Action undone",
+    "undoBanner": "Last action: {{action}} (#{{ticket}}) · Undo available",
+    "eventActions": {
+      "ARRIVAL": "Arrival",
+      "CALL": "Call",
+      "OVERRIDE_CALL": "Override call",
+      "START": "Start",
+      "FINISH": "Finish",
+      "MISSED_CALL": "Missed call",
+      "CONVERT_TO_LIVE": "Move to Live Queue"
+    }
   },
   "views": {
     "staff": "Staff view",
@@ -57,19 +95,23 @@
     "cardAria": "{{name}} — {{status}}, {{active}} on air, {{waiting}} waiting. Activate to book"
   },
   "timeline": {
-    "title": "5-Minute Schedule Timeline",
-    "subtitle": "Select any free slot to create a Booking, or select a Session to inspect its itinerary.",
+    "title": "Schedule Timeline",
+    "subtitle": "Select free time to create a Booking, or drag a waiting Session to any minute. It snaps to the edge of its neighbours.",
     "legendAria": "Status legend",
     "roomColumn": "Room",
     "nowLabel": "Now · {{time}}",
     "freeSlotAria": "Book {{room}} at {{time}}",
     "sessionAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}}",
     "sessionChainedAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}} (Session {{seq}} of {{total}})",
-    "keyboardHint": "Use Tab or Arrow keys to navigate the timeline grid."
+    "keyboardHint": "Use Tab or Arrow keys to move around the timeline. On touch screens, open a Session to change its time.",
+    "holdLabel": "Paying…"
   },
   "bookingModal": {
     "title": "Create Booking",
     "subtitle": "One ticket (#{{ticket}}) covering 1 or more consecutive Sessions in the same Room or chained across Rooms.",
+    "bookingTypeLabel": "Booking type",
+    "liveTypeHint": "Joins the Live Queue immediately (marked arrived at counter; estimated start adjusts dynamically).",
+    "fixedTypeHint": "Reserves a specific promised time slot on the Room schedule (marked arrived at counter).",
     "guestNameLabel": "Guest name",
     "guestNamePlaceholder": "e.g., Lan (optional)",
     "staffNoteLabel": "Staff note (optional)",
@@ -78,7 +120,7 @@
     "segmentTitle": "Session {{index}}",
     "roomLabel": "Room (Session {{index}})",
     "startTimeLabel": "Start time (Session {{index}})",
-    "durationLabel": "Duration (Session {{index}})",
+    "durationLabel": "Duration in minutes (Session {{index}})",
     "durationOption": "{{minutes}} min",
     "removeSegment": "Remove Session {{index}}",
     "addSameRoom": "Add consecutive Session (same Room)",
@@ -87,7 +129,11 @@
     "submit": "Create Booking",
     "submitAndOpenQr": "Create & Open QR",
     "createdToast": "Booked #{{ticket}} for {{guest}} ({{count}} Sessions)",
-    "noRoomsError": "No active Rooms available to book."
+    "noRoomsError": "No active Rooms available to book.",
+    "themeLabel": "Theme (Session {{index}})",
+    "themeUndecided": "Not chosen yet",
+    "shootsLabel": "Shoots in a row (Session {{index}})",
+    "shootsOption": "{{shoots}} × ({{minutes}} min)"
   },
   "sessionDetail": {
     "title": "Booking #{{ticket}} Details",
@@ -195,5 +241,30 @@
     "copyFailedToast": "Could not copy automatically. Please copy the URL shown below.",
     "previewGuest": "Preview Guest View",
     "linkLabel": "Guest link URL"
+  },
+  "online": {
+    "chip": "Online",
+    "toVerifyChip": "Check payment",
+    "phoneLabel": "Phone",
+    "packageLabel": "Package",
+    "themeLabel": "Theme",
+    "toVerifyTitle": "Payment to check",
+    "toVerifyDesc": "Look for a transfer of {{amount}} with reference {{ref}} in your bank app, then mark it as received.",
+    "verifyPayment": "Payment received",
+    "verifiedToast": "Payment confirmed for #{{ticket}}",
+    "paid": "Paid · {{ref}}",
+    "bellTitle": "New online Bookings",
+    "bellAria": "Pending payments & online Bookings, {{count}} waiting",
+    "bellEmpty": "No new online Bookings.",
+    "pendingPaymentsTitle": "Pending Payments",
+    "pendingPaymentsEmpty": "No transfers waiting for verification.",
+    "confirmPaymentBtn": "Confirm Payment",
+    "rejectPaymentBtn": "Reject",
+    "pendingPaymentToast": "Transfer pending verification: {{guest}} · {{amount}} ({{ref}})",
+    "pendingConfirmedToast": "Payment confirmed for {{guest}} — added to Queue Board",
+    "pendingRejectedToast": "Rejected transfer for {{guest}} and released hold",
+    "newToast": "New online Booking #{{ticket}} · {{room}} at {{time}}",
+    "markAllSeen": "Mark all as seen",
+    "enableDesktop": "Turn on desktop alerts"
   }
 }

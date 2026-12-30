@@ -18,7 +18,15 @@
   "turnsAhead": "Còn {{count}} lượt trước bạn",
   "upNextLine": "Bạn là lượt tiếp theo — phòng sắp sẵn sàng đón bạn rồi!",
   "estimatedWait": "Dự kiến chờ khoảng {{minutes}} phút",
+  "estimatedWaitRange": "Dự kiến chờ: {{min}}–{{max}} phút",
   "estimatedWaitNow": "Sẵn sàng đón bạn ngay bây giờ",
+  "calledBannerTitle": "Đang gọi lượt của bạn!",
+  "calledBannerDesc": "Bạn di chuyển đến {{room}} ngay nhé — tụi mình đã sẵn sàng đón bạn rồi.",
+  "arrivedPill": "Đã điểm danh tại quầy",
+  "notArrivedPill": "Vui lòng báo nhân viên tại quầy khi bạn tới nơi",
+  "arrivalWindowHint": "Vui lòng có mặt trong vòng {{minutes}} phút kể từ giờ hẹn.",
+  "liveQueueBadge": "Hàng chờ trực tiếp",
+  "fixedTimeBadge": "Giờ cố định",
   "scheduledAt": "Giờ dự kiến: {{start}}–{{end}} GMT+7 ({{minutes}} phút)",
   "yourTurn": "Đến lượt bạn rồi — chúc bạn có thật nhiều khoảnh khắc thật xinh nhé!",
   "remainingShootTime": "Thời gian chụp còn lại: {{time}}",
@@ -95,5 +103,10 @@
   "connectionLostTitle": "Kết nối mạng đang tạm gián đoạn",
   "connectionLost": "Kết nối mạng đang tạm gián đoạn. Màn hình sẽ tự cập nhật khi có mạng trở lại.",
   "expiresAtNote": "Liên kết hoạt động đến {{time}} GMT+7.",
-  "previewNotice": "Chế độ xem trước giao diện Khách — thao tác tại đây không lưu lên máy chủ."
+  "previewNotice": "Chế độ xem trước giao diện Khách — thao tác tại đây không lưu lên máy chủ.",
+  "shoots": "{{count}} lượt chụp",
+  "payment": {
+    "paid": "Đã thanh toán {{amount}}",
+    "toVerify": "{{amount}} · chúng mình đang kiểm tra giao dịch. Lượt của bạn đã được giữ."
+  }
 }

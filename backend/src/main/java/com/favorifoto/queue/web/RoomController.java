@@ -48,6 +48,10 @@ public class RoomController {
                 : null;
     }
 
+    private static Boolean boolVal(JsonNode body, String field) {
+        return body != null && body.path(field).isBoolean() ? body.get(field).asBoolean() : null;
+    }
+
     @Operation(summary = "List flat Rooms belonging to the caller's Studio", security = @SecurityRequirement(name = "sessionCookie"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.RoomList.class))),
@@ -76,8 +80,11 @@ public class RoomController {
                 text(body, "name"),
                 text(body, "description"),
                 text(body, "backdropTheme"),
+                boolVal(body, "fixedDuration"),
                 intVal(body, "defaultDurationMinutes"),
-                intVal(body, "displayOrder"));
+                intVal(body, "displayOrder"),
+                intVal(body, "changeoverMinutes"),
+                intVal(body, "maxFixedPerHour"));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -99,8 +106,11 @@ public class RoomController {
                 text(body, "name"),
                 text(body, "description"),
                 text(body, "backdropTheme"),
+                boolVal(body, "fixedDuration"),
                 intVal(body, "defaultDurationMinutes"),
-                intVal(body, "displayOrder"));
+                intVal(body, "displayOrder"),
+                intVal(body, "changeoverMinutes"),
+                intVal(body, "maxFixedPerHour"));
     }
 
     @Operation(summary = "Reorder Rooms in the caller's Studio (Admin only)", security = @SecurityRequirement(name = "sessionCookie"))

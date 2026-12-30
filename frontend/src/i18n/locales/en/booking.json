@@ -1,0 +1,107 @@
+{
+  "eyebrow": "Book a shoot",
+  "continue": "Continue",
+  "stepOf": "Step {{current}} of {{total}}",
+  "waitingNone": "No one waiting",
+  "waiting": "{{count}} waiting",
+  "phone": {
+    "title": "What is your phone number?",
+    "subtitle": "The Studio uses it to find your Booking and reach you if needed.",
+    "label": "Phone number",
+    "nameLabel": "Your name (optional)",
+    "invalid": "Please enter a valid phone number, for example 0901 234 567."
+  },
+  "room": {
+    "title": "Choose a Room",
+    "subtitle": "You can book from {{minutes}} minutes ahead.",
+    "nextStart": "Earliest fixed {{time}}",
+    "waitRange": "Live wait ~{{min}}–{{max}} min",
+    "liveOnly": "Live Queue open",
+    "full": "Fully booked today"
+  },
+  "theme": {
+    "title": "Choose a Theme",
+    "subtitle": "See how many people are waiting for each one."
+  },
+  "package": {
+    "title": "Choose a Package",
+    "subtitle": "More shoots in a row take a little longer.",
+    "meta": "{{shoots}} × shoot · about {{minutes}} minutes"
+  },
+  "time": {
+    "title": "Choose how to book",
+    "subtitle": "Join the Live Queue now or reserve a Fixed Time (offered from {{minutes}} min ahead).",
+    "modeAria": "Booking mode",
+    "liveMode": "Join Live Queue",
+    "fixedMode": "Book Fixed Time",
+    "liveEstimate": "Estimated wait right now: {{min}}–{{max}} minutes. Let our counter team know when you arrive.",
+    "liveSummary": "Live Queue (~{{min}}–{{max}} min wait)",
+    "liveClosed": "Live Queue is closed before closing time. Please choose a Fixed Time or another Room.",
+    "none": "No fixed times left today for this Package. Try Live Queue, a shorter Package, or another Room.",
+    "book": "Book now",
+    "toPayment": "Continue to payment"
+  },
+  "summary": {
+    "room": "Room",
+    "package": "Package",
+    "time": "Time",
+    "price": "Price",
+    "payAtStudio": "pay at the Studio"
+  },
+  "pay": {
+    "title": "Pay to confirm",
+    "heldFor": "Your time is held for",
+    "saveQr": "Save QR image",
+    "howTo": "Scan the code with a bank app, or save the image and open it in your bank app. Keep the reference unchanged.",
+    "bank": "Bank",
+    "accountNumber": "Account number",
+    "accountName": "Account holder",
+    "amount": "Amount",
+    "reference": "Reference",
+    "copy": "Copy",
+    "copyAria": "Copy: {{field}}",
+    "confirm": "I have sent the transfer",
+    "cancel": "Cancel and change my choice",
+    "pickAgain": "Choose another time",
+    "expiredTitle": "The holding time has ended",
+    "expired": "If you already sent the transfer (reference {{ref}}), tap \"I have sent the transfer\". We will confirm it if the time is still free.",
+    "expiredStrict": "Your 10-minute payment hold has expired and the slot has been released. If you already transferred funds, please show reference {{ref}} at the counter so our team can assist you.",
+    "verifyingTitle": "Waiting for Studio to confirm payment…",
+    "verifyingDesc": "We received your transfer notice ({{amount}}, ref {{ref}}). This page refreshes automatically and will open your ticket as soon as the Studio confirms.",
+    "checkNow": "Check status now",
+    "rejectedTitle": "Transfer could not be confirmed",
+    "rejectedDesc": "The Studio could not verify transfer {{ref}}. Please check with our counter team or book again.",
+    "rejectedWithReason": "Transfer {{ref}} was not confirmed: {{reason}}"
+  },
+  "closed": {
+    "title": "Online booking is closed",
+    "description": "The Studio is not taking online Bookings right now. You can still visit and get a ticket at the counter."
+  },
+  "explore": {
+    "title": "Now showing in self-photo studios",
+    "subtitle": "Live room wait estimates, themes, and fixed showtimes across approved Favori Foto partner studios.",
+    "searchPlaceholder": "Search studio, theme, or district…",
+    "districtFilterAria": "Filter studios by district",
+    "allDistricts": "All districts",
+    "studiosListAria": "Approved photo studios",
+    "waitRangeShort": "Live wait {{min}}–{{max}} min",
+    "fixedOnlyShort": "Fixed times only",
+    "liveClosedShort": "Live queue closed",
+    "fromPrice": "From {{price}}",
+    "viewShowtimes": "Rooms & showtimes",
+    "bookNow": "Book now",
+    "bookAtStudio": "Book at {{studio}}",
+    "backToDirectory": "All studios",
+    "galleryAria": "Studio gallery",
+    "photoThumbAria": "View Studio photo {{index}}",
+    "hoursLine": "Open {{open}}–{{close}} GMT+7",
+    "roomsShowtimesHeading": "Rooms & Live Showtimes",
+    "fixedShowtimesLabel": "Next fixed times",
+    "noFixedSlots": "Live Queue or counter Booking only today",
+    "counterOnly": "Counter Booking only right now.",
+    "emptyTitle": "No matching studios",
+    "emptyDesc": "Try another search keyword or clear your district filter.",
+    "unavailableTitle": "Booking App is not available",
+    "unavailableDesc": "The Booking App is currently unavailable. If you have a Studio Booking Link, open it directly."
+  }
+}

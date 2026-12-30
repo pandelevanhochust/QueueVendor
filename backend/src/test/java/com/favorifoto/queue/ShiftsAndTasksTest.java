@@ -34,9 +34,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ShiftsAndTasksTest.TestConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_shifts_tasks_test;DB_CLOSE_DELAY=-1"
-})
 class ShiftsAndTasksTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

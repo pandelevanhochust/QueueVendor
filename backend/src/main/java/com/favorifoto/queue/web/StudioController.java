@@ -37,6 +37,12 @@ public class StudioController {
                 : null;
     }
 
+    private static Integer intVal(JsonNode body, String field) {
+        return body != null && body.has(field) && body.get(field).canConvertToInt()
+                ? body.get(field).asInt()
+                : null;
+    }
+
     @Operation(summary = "Read the caller's Studio settings including default GMT+7 Operating Hours", security = @SecurityRequirement(name = "sessionCookie"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ApiModels.StudioSettingsView.class))),
@@ -62,7 +68,10 @@ public class StudioController {
         String name = text(body, "name");
         String openTime = text(body, "defaultOpenTime");
         String closeTime = text(body, "defaultCloseTime");
-        return settings.updateSettings(caller.studioId(), name, openTime, closeTime);
+        Integer arrivalWindowMinutes = intVal(body, "arrivalWindowMinutes");
+        Integer callTimeoutMinutes = intVal(body, "callTimeoutMinutes");
+        return settings.updateSettings(
+                caller.studioId(), name, openTime, closeTime, arrivalWindowMinutes, callTimeoutMinutes);
     }
 
     @Operation(summary = "Get or lazily create today's GMT+7 Operating Day (rolls over automatically at 00:00 GMT+7 resetting tickets to #1)", security = @SecurityRequirement(name = "sessionCookie"))

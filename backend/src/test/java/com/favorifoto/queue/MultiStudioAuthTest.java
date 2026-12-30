@@ -36,9 +36,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(MultiStudioAuthTest.MutableClockConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_multi_studio_auth_test;DB_CLOSE_DELAY=-1"
-})
 class MultiStudioAuthTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

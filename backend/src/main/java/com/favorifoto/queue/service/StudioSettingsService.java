@@ -12,10 +12,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Manages Studio settings including Studio name and 24-hour GMT+7 default Operating Hours. */
+/** Manages Studio settings including Studio name, GMT+7 default Operating Hours, Arrival Window, and Call timeout. */
 @Service
 public class StudioSettingsService {
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+    public static final int MIN_ARRIVAL_WINDOW = 0;
+    public static final int MAX_ARRIVAL_WINDOW = 30;
+    public static final int MIN_CALL_TIMEOUT = 1;
+    public static final int MAX_CALL_TIMEOUT = 15;
 
     private final StudioRepository studios;
     private final OperatingDayService operatingDays;
@@ -34,6 +38,17 @@ public class StudioSettingsService {
 
     @Transactional
     public Map<String, Object> updateSettings(long studioId, String nameRaw, String openTimeRaw, String closeTimeRaw) {
+        return updateSettings(studioId, nameRaw, openTimeRaw, closeTimeRaw, null, null);
+    }
+
+    @Transactional
+    public Map<String, Object> updateSettings(
+            long studioId,
+            String nameRaw,
+            String openTimeRaw,
+            String closeTimeRaw,
+            Integer arrivalWindowMinutes,
+            Integer callTimeoutMinutes) {
         Studio studio = studios.findById(studioId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Studio"));
 
@@ -58,11 +73,29 @@ public class StudioSettingsService {
                     "Giờ hoạt động cần chọn theo bước 5 phút");
         }
 
+        if (arrivalWindowMinutes != null) {
+            if (arrivalWindowMinutes < MIN_ARRIVAL_WINDOW || arrivalWindowMinutes > MAX_ARRIVAL_WINDOW) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ARRIVAL_WINDOW",
+                        Map.of("min", MIN_ARRIVAL_WINDOW, "max", MAX_ARRIVAL_WINDOW),
+                        "Khung giờ nhận lượt phải từ 0 đến 30 phút");
+            }
+            studio.setArrivalWindowMinutes(arrivalWindowMinutes);
+        }
+        if (callTimeoutMinutes != null) {
+            if (callTimeoutMinutes < MIN_CALL_TIMEOUT || callTimeoutMinutes > MAX_CALL_TIMEOUT) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CALL_TIMEOUT",
+                        Map.of("min", MIN_CALL_TIMEOUT, "max", MAX_CALL_TIMEOUT),
+                        "Thời gian chờ gọi lượt phải từ 1 đến 15 phút");
+            }
+            studio.setCallTimeoutMinutes(callTimeoutMinutes);
+        }
+
         studio.setDefaultOpenTime(nextOpen);
         studio.setDefaultCloseTime(nextClose);
         studios.save(studio);
 
         operatingDays.syncTodayHoursIfPresent(studioId, nextOpen, nextClose);
+        operatingDays.bumpTodayRevisionIfPresent(studioId);
         return toView(studio);
     }
 
@@ -86,6 +119,8 @@ public class StudioSettingsService {
         out.put("name", studio.getName());
         out.put("defaultOpenTime", HHMM.format(studio.getDefaultOpenTime()));
         out.put("defaultCloseTime", HHMM.format(studio.getDefaultCloseTime()));
+        out.put("arrivalWindowMinutes", studio.getArrivalWindowMinutes());
+        out.put("callTimeoutMinutes", studio.getCallTimeoutMinutes());
         return out;
     }
 }

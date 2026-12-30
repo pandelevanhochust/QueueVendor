@@ -39,6 +39,17 @@ public class Session {
     @Column(name = "duration_minutes", nullable = false)
     private int durationMinutes;
 
+    /** Back-to-back shoots covered by this one Session block. */
+    @Column(name = "shoot_count", nullable = false)
+    private int shootCount = 1;
+
+    @Column(name = "theme_id")
+    private Long themeId;
+
+    /** Copy of the Theme name so history survives the Theme being removed. */
+    @Column(name = "theme_name", length = 120)
+    private String themeName;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private SessionStatus status = SessionStatus.WAITING;
@@ -48,6 +59,15 @@ public class Session {
 
     @Column(name = "finished_at")
     private Instant finishedAt;
+
+    @Column(name = "called_at")
+    private Instant calledAt;
+
+    @Column(name = "queue_position")
+    private Integer queuePosition;
+
+    @Column(name = "missed_calls", nullable = false)
+    private int missedCalls = 0;
 
     @Column(name = "override_used", nullable = false)
     private boolean overrideUsed = false;
@@ -70,12 +90,24 @@ public class Session {
     public void setScheduledStart(LocalTime scheduledStart) { this.scheduledStart = scheduledStart; }
     public int getDurationMinutes() { return durationMinutes; }
     public void setDurationMinutes(int durationMinutes) { this.durationMinutes = durationMinutes; }
+    public int getShootCount() { return shootCount; }
+    public void setShootCount(int shootCount) { this.shootCount = shootCount; }
+    public Long getThemeId() { return themeId; }
+    public void setThemeId(Long themeId) { this.themeId = themeId; }
+    public String getThemeName() { return themeName; }
+    public void setThemeName(String themeName) { this.themeName = themeName; }
     public SessionStatus getStatus() { return status; }
     public void setStatus(SessionStatus status) { this.status = status; }
     public Instant getStartedAt() { return startedAt; }
     public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
     public Instant getFinishedAt() { return finishedAt; }
     public void setFinishedAt(Instant finishedAt) { this.finishedAt = finishedAt; }
+    public Instant getCalledAt() { return calledAt; }
+    public void setCalledAt(Instant calledAt) { this.calledAt = calledAt; }
+    public Integer getQueuePosition() { return queuePosition; }
+    public void setQueuePosition(Integer queuePosition) { this.queuePosition = queuePosition; }
+    public int getMissedCalls() { return missedCalls; }
+    public void setMissedCalls(int missedCalls) { this.missedCalls = missedCalls; }
     public boolean isOverrideUsed() { return overrideUsed; }
     public void setOverrideUsed(boolean overrideUsed) { this.overrideUsed = overrideUsed; }
     public Instant getCreatedAt() { return createdAt; }

@@ -5,6 +5,8 @@ import com.favorifoto.queue.entity.OperatingDay;
 import com.favorifoto.queue.entity.Studio;
 import com.favorifoto.queue.repo.OperatingDayRepository;
 import com.favorifoto.queue.repo.StudioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,11 +27,14 @@ public class OperatingDayService {
 
     private final OperatingDayRepository days;
     private final StudioRepository studios;
+    private final EntityManager entityManager;
     private final Clock clock;
 
-    public OperatingDayService(OperatingDayRepository days, StudioRepository studios, Clock clock) {
+    public OperatingDayService(OperatingDayRepository days, StudioRepository studios,
+                               EntityManager entityManager, Clock clock) {
         this.days = days;
         this.studios = studios;
+        this.entityManager = entityManager;
         this.clock = clock;
     }
 
@@ -72,9 +77,16 @@ public class OperatingDayService {
      */
     @Transactional
     public OperatingDay getOrCreateAndLockToday(long studioId) {
-        OperatingDay day = getOrCreateToday(studioId);
-        return days.lockById(day.getId())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Không tìm thấy Ngày hoạt động"));
+        return lockFresh(getOrCreateToday(studioId));
+    }
+
+    /**
+     * Locks the row and reloads it. A lock query alone keeps the copy already in memory, so a request that waited
+     * for the lock would reuse the previous request's ticket number and write stale values back.
+     */
+    OperatingDay lockFresh(OperatingDay day) {
+        entityManager.refresh(day, LockModeType.PESSIMISTIC_WRITE);
+        return day;
     }
 
     /** Acquires a PESSIMISTIC_WRITE lock on today's Operating Day if it already exists. */

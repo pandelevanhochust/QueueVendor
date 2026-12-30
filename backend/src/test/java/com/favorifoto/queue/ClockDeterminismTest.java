@@ -28,9 +28,6 @@ import org.springframework.test.web.servlet.MockMvc;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ClockDeterminismTest.MutableClockConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_clock_test;DB_CLOSE_DELAY=-1"
-})
 class ClockDeterminismTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;

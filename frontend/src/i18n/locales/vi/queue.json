@@ -20,7 +20,45 @@
     "overrideMove": "Ghi đè giờ",
     "openQr": "Mở Liên kết QR",
     "previewGuest": "Xem trước màn hình Khách",
-    "jumpToNow": "Tới hiện tại"
+    "jumpToNow": "Tới hiện tại",
+    "recordArrival": "Xác nhận đã đến",
+    "callNext": "Gọi lượt kế",
+    "callGuest": "Gọi Khách",
+    "overrideCall": "Gọi ưu tiên (ghi đè)",
+    "finishAndCallNext": "Xong & gọi kế",
+    "missedCall": "Gọi nhỡ",
+    "convertToLive": "Chuyển sang Hàng chờ",
+    "undo": "Hoàn tác"
+  },
+  "bookingTypes": {
+    "live": "Hàng chờ trực tiếp",
+    "fixedTime": "Đặt giờ cố định"
+  },
+  "liveQueue": {
+    "arrived": "Đã đến",
+    "notArrived": "Chưa đến",
+    "called": "Đang gọi",
+    "callTimedOut": "Quá hạn gọi",
+    "arrivalWindowClosed": "Quá khung giờ nhận lượt",
+    "waitRange": "Chờ ~{{min}}–{{max}} phút",
+    "liveClosed": "Đã đóng Hàng chờ",
+    "holdingForFixed": "Đang giữ chỗ cho #{{ticket}}",
+    "windowClosedFor": "#{{ticket}} đã quá giờ nhận lượt",
+    "callRecommended": "Gọi #{{ticket}}",
+    "arrivedToast": "Đã xác nhận #{{ticket}} có mặt",
+    "calledToast": "Đã gọi #{{ticket}} vào {{room}}",
+    "missedCallToast": "Đã xử lý gọi nhỡ cho #{{ticket}}",
+    "undoneToast": "Đã hoàn tác thao tác",
+    "undoBanner": "Thao tác vừa rồi: {{action}} (#{{ticket}}) · Có thể hoàn tác",
+    "eventActions": {
+      "ARRIVAL": "Xác nhận đã đến",
+      "CALL": "Gọi lượt",
+      "OVERRIDE_CALL": "Gọi ưu tiên",
+      "START": "Bắt đầu chụp",
+      "FINISH": "Hoàn tất ca",
+      "MISSED_CALL": "Gọi nhỡ",
+      "CONVERT_TO_LIVE": "Chuyển Hàng chờ"
+    }
   },
   "views": {
     "staff": "Giao diện nhân viên",
@@ -57,19 +95,23 @@
     "cardAria": "{{name}} — {{status}}, {{active}} đang chụp, {{waiting}} đang chờ. Nhấn để đặt lượt"
   },
   "timeline": {
-    "title": "Lịch chụp theo bước 5 phút",
-    "subtitle": "Nhấn ô trống để đặt ca chụp mới, hoặc nhấn ca chụp để xem chi tiết Lượt đặt.",
+    "title": "Lịch chụp trong ngày",
+    "subtitle": "Nhấn khoảng trống để đặt ca mới, hoặc kéo ca đang chờ tới phút bất kỳ. Ca sẽ tự khớp sát ca liền kề.",
     "legendAria": "Chú thích trạng thái",
     "roomColumn": "Phòng",
     "nowLabel": "Hiện tại · {{time}}",
     "freeSlotAria": "Đặt {{room}} lúc {{time}}",
     "sessionAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}}",
     "sessionChainedAria": "#{{ticket}} {{guest}} — {{room}}, {{start}}–{{end}}, {{status}} (Ca {{seq}}/{{total}})",
-    "keyboardHint": "Dùng phím Tab hoặc mũi tên để di chuyển trên lưới lịch."
+    "keyboardHint": "Dùng phím Tab hoặc mũi tên để di chuyển trên lịch. Trên màn hình cảm ứng, mở ca chụp để đổi giờ.",
+    "holdLabel": "Đang thanh toán…"
   },
   "bookingModal": {
     "title": "Tạo Lượt đặt mới",
     "subtitle": "Một số thứ tự (#{{ticket}}) cho 1 hoặc nhiều ca chụp liên tiếp cùng Phòng hoặc nối tiếp nhiều Phòng.",
+    "bookingTypeLabel": "Hình thức đặt lượt",
+    "liveTypeHint": "Vào Hàng chờ trực tiếp ngay (tự động đánh dấu đã đến tại quầy; giờ dự kiến tự điều chỉnh).",
+    "fixedTypeHint": "Giữ khung giờ cố định trên lịch Phòng (tự động đánh dấu đã đến tại quầy).",
     "guestNameLabel": "Tên Khách",
     "guestNamePlaceholder": "Ví dụ: Lan (để trống mặc định là Khách)",
     "staffNoteLabel": "Ghi chú nhân viên (không bắt buộc)",
@@ -78,7 +120,7 @@
     "segmentTitle": "Ca chụp {{index}}",
     "roomLabel": "Phòng (Ca {{index}})",
     "startTimeLabel": "Giờ bắt đầu (Ca {{index}})",
-    "durationLabel": "Thời lượng (Ca {{index}})",
+    "durationLabel": "Thời lượng, phút (Ca {{index}})",
     "durationOption": "{{minutes}} phút",
     "removeSegment": "Xóa ca {{index}}",
     "addSameRoom": "Thêm ca liên tiếp (cùng Phòng)",
@@ -87,7 +129,11 @@
     "submit": "Tạo Lượt đặt",
     "submitAndOpenQr": "Tạo & Mở QR",
     "createdToast": "Đã tạo Lượt đặt #{{ticket}} cho {{guest}} ({{count}} ca chụp)",
-    "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt."
+    "noRoomsError": "Chưa có Phòng hoạt động để đặt lượt.",
+    "themeLabel": "Chủ đề (Ca {{index}})",
+    "themeUndecided": "Chưa chọn",
+    "shootsLabel": "Số lượt liên tiếp (Ca {{index}})",
+    "shootsOption": "{{shoots}} lượt ({{minutes}} phút)"
   },
   "sessionDetail": {
     "title": "Chi tiết Lượt đặt #{{ticket}}",
@@ -195,5 +241,30 @@
     "copyFailedToast": "Không sao chép tự động được. Vui lòng chọn và sao chép đường dẫn bên dưới.",
     "previewGuest": "Xem trước màn hình Khách",
     "linkLabel": "Đường dẫn dành cho Khách"
+  },
+  "online": {
+    "chip": "Online",
+    "toVerifyChip": "Chờ đối soát",
+    "phoneLabel": "Số điện thoại",
+    "packageLabel": "Gói chụp",
+    "themeLabel": "Chủ đề",
+    "toVerifyTitle": "Cần kiểm tra thanh toán",
+    "toVerifyDesc": "Tìm giao dịch {{amount}} có nội dung {{ref}} trong ứng dụng ngân hàng, rồi xác nhận đã nhận tiền.",
+    "verifyPayment": "Đã nhận tiền",
+    "verifiedToast": "Đã xác nhận thanh toán cho #{{ticket}}",
+    "paid": "Đã thanh toán · {{ref}}",
+    "bellTitle": "Lượt đặt online mới",
+    "bellAria": "Thanh toán chờ duyệt & lượt đặt online, {{count}} mục",
+    "bellEmpty": "Chưa có lượt đặt online mới.",
+    "pendingPaymentsTitle": "Thanh toán chờ xác nhận",
+    "pendingPaymentsEmpty": "Chưa có giao dịch chuyển khoản nào chờ duyệt.",
+    "confirmPaymentBtn": "Xác nhận thanh toán",
+    "rejectPaymentBtn": "Từ chối",
+    "pendingPaymentToast": "Có chuyển khoản chờ duyệt: {{guest}} · {{amount}} ({{ref}})",
+    "pendingConfirmedToast": "Đã xác nhận thanh toán cho {{guest}} — đã đưa lên Bảng hàng chờ",
+    "pendingRejectedToast": "Đã từ chối giao dịch của {{guest}} và trả chỗ",
+    "newToast": "Lượt đặt online mới #{{ticket}} · {{room}} lúc {{time}}",
+    "markAllSeen": "Đánh dấu đã xem tất cả",
+    "enableDesktop": "Bật thông báo trên máy tính"
   }
 }

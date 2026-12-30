@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class SessionStore {
-    public record SessionInfo(long accountId, long studioId, AccountRole role) {}
+    public record SessionInfo(long accountId, Long studioId, AccountRole role) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private final AuthSessionRepository sessions;
@@ -36,7 +36,7 @@ public class SessionStore {
 
     /** @return raw token for the HttpOnly session cookie */
     @Transactional
-    public String create(long accountId, long studioId, AccountRole role, Duration ttl) {
+    public String create(long accountId, Long studioId, AccountRole role, Duration ttl) {
         Instant now = Instant.now(clock);
         sessions.deleteExpired(now);
         byte[] raw = new byte[32];

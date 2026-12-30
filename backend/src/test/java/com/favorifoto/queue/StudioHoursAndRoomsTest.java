@@ -36,9 +36,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(StudioHoursAndRoomsTest.TestConfig.class)
-@TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:favori_hours_rooms_test;DB_CLOSE_DELAY=-1"
-})
 class StudioHoursAndRoomsTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper om;
@@ -275,7 +272,7 @@ class StudioHoursAndRoomsTest {
 
         mvc.perform(json(post("/api/rooms").cookie(ownerA),
                         """
-                        {"name":"Garden Room","defaultDurationMinutes":7}"""))
+                        {"name":"Garden Room","defaultDurationMinutes":4}"""))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_DURATION"));
 

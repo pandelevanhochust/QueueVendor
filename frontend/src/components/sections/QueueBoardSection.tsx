@@ -7,14 +7,16 @@ import { useAuth } from '@/context/AuthContext';
 import { useBoard } from '@/context/BoardContext';
 import { useStudio } from '@/context/StudioContext';
 import { useNotify } from '@/lib/notify';
+import { firstFreeStart, minutesForShoots } from '@/lib/duration';
 import {
-  buildFiveMinSlots,
+  minutesToHHmm,
   nowMinutesFromServer,
   sessionCountdown,
   timeMinutes,
 } from '@/lib/time';
 import type { BoardSession, NextGuestReminder, StudioRoom } from '@/lib/types';
 import { InlineAlert } from '../InlineAlert';
+import { ThemeStrip } from '../ThemeStrip';
 import { BookingQrModal } from '../queue/BookingQrModal';
 import { CreateBookingModal } from '../queue/CreateBookingModal';
 import { QueueTimeline } from '../queue/QueueTimeline';
@@ -32,6 +34,8 @@ export function QueueBoardSection() {
   const notify = useNotify();
   const [setupInProgress, setSetupInProgress] = useState(false);
   const [invitingSessionId, setInvitingSessionId] = useState<number | null>(null);
+  const [roomActionBusy, setRoomActionBusy] = useState<string | null>(null);
+  const [undoBusy, setUndoBusy] = useState(false);
   const [boardLayout, setBoardLayout] = useState<BoardLayout>('vertical');
 
   useEffect(() => {
@@ -110,6 +114,99 @@ export function QueueBoardSection() {
     return counts;
   }, [board.sessions]);
 
+  const roomQueueMap = useMemo(
+    () => new Map(board.roomQueueStates.map((q) => [q.roomId, q])),
+    [board.roomQueueStates],
+  );
+
+  const sessionMap = useMemo(
+    () => new Map(board.sessions.map((s) => [s.id, s])),
+    [board.sessions],
+  );
+
+  const handleCallNextRoom = async (roomId: number, roomName: string) => {
+    setRoomActionBusy(`call-${roomId}`);
+    try {
+      const res = await board.callNext(roomId);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:actions.callNext'));
+        return;
+      }
+      const ticket = res.session?.ticketNumber ?? 0;
+      notify.success(t('queue:liveQueue.calledToast', { ticket, room: roomName }));
+    } finally {
+      setRoomActionBusy(null);
+    }
+  };
+
+  const handleStartCalledSession = async (s: BoardSession) => {
+    setRoomActionBusy(`start-${s.id}`);
+    try {
+      const res = await board.startSession(s.id);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:actions.start'));
+        return;
+      }
+      notify.success(
+        t('queue:sessionDetail.startedToast', {
+          ticket: s.ticketNumber ?? 0,
+          guest: s.guestName,
+          room: s.roomName,
+        }),
+      );
+    } finally {
+      setRoomActionBusy(null);
+    }
+  };
+
+  const handleMissedCallQuick = async (s: BoardSession) => {
+    setRoomActionBusy(`missed-${s.id}`);
+    try {
+      const res = await board.missedCall(s.id);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:actions.missedCall'));
+        return;
+      }
+      notify.warning(t('queue:liveQueue.missedCallToast', { ticket: s.ticketNumber ?? 0 }));
+    } finally {
+      setRoomActionBusy(null);
+    }
+  };
+
+  const handleFinishAndCallNext = async (s: BoardSession) => {
+    setRoomActionBusy(`finish-next-${s.id}`);
+    try {
+      const res = await board.finishSession(s.id, { callNext: true });
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:actions.finishAndCallNext'));
+        return;
+      }
+      notify.success(
+        t('queue:sessionDetail.finishedToast', {
+          ticket: s.ticketNumber ?? 0,
+          guest: s.guestName,
+        }),
+      );
+    } finally {
+      setRoomActionBusy(null);
+    }
+  };
+
+  const handleUndoLatest = async () => {
+    if (!board.latestUndoableEvent || undoBusy) return;
+    setUndoBusy(true);
+    try {
+      const res = await board.undoEvent(board.latestUndoableEvent.id);
+      if (!res.ok) {
+        notify.error(res.error ?? t('queue:actions.undo'));
+        return;
+      }
+      notify.success(t('queue:liveQueue.undoneToast'));
+    } finally {
+      setUndoBusy(false);
+    }
+  };
+
   const roomStats = useMemo(() => {
     const map = new Map<
       number,
@@ -134,34 +231,29 @@ export function QueueBoardSection() {
     return map;
   }, [activeRooms, board.sessions]);
 
+  /** First minute the Room is free from now on; the block before it does not have to end on a 5-minute mark. */
   const pickDefaultSlotForRoom = (roomId: number): string => {
-    const slots = buildFiveMinSlots(openTime, closeTime);
-    if (slots.length === 0) return openTime;
     const room = activeRooms.find((r) => r.id === roomId);
-    const dur = room?.defaultDurationMinutes ?? 10;
+    const duration = room ? minutesForShoots(room, 1) : 10;
+    const openMin = timeMinutes(openTime);
     const closeMin = timeMinutes(closeTime);
-    const nowMin = Math.ceil(nowMinutesFromServer(board.clockOffsetMs) / 5) * 5;
-    const activeInRoom = board.sessions.filter(
-      (s) =>
-        s.roomId === roomId &&
-        (s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND'),
-    );
-
-    const isFree = (slotStr: string) => {
-      const sMin = timeMinutes(slotStr);
-      const eMin = sMin + dur;
-      if (eMin > closeMin) return false;
-      return !activeInRoom.some((ex) => {
-        const exStart = timeMinutes(ex.scheduledStart);
-        const exEnd = exStart + ex.durationMinutes;
-        return sMin < exEnd && exStart < eMin;
+    const nowMin = Math.max(openMin, Math.ceil(nowMinutesFromServer(board.clockOffsetMs)));
+    const blocks = [
+      ...board.sessions.filter(
+        (s) => s.status === 'WAITING' || s.status === 'ON_AIR' || s.status === 'REMIND',
+      ),
+      ...board.holds,
+    ]
+      .filter((b) => b.roomId === roomId)
+      .map((b) => {
+        const start = timeMinutes(b.scheduledStart);
+        return { start, end: start + b.durationMinutes };
       });
-    };
-
-    const upcomingFree = slots.find((s) => timeMinutes(s) >= nowMin && isFree(s));
-    if (upcomingFree) return upcomingFree;
-    const anyFree = slots.find(isFree);
-    return anyFree ?? slots[0];
+    return minutesToHHmm(
+      firstFreeStart(blocks, duration, nowMin, closeMin) ??
+        firstFreeStart(blocks, duration, openMin, closeMin) ??
+        openMin,
+    );
   };
 
   const openBookingModal = (roomId?: number, scheduledStart?: string) => {
@@ -195,6 +287,29 @@ export function QueueBoardSection() {
       setInvitingSessionId(null);
     }
   };
+
+  const handleDragMove = async (session: BoardSession, roomId: number, scheduledStart: string) => {
+    const res = await board.moveSession(session.id, { roomId, scheduledStart });
+    if (!res.ok) {
+      notify.error(res.error ?? t('queue:actions.move'));
+      return;
+    }
+    notify.success(
+      t('queue:sessionDetail.movedToast', {
+        ticket: session.ticketNumber ?? 0,
+        room: activeRooms.find((r) => r.id === roomId)?.name ?? session.roomName,
+        time: scheduledStart,
+      }),
+    );
+  };
+
+  const { focusedBookingId, focusBooking } = board;
+  useEffect(() => {
+    if (focusedBookingId === null) return;
+    const target = board.sessions.find((s) => s.bookingId === focusedBookingId);
+    if (target) setSelectedSessionId(target.id);
+    focusBooking(null);
+  }, [focusedBookingId, focusBooking, board.sessions]);
 
   const selectedSession: BoardSession | undefined = useMemo(
     () => (selectedSessionId ? board.sessions.find((s) => s.id === selectedSessionId) : undefined),
@@ -371,6 +486,8 @@ export function QueueBoardSection() {
             <QueueTimeline
               rooms={activeRooms}
               sessions={board.sessions}
+              holds={board.holds}
+              bookings={bookingMap}
               bookingSessionCounts={bookingSessionCounts}
               openTime={openTime}
               closeTime={closeTime}
@@ -379,6 +496,9 @@ export function QueueBoardSection() {
                 openBookingModal(roomId, scheduledStart)
               }
               onSelectSession={(session) => setSelectedSessionId(session.id)}
+              onMoveSession={(session, roomId, start) =>
+                void handleDragMove(session, roomId, start)
+              }
             />
           </div>
 
@@ -438,11 +558,14 @@ export function QueueBoardSection() {
                       tickNow,
                     )
                   : null;
+                const rq = roomQueueMap.get(room.id);
+                const calledSession =
+                  rq?.calledSessionId != null ? sessionMap.get(rq.calledSessionId) : undefined;
 
                 return (
                   <article
                     key={room.id}
-                    className={`flat-room-card room-card-interactive ${stats.remind > 0 ? 'flat-room-card--remind' : ''}`}
+                    className={`flat-room-card room-card-interactive ${stats.remind > 0 || rq?.callTimedOut ? 'flat-room-card--remind' : ''}`}
                     data-testid={`room-card-${room.id}`}
                   >
                     <div className="flat-room-card-top">
@@ -467,22 +590,115 @@ export function QueueBoardSection() {
                     </div>
 
                     {liveSession ? (
-                      <button
-                        type="button"
-                        className={`room-card-live-strip ${liveSession.status === 'REMIND' ? 'is-remind' : ''}`}
-                        onClick={() => setSelectedSessionId(liveSession.id)}
+                      <div className="room-card-live-row">
+                        <button
+                          type="button"
+                          className={`room-card-live-strip ${liveSession.status === 'REMIND' ? 'is-remind' : ''}`}
+                          onClick={() => setSelectedSessionId(liveSession.id)}
+                        >
+                          <span className="room-card-live-guest">
+                            #{liveSession.ticketNumber} {liveSession.guestName}
+                          </span>
+                          {liveCountdown ? (
+                            <strong className="room-card-live-timer">
+                              {liveCountdown.isOverdue || liveSession.status === 'REMIND'
+                                ? t('queue:timers.overdueShort', { time: liveCountdown.formatted })
+                                : t('queue:timers.remainingShort', { time: liveCountdown.formatted })}
+                            </strong>
+                          ) : null}
+                        </button>
+                        <Button
+                          size="small"
+                          type="primary"
+                          className="room-quick-action-btn"
+                          loading={roomActionBusy === `finish-next-${liveSession.id}`}
+                          disabled={roomActionBusy !== null}
+                          onClick={() => void handleFinishAndCallNext(liveSession)}
+                        >
+                          {t('queue:actions.finishAndCallNext')}
+                        </Button>
+                      </div>
+                    ) : calledSession ? (
+                      <div
+                        className={`room-card-called-box ${rq?.callTimedOut || calledSession.callTimedOut ? 'is-timeout' : ''}`}
+                        data-testid={`room-called-${room.id}`}
                       >
-                        <span className="room-card-live-guest">
-                          #{liveSession.ticketNumber} {liveSession.guestName}
-                        </span>
-                        {liveCountdown ? (
-                          <strong className="room-card-live-timer">
-                            {liveCountdown.isOverdue || liveSession.status === 'REMIND'
-                              ? t('queue:timers.overdueShort', { time: liveCountdown.formatted })
-                              : t('queue:timers.remainingShort', { time: liveCountdown.formatted })}
-                          </strong>
+                        <div className="room-card-called-top">
+                          <button
+                            type="button"
+                            className="room-card-called-link"
+                            onClick={() => setSelectedSessionId(calledSession.id)}
+                          >
+                            <strong>
+                              {t('queue:liveQueue.called')}: #{calledSession.ticketNumber}{' '}
+                              {calledSession.guestName}
+                            </strong>
+                          </button>
+                          {rq?.callTimedOut || calledSession.callTimedOut ? (
+                            <span className="status-badge status-badge--remind">
+                              {t('queue:liveQueue.callTimedOut')}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="room-card-called-actions">
+                          <Button
+                            size="small"
+                            type="primary"
+                            loading={roomActionBusy === `start-${calledSession.id}`}
+                            disabled={roomActionBusy !== null}
+                            onClick={() => void handleStartCalledSession(calledSession)}
+                          >
+                            {t('queue:actions.start')}
+                          </Button>
+                          <Button
+                            size="small"
+                            danger
+                            loading={roomActionBusy === `missed-${calledSession.id}`}
+                            disabled={roomActionBusy !== null}
+                            onClick={() => void handleMissedCallQuick(calledSession)}
+                          >
+                            {t('queue:actions.missedCall')}
+                          </Button>
+                        </div>
+                      </div>
+                    ) : rq ? (
+                      <div className="room-card-r4-bar">
+                        {rq.decisionKind === 'CALL' && rq.recommendedTicketNumber != null ? (
+                          <Button
+                            size="small"
+                            type="primary"
+                            loading={roomActionBusy === `call-${room.id}`}
+                            disabled={roomActionBusy !== null}
+                            onClick={() => void handleCallNextRoom(room.id, room.name)}
+                            data-testid={`room-call-next-${room.id}`}
+                          >
+                            {t('queue:liveQueue.callRecommended', {
+                              ticket: rq.recommendedTicketNumber,
+                            })}
+                          </Button>
+                        ) : rq.decisionKind === 'HOLD_FOR_FIXED' &&
+                          rq.recommendedTicketNumber != null ? (
+                          <span className="meta-pill meta-pill--hold">
+                            {t('queue:liveQueue.holdingForFixed', {
+                              ticket: rq.recommendedTicketNumber,
+                            })}
+                          </span>
+                        ) : rq.decisionKind === 'FIXED_WINDOW_CLOSED' &&
+                          rq.recommendedTicketNumber != null ? (
+                          <button
+                            type="button"
+                            className="meta-pill meta-pill--warn"
+                            onClick={() =>
+                              rq.recommendedSessionId != null &&
+                              setSelectedSessionId(rq.recommendedSessionId)
+                            }
+                          >
+                            {t('queue:liveQueue.windowClosedFor', {
+                              ticket: rq.recommendedTicketNumber,
+                            })}
+                          </button>
                         ) : null}
-                      </button>
+                      </div>
                     ) : null}
 
                     {room.description ? (
@@ -500,10 +716,21 @@ export function QueueBoardSection() {
                       <span className="meta-pill">
                         {t('queue:rooms.duration', { minutes: room.defaultDurationMinutes })}
                       </span>
-                      {room.backdropTheme ? (
+                      {rq ? (
+                        <span className="meta-pill">
+                          {rq.acceptsLiveBooking
+                            ? t('queue:liveQueue.waitRange', {
+                                min: rq.waitRangeMin,
+                                max: rq.waitRangeMax,
+                              })
+                            : t('queue:liveQueue.liveClosed')}
+                        </span>
+                      ) : null}
+                      {!room.themes?.length && room.backdropTheme ? (
                         <span className="meta-pill">{room.backdropTheme}</span>
                       ) : null}
                     </div>
+                    <ThemeStrip themes={room.themes} />
                   </article>
                 );
               })}
@@ -557,6 +784,33 @@ export function QueueBoardSection() {
           guestName={qrTarget.guestName}
           onClose={() => setQrTarget(null)}
         />
+      ) : null}
+
+      {board.latestUndoableEvent ? (
+        <div
+          className="undo-toast-bar"
+          role="status"
+          aria-live="polite"
+          data-testid="queue-undo-bar"
+        >
+          <span>
+            {t('queue:liveQueue.undoBanner', {
+              action: t(`queue:liveQueue.eventActions.${board.latestUndoableEvent.action}`, {
+                defaultValue: board.latestUndoableEvent.action,
+              }),
+              ticket: board.latestUndoableEvent.ticketNumber ?? '—',
+            })}
+          </span>
+          <Button
+            size="small"
+            type="primary"
+            loading={undoBusy}
+            onClick={() => void handleUndoLatest()}
+            data-testid="queue-undo-btn"
+          >
+            {t('queue:actions.undo')}
+          </Button>
+        </div>
       ) : null}
     </div>
   );

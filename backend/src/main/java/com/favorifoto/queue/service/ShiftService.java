@@ -84,7 +84,7 @@ public class ShiftService {
         }
 
         OperatingDay today = operatingDays.getOrCreateToday(caller.studioId());
-        OperatingDay lockedDay = days.lockById(today.getId()).orElse(today);
+        OperatingDay lockedDay = operatingDays.lockFresh(today);
 
         Optional<Shift> latestOpt = shifts.findTopByStudioIdAndOperatingDayIdAndAccountIdOrderByRecordedAtDescIdDesc(
                 caller.studioId(), lockedDay.getId(), target.getId());

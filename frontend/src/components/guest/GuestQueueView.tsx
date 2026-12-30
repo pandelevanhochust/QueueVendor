@@ -3,8 +3,10 @@
 import { Button } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatVnd } from '@/lib/money';
 import { formatGmt7HHmm, sessionCountdown, waitCountdownToStart } from '@/lib/time';
 import type { GuestQrSession, GuestQrViewData, Rating } from '@/lib/types';
+import { useLanguage } from '../I18nProvider';
 import { InlineAlert } from '../InlineAlert';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { RollingCountdown } from '../RollingCountdown';
@@ -126,6 +128,7 @@ export function GuestQueueView({
   onSubmitFeedback,
 }: GuestQueueViewProps) {
   const { t } = useTranslation(['guest', 'common']);
+  const { language } = useLanguage();
   const { booking } = data;
 
   const activeSession = useMemo<GuestQrSession | null>(() => {
@@ -144,6 +147,8 @@ export function GuestQueueView({
   const isOnAir = activeStatus === 'ON_AIR';
   const isRemind = activeStatus === 'REMIND';
   const isWaiting = activeStatus === 'WAITING';
+  const isCalled = Boolean(activeSession?.isCalled && isWaiting);
+  const isLiveBooking = booking.type === 'LIVE';
   const hasActiveTurns = isWaiting || isOnAir || isRemind;
 
   // Live 1-second tick while WAITING or ON_AIR so ticket countdowns pop smoothly in real time
@@ -177,7 +182,7 @@ export function GuestQueueView({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const prevSignalRef = useRef<string | null>(null);
 
-  const currentSignalKey = `${activeSession?.id ?? 'none'}:${activeStatus}:${activeStatus === 'WAITING' && activeQueuePosition === 0 ? 'next' : activeQueuePosition}`;
+  const currentSignalKey = `${activeSession?.id ?? 'none'}:${activeStatus}:${isCalled ? 'called' : ''}:${activeStatus === 'WAITING' && activeQueuePosition === 0 ? 'next' : activeQueuePosition}`;
 
   useEffect(() => {
     const prev = prevSignalRef.current;
@@ -185,7 +190,13 @@ export function GuestQueueView({
     if (prev === null || prev === currentSignalKey) return;
 
     const roomName = activeSession?.roomName ?? data.studioName;
-    if (activeStatus === 'ON_AIR') {
+    if (isCalled) {
+      setLiveAnnouncement(t('guest:calledBannerDesc', { room: roomName }));
+      if (alertsEnabled) {
+        playGentleChime(audioCtxRef);
+        triggerHaptic();
+      }
+    } else if (activeStatus === 'ON_AIR') {
       setLiveAnnouncement(t('guest:liveRegion.onAir', { room: roomName }));
       if (alertsEnabled) {
         playGentleChime(audioCtxRef);
@@ -204,6 +215,7 @@ export function GuestQueueView({
     }
   }, [
     currentSignalKey,
+    isCalled,
     activeSession?.roomName,
     activeStatus,
     activeQueuePosition,
@@ -481,6 +493,27 @@ export function GuestQueueView({
         </div>
 
         <div className="guest-hero-body">
+          {isCalled && activeSession ? (
+            <div className="guest-called-banner" role="alert" data-testid="guest-called-banner">
+              <strong>{t('guest:calledBannerTitle')}</strong>
+              <p>{t('guest:calledBannerDesc', { room: activeSession.roomName })}</p>
+            </div>
+          ) : null}
+
+          {hasActiveTurns && booking.arrived !== undefined ? (
+            <div className="guest-arrival-row">
+              <span className="meta-pill">
+                {isLiveBooking ? t('guest:liveQueueBadge') : t('guest:fixedTimeBadge')}
+              </span>
+              <span
+                className={`status-badge ${booking.arrived ? 'status-badge--available' : 'status-badge--waiting'}`}
+                data-testid="guest-arrival-pill"
+              >
+                {booking.arrived ? t('guest:arrivedPill') : t('guest:notArrivedPill')}
+              </span>
+            </div>
+          ) : null}
+
           <h2 id="guest-status-heading" className="guest-hero-headline">
             {isOnAir && t('guest:yourTurn')}
             {isRemind && t('guest:wrappingUp')}
@@ -516,7 +549,7 @@ export function GuestQueueView({
 
           {isWaiting && activeSession ? (
             <>
-              {waitCountdown && !waitCountdown.isDue ? (
+              {!isLiveBooking && waitCountdown && !waitCountdown.isDue ? (
                 <div className="guest-wait-countdown" data-testid="guest-wait-countdown">
                   <span className="guest-wait-countdown-label">
                     {t('guest:countdownToTurn')}
@@ -528,19 +561,37 @@ export function GuestQueueView({
                 </div>
               ) : null}
               <div className="guest-wait-metrics" data-testid="guest-wait-metrics">
-                <div className="guest-wait-pill">
-                  {activeSession.estimatedWaitMinutes > 0
-                    ? t('guest:estimatedWait', { minutes: activeSession.estimatedWaitMinutes })
-                    : t('guest:estimatedWaitNow')}
-                </div>
-                <div className="guest-wait-pill">
-                  {t('guest:scheduledAt', {
-                    start: activeSession.scheduledStart,
-                    end: activeSession.scheduledEnd,
-                    minutes: activeSession.durationMinutes,
-                  })}
-                </div>
+                {isLiveBooking &&
+                activeSession.waitRangeMin != null &&
+                activeSession.waitRangeMax != null ? (
+                  <div className="guest-wait-pill">
+                    {t('guest:estimatedWaitRange', {
+                      min: activeSession.waitRangeMin,
+                      max: activeSession.waitRangeMax,
+                    })}
+                  </div>
+                ) : (
+                  <div className="guest-wait-pill">
+                    {activeSession.estimatedWaitMinutes > 0
+                      ? t('guest:estimatedWait', { minutes: activeSession.estimatedWaitMinutes })
+                      : t('guest:estimatedWaitNow')}
+                  </div>
+                )}
+                {!isLiveBooking ? (
+                  <div className="guest-wait-pill">
+                    {t('guest:scheduledAt', {
+                      start: activeSession.scheduledStart,
+                      end: activeSession.scheduledEnd,
+                      minutes: activeSession.durationMinutes,
+                    })}
+                  </div>
+                ) : null}
               </div>
+              {!isLiveBooking && booking.arrivalWindowMinutes ? (
+                <p className="guest-hero-subcopy">
+                  {t('guest:arrivalWindowHint', { minutes: booking.arrivalWindowMinutes })}
+                </p>
+              ) : null}
             </>
           ) : null}
 
@@ -559,8 +610,19 @@ export function GuestQueueView({
           {activeSession && (isWaiting || isOnAir || isRemind) ? (
             <div className="guest-active-room-box">
               <strong>{activeSession.roomName}</strong>
-              {activeSession.roomBackdropTheme ? (
-                <span className="meta-pill">{activeSession.roomBackdropTheme}</span>
+              {activeSession.themeName || activeSession.roomBackdropTheme ? (
+                <span className="meta-pill">
+                  {activeSession.themeName || activeSession.roomBackdropTheme}
+                </span>
+              ) : null}
+              {booking.packageName ? <span className="meta-pill">{booking.packageName}</span> : null}
+              {activeSession.themePreviewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the bucket host is only known at runtime
+                <img
+                  src={activeSession.themePreviewUrl}
+                  alt={activeSession.themeName ?? ''}
+                  className="guest-theme-preview"
+                />
               ) : null}
               {activeSession.roomDescription ? (
                 <p className="guest-room-desc">{activeSession.roomDescription}</p>
@@ -568,6 +630,14 @@ export function GuestQueueView({
             </div>
           ) : null}
         </div>
+
+        {booking.paymentStatus === 'TO_VERIFY' || booking.paymentStatus === 'PAID' ? (
+          <p className="guest-payment-line">
+            {t(booking.paymentStatus === 'PAID' ? 'guest:payment.paid' : 'guest:payment.toVerify', {
+              amount: formatVnd(booking.priceVnd ?? 0, language),
+            })}
+          </p>
+        ) : null}
 
         {/* Opt-in Sound & Vibration Alert Toggle */}
         {hasActiveTurns ? (
@@ -746,11 +816,27 @@ export function GuestQueueView({
                   </div>
 
                   <div className="guest-itinerary-meta">
-                    <span>
-                      {item.scheduledStart}–{item.scheduledEnd} GMT+7 (
-                      {t('guest:itinerary.duration', { minutes: item.durationMinutes })})
-                    </span>
-                    {item.roomBackdropTheme ? <span>· {item.roomBackdropTheme}</span> : null}
+                    {isLiveBooking && item.status === 'WAITING' ? (
+                      <span>
+                        {item.waitRangeMin != null && item.waitRangeMax != null
+                          ? t('guest:estimatedWaitRange', {
+                              min: item.waitRangeMin,
+                              max: item.waitRangeMax,
+                            })
+                          : t('guest:itinerary.duration', { minutes: item.durationMinutes })}
+                      </span>
+                    ) : (
+                      <span>
+                        {item.scheduledStart}–{item.scheduledEnd} GMT+7 (
+                        {t('guest:itinerary.duration', { minutes: item.durationMinutes })})
+                      </span>
+                    )}
+                    {item.themeName || item.roomBackdropTheme ? (
+                      <span>· {item.themeName || item.roomBackdropTheme}</span>
+                    ) : null}
+                    {(item.shootCount ?? 1) > 1 ? (
+                      <span>· {t('guest:shoots', { count: item.shootCount })}</span>
+                    ) : null}
                     {item.status === 'WAITING' ? (
                       <span>
                         ·{' '}

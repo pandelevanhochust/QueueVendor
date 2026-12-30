@@ -24,9 +24,9 @@ export function LoginScreen() {
 
   useEffect(() => {
     if (pathname === '/login' && auth.ready && auth.isAuthed) {
-      router.replace('/queue');
+      router.replace(auth.isPlatformAdmin ? '/platform' : '/queue');
     }
-  }, [pathname, auth.ready, auth.isAuthed, router]);
+  }, [pathname, auth.ready, auth.isAuthed, auth.isPlatformAdmin, router]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();

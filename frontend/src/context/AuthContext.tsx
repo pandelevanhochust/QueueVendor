@@ -28,6 +28,7 @@ interface AuthValue {
   isAdmin: boolean;
   isOwnerAdmin: boolean;
   isStaff: boolean;
+  isPlatformAdmin: boolean;
   /** True after a previously authenticated session receives a 401 from the server. */
   expired: boolean;
   markExpired: () => void;
@@ -43,7 +44,8 @@ const Ctx = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const isGuestRoute = pathname === '/guest' || (pathname?.startsWith('/guest/') ?? false);
+  // Public pages: a guest has no staff login, so do not look one up.
+  const isGuestRoute = /^\/(guest|book|explore)(\/|$)/.test(pathname ?? '');
 
   const [ready, setReady] = useState(isGuestRoute);
   const [account, setAccount] = useState<AuthAccount | null>(null);
@@ -172,6 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: account?.role === 'OWNER_ADMIN' || account?.role === 'CO_ADMIN',
       isOwnerAdmin: account?.role === 'OWNER_ADMIN',
       isStaff: account?.role === 'STAFF',
+      isPlatformAdmin: account?.role === 'PLATFORM_ADMIN',
       expired,
       markExpired,
       login,

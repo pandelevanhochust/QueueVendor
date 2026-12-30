@@ -17,7 +17,7 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "studio_id", nullable = false)
+    @Column(name = "studio_id")
     private Long studioId;
 
     @Enumerated(EnumType.STRING)

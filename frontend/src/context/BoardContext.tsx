@@ -13,17 +13,24 @@ import {
 import { api, translateApiError } from '@/lib/api';
 import type {
   BoardBooking,
+  BoardHold,
   BoardSession,
   BookingSegmentInput,
+  BookingType,
   NextGuestReminder,
   OperatingDay,
+  PendingCheckout,
   QueueBoardSnapshot,
+  RoomQueueState,
   StudioRoom,
+  UndoableEvent,
 } from '@/lib/types';
 import { useAuth } from './AuthContext';
 import { useStudio } from './StudioContext';
 
 const POLL_MS = 2000;
+/** A hidden tab still polls, only slower, so that an online Booking can alert staff who are in another tab. */
+const HIDDEN_POLL_MS = 15_000;
 
 export interface CreateBookingResult {
   ok: boolean;
@@ -57,6 +64,10 @@ interface BoardValue {
   rooms: StudioRoom[];
   bookings: BoardBooking[];
   sessions: BoardSession[];
+  roomQueueStates: RoomQueueState[];
+  latestUndoableEvent: UndoableEvent | null;
+  pendingCheckouts: PendingCheckout[];
+  holds: BoardHold[];
   nextGuestReminders: NextGuestReminder[];
   overrunBookingIds: number[];
   overrunSessionIds: number[];
@@ -67,10 +78,22 @@ interface BoardValue {
   createBooking: (payload: {
     guestName?: string;
     staffNote?: string;
+    type?: BookingType;
     segments: BookingSegmentInput[];
   }) => Promise<CreateBookingResult>;
+  recordArrival: (bookingId: number) => Promise<SessionActionResult>;
+  convertToLive: (bookingId: number) => Promise<SessionActionResult>;
+  callNext: (
+    roomId: number,
+    options?: { sessionId?: number; override?: boolean },
+  ) => Promise<SessionActionResult>;
   startSession: (sessionId: number) => Promise<SessionActionResult>;
-  finishSession: (sessionId: number) => Promise<SessionActionResult>;
+  finishSession: (
+    sessionId: number,
+    options?: { callNext?: boolean },
+  ) => Promise<SessionActionResult>;
+  missedCall: (sessionId: number) => Promise<SessionActionResult>;
+  undoEvent: (eventId: number) => Promise<SessionActionResult>;
   cancelSession: (sessionId: number) => Promise<SessionActionResult>;
   noShowSession: (sessionId: number) => Promise<SessionActionResult>;
   moveSession: (
@@ -81,6 +104,13 @@ interface BoardValue {
     bookingId: number,
     payload: { guestName?: string; staffNote?: string },
   ) => Promise<UpdateBookingResult>;
+  verifyPayment: (bookingId: number) => Promise<SessionActionResult>;
+  confirmCheckoutPayment: (token: string) => Promise<SessionActionResult>;
+  rejectCheckoutPayment: (token: string, reason?: string) => Promise<SessionActionResult>;
+  markOnlineBookingsSeen: (bookingIds: number[]) => Promise<SessionActionResult>;
+  /** Booking the Queue Board should open next, for example from the notification bell. */
+  focusedBookingId: number | null;
+  focusBooking: (bookingId: number | null) => void;
 }
 
 const Ctx = createContext<BoardValue | null>(null);
@@ -97,6 +127,11 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   const [rooms, setRooms] = useState<StudioRoom[]>([]);
   const [bookings, setBookings] = useState<BoardBooking[]>([]);
   const [sessions, setSessions] = useState<BoardSession[]>([]);
+  const [roomQueueStates, setRoomQueueStates] = useState<RoomQueueState[]>([]);
+  const [latestUndoableEvent, setLatestUndoableEvent] = useState<UndoableEvent | null>(null);
+  const [pendingCheckouts, setPendingCheckouts] = useState<PendingCheckout[]>([]);
+  const [focusedBookingId, focusBooking] = useState<number | null>(null);
+  const [holds, setHolds] = useState<BoardHold[]>([]);
   const [nextGuestReminders, setNextGuestReminders] = useState<NextGuestReminder[]>([]);
   const [overrunBookingIds, setOverrunBookingIds] = useState<number[]>([]);
   const [overrunSessionIds, setOverrunSessionIds] = useState<number[]>([]);
@@ -118,6 +153,15 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const adoptDerivedSignals = useCallback((snap: QueueBoardSnapshot) => {
+    if (Array.isArray(snap.roomQueueStates)) {
+      setRoomQueueStates(snap.roomQueueStates);
+    }
+    if ('latestUndoableEvent' in snap) {
+      setLatestUndoableEvent(snap.latestUndoableEvent ?? null);
+    }
+    if (Array.isArray(snap.pendingCheckouts)) {
+      setPendingCheckouts(snap.pendingCheckouts);
+    }
     if (Array.isArray(snap.nextGuestReminders)) {
       setNextGuestReminders(snap.nextGuestReminders);
     }
@@ -153,7 +197,16 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     (snap: QueueBoardSnapshot) => {
       if (snap.serverNow) updateServerClock(snap.serverNow);
       adoptDerivedSignals(snap);
-      if (snap.unchanged) return;
+      if (snap.unchanged) {
+        // A hold runs out by itself, without a new board revision.
+        const serverMs = Date.parse(snap.serverNow);
+        setHolds((prev) =>
+          prev.some((h) => Date.parse(h.expiresAt) <= serverMs)
+            ? prev.filter((h) => Date.parse(h.expiresAt) > serverMs)
+            : prev,
+        );
+        return;
+      }
       if (typeof snap.revision === 'number' && snap.revision < revisionRef.current) {
         if (snap.operatingDay?.dayDate && snap.operatingDay.dayDate === dayDateRef.current) {
           return;
@@ -170,12 +223,13 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(snap.rooms)) setRooms(snap.rooms);
       if (Array.isArray(snap.bookings)) setBookings(snap.bookings);
       if (Array.isArray(snap.sessions)) setSessions(snap.sessions);
+      setHolds(snap.holds ?? []);
     },
     [adoptDerivedSignals, updateServerClock],
   );
 
   const syncNow = useCallback(async () => {
-    if (!authRef.current.isAuthed) return;
+    if (!authRef.current.isAuthed || authRef.current.isPlatformAdmin) return;
     try {
       const r = await api<QueueBoardSnapshot>('/api/board');
       if (r.status === 401) {
@@ -197,7 +251,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   // Reset on sign-out / studio switch
   useEffect(() => {
-    if (!auth.isAuthed) {
+    if (!auth.isAuthed || auth.isPlatformAdmin) {
       revisionRef.current = -1;
       dayDateRef.current = null;
       setReady(false);
@@ -206,6 +260,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       setRooms([]);
       setBookings([]);
       setSessions([]);
+      setRoomQueueStates([]);
+      setLatestUndoableEvent(null);
+      setPendingCheckouts([]);
+      setHolds([]);
       setNextGuestReminders([]);
       setOverrunBookingIds([]);
       setOverrunSessionIds([]);
@@ -220,7 +278,12 @@ export function BoardProvider({ children }: { children: ReactNode }) {
   // Re-sync board whenever Studio Admin or Quick Setup changes Rooms or Operating Hours
   const studioSyncKey = useMemo(() => {
     const roomSig = studio.rooms
-      .map((r) => `${r.id}:${r.name}:${r.active}:${r.displayOrder}:${r.defaultDurationMinutes}`)
+      .map(
+        (r) =>
+          `${r.id}:${r.name}:${r.active}:${r.displayOrder}:${r.defaultDurationMinutes}:${r.fixedDuration}:${(r.themes ?? [])
+            .map((th) => `${th.id}-${th.name}-${th.previewUrl}`)
+            .join(',')}`,
+      )
       .join('|');
     const hoursSig = `${studio.settings?.defaultOpenTime ?? ''}-${studio.settings?.defaultCloseTime ?? ''}`;
     return `${roomSig}::${hoursSig}`;
@@ -237,11 +300,14 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   // 2-second foreground delta polling (?since=<revision>)
   useEffect(() => {
-    if (!auth.isAuthed || !ready) return;
+    if (!auth.isAuthed || auth.isPlatformAdmin || !ready) return;
     let busy = false;
+    let lastPollAt = 0;
     const poll = async () => {
-      if (busy || document.hidden || pendingRef.current > 0) return;
+      if (busy || pendingRef.current > 0) return;
+      if (document.hidden && Date.now() - lastPollAt < HIDDEN_POLL_MS) return;
       busy = true;
+      lastPollAt = Date.now();
       try {
         const sinceQuery = revisionRef.current >= 0 ? `?since=${revisionRef.current}` : '';
         const r = await api<QueueBoardSnapshot>(`/api/board${sinceQuery}`);
@@ -362,13 +428,40 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     [adoptSnapshot, syncNow],
   );
 
+  const recordArrival = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/arrival`),
+    [runSessionAction],
+  );
+
+  const convertToLive = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/convert-to-live`),
+    [runSessionAction],
+  );
+
+  const callNext = useCallback(
+    (roomId: number, options?: { sessionId?: number; override?: boolean }) =>
+      runSessionAction(`/api/board/rooms/${roomId}/call-next`, options ?? {}),
+    [runSessionAction],
+  );
+
   const startSession = useCallback(
     (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/start`),
     [runSessionAction],
   );
 
   const finishSession = useCallback(
-    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/finish`),
+    (sessionId: number, options?: { callNext?: boolean }) =>
+      runSessionAction(`/api/board/sessions/${sessionId}/finish`, options ?? {}),
+    [runSessionAction],
+  );
+
+  const missedCall = useCallback(
+    (sessionId: number) => runSessionAction(`/api/board/sessions/${sessionId}/missed-call`),
+    [runSessionAction],
+  );
+
+  const undoEvent = useCallback(
+    (eventId: number) => runSessionAction(`/api/board/session-events/${eventId}/undo`),
     [runSessionAction],
   );
 
@@ -384,6 +477,30 @@ export function BoardProvider({ children }: { children: ReactNode }) {
 
   const moveSession = useCallback<BoardValue['moveSession']>(
     (sessionId, payload) => runSessionAction(`/api/board/sessions/${sessionId}/move`, payload),
+    [runSessionAction],
+  );
+
+  const verifyPayment = useCallback(
+    (bookingId: number) => runSessionAction(`/api/board/bookings/${bookingId}/payment-verified`),
+    [runSessionAction],
+  );
+
+  const confirmCheckoutPayment = useCallback(
+    (token: string) =>
+      runSessionAction(`/api/board/checkouts/${encodeURIComponent(token)}/confirm-payment`),
+    [runSessionAction],
+  );
+
+  const rejectCheckoutPayment = useCallback(
+    (token: string, reason?: string) =>
+      runSessionAction(`/api/board/checkouts/${encodeURIComponent(token)}/reject-payment`, {
+        reason,
+      }),
+    [runSessionAction],
+  );
+
+  const markOnlineBookingsSeen = useCallback(
+    (bookingIds: number[]) => runSessionAction('/api/board/online-bookings/seen', { bookingIds }),
     [runSessionAction],
   );
 
@@ -432,6 +549,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      roomQueueStates,
+      latestUndoableEvent,
+      pendingCheckouts,
+      holds,
       nextGuestReminders,
       overrunBookingIds,
       overrunSessionIds,
@@ -440,12 +561,23 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       clockOffsetMs,
       syncNow,
       createBooking,
+      recordArrival,
+      convertToLive,
+      callNext,
       startSession,
       finishSession,
+      missedCall,
+      undoEvent,
       cancelSession,
       noShowSession,
       moveSession,
       updateBooking,
+      verifyPayment,
+      confirmCheckoutPayment,
+      rejectCheckoutPayment,
+      markOnlineBookingsSeen,
+      focusedBookingId,
+      focusBooking,
     }),
     [
       ready,
@@ -454,6 +586,10 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       rooms,
       bookings,
       sessions,
+      roomQueueStates,
+      latestUndoableEvent,
+      pendingCheckouts,
+      holds,
       nextGuestReminders,
       overrunBookingIds,
       overrunSessionIds,
@@ -462,12 +598,22 @@ export function BoardProvider({ children }: { children: ReactNode }) {
       clockOffsetMs,
       syncNow,
       createBooking,
+      recordArrival,
+      convertToLive,
+      callNext,
       startSession,
       finishSession,
+      missedCall,
+      undoEvent,
       cancelSession,
       noShowSession,
       moveSession,
       updateBooking,
+      verifyPayment,
+      confirmCheckoutPayment,
+      rejectCheckoutPayment,
+      markOnlineBookingsSeen,
+      focusedBookingId,
     ],
   );
 
