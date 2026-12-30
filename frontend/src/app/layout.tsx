@@ -18,7 +18,11 @@ export const metadata: Metadata = {
   description: 'Nền tảng hàng chờ và quản lý phòng chụp ảnh Favori Foto',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

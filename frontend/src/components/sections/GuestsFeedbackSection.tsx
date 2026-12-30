@@ -432,14 +432,14 @@ export function GuestsFeedbackSection() {
                         row.firstVisit !== null || Boolean(srcLabel) || Boolean(row.social);
                       return (
                         <tr key={row.bookingId} data-testid={`guest-row-${row.bookingId}`}>
-                          <td>
+                          <td data-label={t('queue:guestsSection.colTicketDate')}>
                             <div className="guest-ticket-cell">
                               <strong className="guest-row-ticket">#{row.ticketNumber}</strong>
                               <span className="sub">{row.dayDate}</span>
                             </div>
                           </td>
 
-                          <td>
+                          <td data-label={t('queue:guestsSection.colGuest')}>
                             <div className="guest-identity-cell">
                               <strong>{row.guestName}</strong>
                               {row.profileName && row.profileName !== row.guestName ? (
@@ -460,7 +460,7 @@ export function GuestsFeedbackSection() {
                             </div>
                           </td>
 
-                          <td>
+                          <td data-label={t('queue:guestsSection.colRooms')}>
                             <div className="guest-rooms-cell">
                               <div className="guest-pills-wrap">
                                 {row.roomsVisited.map((room) => (
@@ -497,7 +497,7 @@ export function GuestsFeedbackSection() {
                             </div>
                           </td>
 
-                          <td>
+                          <td data-label={t('queue:guestsSection.colSurvey')}>
                             {hasSurvey ? (
                               <div className="guest-survey-cell">
                                 {row.firstVisit !== null ? (
@@ -515,7 +515,7 @@ export function GuestsFeedbackSection() {
                             )}
                           </td>
 
-                          <td>
+                          <td data-label={t('queue:guestsSection.colFeedback')}>
                             <div className="guest-feedback-cell">
                               <span
                                 className={`guest-rating-chip ${row.rating ? `guest-rating-chip--${row.rating}` : ''}`}
@@ -531,7 +531,7 @@ export function GuestsFeedbackSection() {
                             </div>
                           </td>
 
-                          <td>
+                          <td data-label={t('queue:guestsSection.colQr')}>
                             <div className="guest-qr-cell">
                               {row.isToday ? (
                                 <Button

@@ -6853,3 +6853,736 @@ select.native-select option:checked {
   color: #c2bdb2;
   line-height: 1.55;
 }
+
+/* ============================================================================
+   Mobile & Touch Responsive Adaptation (Safe Areas, Sticky Header, Bottom
+   Sheet Modals, Horizontal Strips, Stacked Cards, Pointer-Aware Feedback)
+   ============================================================================ */
+
+/* Prevent horizontal bounce across all workspaces & Cinema directory */
+.shell-layout,
+.shell-body,
+.cinema-stage,
+.platform-console-page {
+  overflow-x: clip;
+}
+
+.cleaning-topbar-badge-count {
+  display: none;
+}
+
+/* Prevent 320px overflow on auto-fill grids */
+.cinema-poster-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+}
+
+.platform-listing-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+}
+
+.flat-room-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+
+/* Smooth momentum scrolling for timeline & strips */
+.timeline-scroller {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Gate hover lift animations to true hover devices; give touch devices crisp active press */
+@media (hover: none) {
+  .cinema-poster:hover {
+    transform: none;
+    border-color: #262e29;
+  }
+
+  .room-card-interactive:hover {
+    box-shadow: none;
+    border-color: var(--line);
+  }
+
+  .timeline-slot--free:hover {
+    background: #ffffff;
+    box-shadow: none;
+  }
+
+  .timeline-slot--free.is-past:hover {
+    background: #f5f6f4;
+  }
+
+  .timeline-slot--free:hover .timeline-free-plus {
+    transform: none;
+  }
+
+  .room-card-interactive:active,
+  .timeline-slot--free:active,
+  .mobile-tab-btn:active,
+  .admin-tab-btn:active,
+  .cinema-btn-primary:active,
+  .cinema-showtime-pill:active {
+    opacity: 0.84;
+  }
+}
+
+/* Hide keyboard-only grid hint on touch devices */
+@media (pointer: coarse) {
+  .timeline-foot-hint {
+    display: none;
+  }
+}
+
+/* Layout switcher only changes desktop (> 1024px); hide dead toggle below 1024px */
+@media (max-width: 1024px) {
+  .layout-switcher {
+    display: none;
+  }
+}
+
+/* Tablet & Mobile Adaptation (< 768px) */
+@media (max-width: 767px) {
+  /* Prevent iOS Safari auto-zoom on focused form controls */
+  input,
+  select,
+  textarea,
+  .native-input,
+  .native-select,
+  .ant-input,
+  .ant-input-affix-wrapper input {
+    font-size: 16px;
+  }
+
+  /* Compact single-row sticky mobile topbar with safe-area top support */
+  .shell-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding: max(8px, env(safe-area-inset-top, 0px)) 12px 8px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    min-height: 56px;
+  }
+
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .topbar-studio-name {
+    font-size: 0.94rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .topbar-clock {
+    gap: 6px;
+    flex: none;
+  }
+
+  .topbar-clock-divider,
+  .topbar-clock-date,
+  .topbar-clock-tz {
+    display: none;
+  }
+
+  .topbar-clock-digits {
+    font-size: 15px;
+  }
+
+  .topbar-right {
+    flex: none;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  /* Only show sync pill on mobile when offline so header stays calm */
+  .sync-pill.is-online {
+    display: none;
+  }
+
+  .sync-pill.is-offline {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  /* Compact language switcher & avatar button for single-row fit */
+  .lang-switcher {
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .lang-switcher__btn {
+    min-width: 32px;
+    padding: 0 7px;
+    font-size: 12px;
+  }
+
+  .account-menu-trigger {
+    padding: 0;
+    width: var(--touch-min);
+    justify-content: center;
+    border-radius: 999px;
+  }
+
+  .account-menu-trigger > span[aria-hidden='true']:last-child {
+    display: none;
+  }
+
+  /* Anchor popovers cleanly inside viewport below sticky topbar */
+  .account-menu-popover,
+  .booking-bell-popover {
+    position: fixed;
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    width: auto;
+    min-width: 0;
+    max-height: 70dvh;
+    overflow-y: auto;
+  }
+
+  /* Workspace spacing above fixed bottom nav */
+  .shell-main {
+    padding: 14px 12px calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .section-stack {
+    gap: 14px;
+  }
+
+  /* Keep Undo bar clear of the mobile bottom navigation bar */
+  .undo-toast-bar {
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-size: 0.85rem;
+  }
+
+  /* Native-feel bottom tab bar */
+  .mobile-bottom-nav {
+    border-top-color: var(--line);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(30, 45, 36, 0.08);
+  }
+
+  .mobile-tab-btn {
+    min-height: 50px;
+    border-radius: 12px;
+  }
+
+  .mobile-tab-label {
+    font-size: 11px;
+  }
+
+  /* Headings & Queue Board primary toolbar */
+  .heading {
+    margin-bottom: 4px;
+    gap: 10px;
+  }
+
+  .heading h1 {
+    font-size: 1.25rem;
+    line-height: 1.25;
+  }
+
+  .heading p {
+    font-size: 0.84rem;
+    margin-top: 3px;
+  }
+
+  .queue-heading-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .queue-heading-right > .ant-btn {
+    width: 100%;
+  }
+
+  .day-summary-pills {
+    gap: 6px;
+  }
+
+  .cardhead {
+    padding: 14px 14px;
+    flex-wrap: wrap;
+  }
+
+  /* Horizontal single-row scrollable strips instead of multi-row pill wraps */
+  .timeline-toolbar {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .timeline-legend,
+  .admin-tablist,
+  .task-filter-bar,
+  .directory-presets,
+  .cinema-filter-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    max-width: 100%;
+  }
+
+  .timeline-legend::-webkit-scrollbar,
+  .admin-tablist::-webkit-scrollbar,
+  .task-filter-bar::-webkit-scrollbar,
+  .directory-presets::-webkit-scrollbar,
+  .cinema-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .timeline-legend > *,
+  .admin-tab-btn,
+  .task-filter-pill,
+  .preset-chip,
+  .cinema-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .admin-tablist {
+    padding-bottom: 10px;
+  }
+
+  .timeline-foot-hint {
+    display: none;
+  }
+
+  .timeline-sticky-col {
+    padding: 8px 10px;
+  }
+
+  .timeline-room-label strong {
+    font-size: 13px;
+  }
+
+  .timeline-room-label small {
+    font-size: 11px;
+  }
+
+  .timeline-toolbar > .ant-btn {
+    width: 100%;
+  }
+
+  /* Active Room cards: comfortable thumb controls */
+  .flat-room-grid {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .flat-room-card {
+    padding: 14px;
+  }
+
+  .room-card-called-actions .ant-btn,
+  .room-card-r4-bar .ant-btn {
+    flex: 1 1 auto;
+  }
+
+  /* Due-task & offline inline alerts stack cleanly */
+  .cleaning-due-banner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .cleaning-banner-actions {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+
+  .cleaning-banner-actions .ant-btn {
+    flex: 1 1 auto;
+  }
+
+  .inline-alert {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .inline-alert__action {
+    width: 100%;
+  }
+
+  .inline-alert__action .ant-btn {
+    width: 100%;
+  }
+
+  /* Mobile Bottom Sheet presentation for all AntD / Frame Modals */
+  .ant-modal-wrap {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .ant-modal-wrap .ant-modal {
+    width: 100% !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    padding-bottom: 0 !important;
+    top: 0 !important;
+  }
+
+  .ant-modal-wrap .ant-modal-content {
+    border-radius: 20px 20px 0 0 !important;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ant-modal-wrap .ant-modal-header {
+    position: relative;
+    padding-top: 10px;
+    margin-bottom: 10px;
+  }
+
+  .ant-modal-wrap .ant-modal-header::before {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .ant-modal-wrap .ant-modal-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    max-height: 76dvh;
+  }
+
+  /* Modal internals: thumb-friendly controls */
+  .booking-type-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .booking-type-btn {
+    min-height: var(--touch-min);
+    text-align: center;
+  }
+
+  .session-lifecycle-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .session-lifecycle-actions > .ant-btn:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .session-lifecycle-actions > .ant-btn {
+    width: 100%;
+  }
+
+  .booking-modal-footer {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+
+  .booking-modal-footer > .ant-btn {
+    width: 100%;
+  }
+
+  .session-subpanel-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .session-subpanel-actions > .ant-btn {
+    width: 100%;
+  }
+
+  /* Guests Directory Table -> Stacked Mobile Cards */
+  .guests-table thead {
+    display: none;
+  }
+
+  .guests-table,
+  .guests-table tbody,
+  .guests-table tr,
+  .guests-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .guests-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+  }
+
+  .guests-table tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .guests-table td {
+    padding: 0;
+    border-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .guests-table td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .guests-table td:first-child {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .guests-table td:first-child::before {
+    display: none;
+  }
+
+  .guests-table .guest-ticket-cell {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .guests-table .guest-qr-cell .ant-btn {
+    width: 100%;
+  }
+
+  .guests-table .guest-row-note,
+  .guests-table .guest-row-feedback {
+    max-width: none;
+  }
+
+  /* Admin & Shifts responsive cards */
+  .admin-card-body {
+    padding: 14px;
+  }
+
+  .flat-room-admin-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .flat-room-admin-info {
+    min-width: 0;
+  }
+
+  .flat-room-admin-actions {
+    width: 100%;
+  }
+
+  .flat-room-admin-actions .ant-btn {
+    flex: 1 1 auto;
+  }
+
+  .danger-zone-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .danger-zone-body .ant-btn {
+    width: 100%;
+  }
+
+  .theme-admin-item {
+    flex-direction: column;
+  }
+
+  .theme-admin-preview {
+    width: 100%;
+    height: 150px;
+  }
+
+  .listing-visibility-control {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .listing-cover-preview img {
+    width: 100%;
+    height: 180px;
+  }
+
+  /* Platform console & Cinema Explore mobile polish */
+  .platform-console-page {
+    padding: 16px 12px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .platform-header-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .cinema-shell {
+    padding: max(14px, env(safe-area-inset-top, 0px)) 14px calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cinema-topbar {
+    padding-bottom: 14px;
+  }
+
+  .cinema-hero {
+    padding: 24px 0 20px;
+  }
+
+  .cinema-hero-lead {
+    font-size: 0.95rem;
+  }
+
+  .cinema-search-wrap {
+    max-width: 100%;
+  }
+
+  .cinema-poster-body {
+    padding: 14px 16px 16px;
+  }
+
+  .cinema-showcase-hero {
+    gap: 20px;
+    padding: 20px 0 28px;
+  }
+
+  .cinema-room-row {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  /* Guest Ticket & Online Booking safe-area comfort */
+  .guest-page {
+    padding: max(14px, env(safe-area-inset-top, 0px)) 12px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .booking-card {
+    padding: 16px 14px;
+  }
+
+  .booking-option-thumb {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* Narrow phone breakpoint (< 640px) */
+@media (max-width: 640px) {
+  .cleaning-topbar-badge {
+    padding: 0 9px;
+    min-width: 38px;
+    gap: 4px;
+  }
+
+  .cleaning-topbar-badge-text {
+    display: none;
+  }
+
+  .cleaning-topbar-badge-count {
+    display: inline;
+  }
+
+  .formrow,
+  .detailgrid {
+    grid-template-columns: 1fr;
+  }
+
+  .directory-filter-actions {
+    width: 100%;
+  }
+
+  .directory-filter-actions .ant-btn {
+    flex: 1 1 auto;
+  }
+
+  .task-cardhead {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-header-actions {
+    width: 100%;
+  }
+
+  .task-header-actions .ant-btn {
+    flex: 1 1 auto;
+  }
+
+  .task-inline-add-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .task-interval-select-wrap {
+    width: 100%;
+  }
+
+  .task-interval-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cinema-poster-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .cinema-btn-primary,
+  .cinema-btn-primary--lg {
+    width: 100%;
+  }
+
+  .cinema-link-secondary {
+    text-align: center;
+    padding: 6px 0;
+  }
+
+  .cinema-showtime-pills {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  }
+
+  .cinema-showtime-pill {
+    text-align: center;
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}

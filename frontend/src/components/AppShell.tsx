@@ -202,10 +202,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 className="cleaning-topbar-badge"
                 data-testid="task-header-badge"
+                aria-label={t('shifts:tasks.dueBadge', { count: myDueTasks.length })}
                 onClick={() => studio.setActiveSection('shifts')}
               >
                 <span aria-hidden="true">✦</span>
-                <span>{t('shifts:tasks.dueBadge', { count: myDueTasks.length })}</span>
+                <span className="cleaning-topbar-badge-text">
+                  {t('shifts:tasks.dueBadge', { count: myDueTasks.length })}
+                </span>
+                <span className="cleaning-topbar-badge-count" aria-hidden="true">
+                  {myDueTasks.length}
+                </span>
               </button>
             ) : null}
 

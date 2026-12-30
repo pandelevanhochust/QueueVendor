@@ -24,8 +24,10 @@ import type { BoardBooking, BoardHold, BoardSession, SessionStatus, StudioRoom }
 import { SESSION_STATUS_META } from './SessionDetailModal';
 
 const STICKY_COL_PX = 168;
+const MOBILE_STICKY_COL_PX = 104;
 /** One grid column is one minute, so a Session sits at its exact time. Labels stay every 5 minutes. */
 const MINUTE_PX = 19.2;
+const MOBILE_MINUTE_PX = 14.5;
 const LABEL_STEP = 5;
 /** Free time shorter than this cannot fit any Session. */
 const MIN_BOOKABLE_MINUTES = 5;
@@ -115,6 +117,19 @@ export function QueueTimeline({
   const scrollRef = useRef<HTMLDivElement>(null);
   const autoScrolledRef = useRef(false);
 
+  const [compactViewport, setCompactViewport] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const update = () => setCompactViewport(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
+
+  const stickyColPx = compactViewport ? MOBILE_STICKY_COL_PX : STICKY_COL_PX;
+  const minutePx = compactViewport ? MOBILE_MINUTE_PX : MINUTE_PX;
+
   const [nowMinutes, setNowMinutes] = useState<number>(() => nowMinutesFromServer(clockOffsetMs));
   const [nowLabelTime, setNowLabelTime] = useState<string>(() => nowHHmmFromServer(clockOffsetMs));
 
@@ -150,8 +165,8 @@ export function QueueTimeline({
   const nowInRange = nowMinutes >= openMin && nowMinutes <= closeMin;
   const nowLeftPx = useMemo(() => {
     if (!nowInRange) return null;
-    return STICKY_COL_PX + (nowMinutes - openMin) * MINUTE_PX;
-  }, [nowInRange, nowMinutes, openMin]);
+    return stickyColPx + (nowMinutes - openMin) * minutePx;
+  }, [nowInRange, nowMinutes, openMin, stickyColPx, minutePx]);
 
   const scrollToNow = useCallback(
     (smooth: boolean) => {
@@ -160,10 +175,10 @@ export function QueueTimeline({
       const reducedMotion =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const target = Math.max(0, nowLeftPx - STICKY_COL_PX - Math.max(80, el.clientWidth * 0.25));
+      const target = Math.max(0, nowLeftPx - stickyColPx - Math.max(48, el.clientWidth * 0.22));
       el.scrollTo({ left: target, behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
     },
-    [nowLeftPx],
+    [nowLeftPx, stickyColPx],
   );
 
   // Auto-scroll to GMT+7 "Now" line once on initial board load
@@ -309,10 +324,10 @@ export function QueueTimeline({
 
     const view = scroller.getBoundingClientRect();
     if (e.clientX > view.right - 40) scroller.scrollLeft += 16;
-    else if (e.clientX < view.left + STICKY_COL_PX + 40) scroller.scrollLeft -= 16;
+    else if (e.clientX < view.left + stickyColPx + 40) scroller.scrollLeft -= 16;
 
     const movedPx = e.clientX - press.x + scroller.scrollLeft - press.scrollLeft;
-    const rawStart = timeMinutes(session.scheduledStart) + Math.round(movedPx / MINUTE_PX);
+    const rawStart = timeMinutes(session.scheduledStart) + Math.round(movedPx / minutePx);
     const neighbours: TimeBlock[] = [
       ...sessions.filter(
         (s) =>
@@ -422,8 +437,8 @@ export function QueueTimeline({
     }
   };
 
-  const gridTemplateColumns = `${STICKY_COL_PX}px repeat(${totalMinutes}, ${MINUTE_PX}px)`;
-  const totalWidthPx = STICKY_COL_PX + totalMinutes * MINUTE_PX;
+  const gridTemplateColumns = `${stickyColPx}px repeat(${totalMinutes}, ${minutePx}px)`;
+  const totalWidthPx = stickyColPx + totalMinutes * minutePx;
 
   return (
     <section className="card timeline-card" aria-labelledby="timeline-heading">
